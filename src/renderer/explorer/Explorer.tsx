@@ -3,7 +3,7 @@ import { AlertDialog } from 'zjkm-ui/alert-dialog'
 import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
 import { toast } from 'zjkm-ui/toaster'
 import type { DirEntry } from '../../shared/api'
-import { baseName, open, pathRemoved, pathRenamed } from '../editor/actions'
+import { baseName, makeRoomFor, open, pathRemoved, pathRenamed } from '../editor/actions'
 import { activeTab } from '../editor/tabs'
 import { errorText } from '../errors'
 import { useStore } from '../store'
@@ -107,11 +107,10 @@ export function Explorer() {
       await move(edit.path, join(parentDir(edit.path), name))
       return
     }
-    const path = join(edit.parent, name)
     const { createFile, createDir } = window.meicode.fs
     try {
-      await (edit.kind === 'file' ? createFile(path) : createDir(path))
-      await load(edit.parent)
+      const path = await (edit.kind === 'file' ? createFile : createDir)(join(edit.parent, name))
+      await Promise.all([...new Set([edit.parent, parentDir(path)])].map(load))
       if (edit.kind === 'file') open({ kind: 'file', path })
     } catch (e) {
       toast(`Could not create ${name}`, { description: errorText(e) })
@@ -119,9 +118,12 @@ export function Explorer() {
   }
 
   const move = async (from: string, to: string) => {
+    if (from.toLowerCase() !== to.toLowerCase() && !makeRoomFor(to)) {
+      toast(`Could not move ${baseName(from)}`, { description: `A tab named ${baseName(to)} has unsaved edits. Save or close it first.` })
+      return
+    }
     try {
-      await window.meicode.fs.rename(from, to)
-      pathRenamed(from, to)
+      pathRenamed(from, await window.meicode.fs.rename(from, to))
       await Promise.all([load(parentDir(from)), load(parentDir(to))])
     } catch (e) {
       toast(`Could not move ${baseName(from)}`, { description: errorText(e) })

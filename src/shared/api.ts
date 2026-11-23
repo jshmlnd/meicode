@@ -1,10 +1,13 @@
 export type Unsubscribe = () => void
 export type Eol = '\n' | '\r\n'
 export type FileContent =
-  | { kind: 'text'; text: string; eol: Eol; bom: boolean; mtimeMs: number } // text is LF-normalized
+  | { kind: 'text'; text: string; eol: Eol; bom: boolean; stamp: string } // text is LF-normalized
   | { kind: 'binary' }
   | { kind: 'tooLarge'; size: number }
 export interface DirEntry { name: string; path: string; isDir: boolean }      // path: workspace-relative, '/'
+/** `stamp` changes whenever the file on disk does. */
+export type WriteResult = { stamp: string } | { conflict: true }
+/** A 'change' of path '' means events were lost: anything may have changed. */
 export interface FsEvent { type: 'change' | 'add' | 'unlink'; path: string }
 export interface Settings {
   'editor.fontSize': number      // default 14
@@ -27,10 +30,12 @@ export interface MeicodeApi {
   settings: { get(): Promise<Settings>; readRaw(): Promise<string>; writeRaw(text: string): Promise<void>; onChange(cb: (s: Settings) => void): Unsubscribe }
   fs: {
     read(rel: string): Promise<FileContent>
-    write(rel: string, text: string, eol: Eol, bom: boolean): Promise<{ mtimeMs: number }>
+    /** With `expectedStamp`, refuses to overwrite a file that changed since. */
+    write(rel: string, text: string, eol: Eol, bom: boolean, expectedStamp?: string): Promise<WriteResult>
     readDir(rel: string): Promise<DirEntry[]>
-    createFile(rel: string): Promise<void>; createDir(rel: string): Promise<void>
-    rename(from: string, to: string): Promise<void>; trash(rel: string): Promise<void>
+    // These return the path as the disk spells it, whatever was typed.
+    createFile(rel: string): Promise<string>; createDir(rel: string): Promise<string>
+    rename(from: string, to: string): Promise<string>; trash(rel: string): Promise<void>
     onEvent(cb: (e: FsEvent[]) => void): Unsubscribe
   }
   search: { text(query: string, opts: { regex: boolean; caseSensitive: boolean }): Promise<SearchMatch[]>; files(): Promise<string[]> }

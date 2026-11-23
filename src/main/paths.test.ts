@@ -1,5 +1,8 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { resolveInWorkspace, toRel } from './paths'
+import { canonicalRel, resolveInWorkspace, toRel } from './paths'
+import { tempFolder } from './testing'
 
 const root = 'C:\\ws\\proj'
 
@@ -24,3 +27,13 @@ test('rejects non-strings sent over IPC', () => {
 test('toRel uses forward slashes', () => {
   expect(toRel(root, 'C:\\ws\\proj\\src\\a b.ts')).toBe('src/a b.ts')
 })
+
+test.each(['src/new.txt', './src//new.txt', 'SRC/New.TXT', 'src/x/../new.txt', ['src', 'new.txt'].join(String.fromCharCode(92))])(
+  '%s names the one file the explorer shows',
+  (typed) => {
+    const root = tempFolder()
+    mkdirSync(join(root, 'src'))
+    writeFileSync(join(root, 'src', 'new.txt'), '')
+    expect(canonicalRel(root, resolveInWorkspace(root, typed))).toBe('src/new.txt')
+  }
+)

@@ -16,6 +16,10 @@ test('parentDir', () => {
   expect([parentDir('a/b/c.ts'), parentDir('c.ts')]).toEqual(['a/b', ''])
 })
 
+test('after lost events every loaded folder refreshes', () => {
+  expect(dirsToRefresh([{ type: 'change', path: '' }], new Set(['', 'src']))).toEqual(['', 'src'])
+})
+
 test('only loaded parents of added or removed entries refresh', () => {
   const loaded = new Set(['', 'src', 'src/deep'])
   expect(

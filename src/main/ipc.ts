@@ -6,7 +6,7 @@ import * as files from './fs'
 import { Git } from './git'
 import { log } from './output'
 import { createPty, registerPtyEvents } from './pty'
-import { resolveInWorkspace } from './paths'
+import { canonicalRel, resolveInWorkspace } from './paths'
 import { listFiles, searchText } from './search'
 import { DEFAULT_SETTINGS, loadSettings, watchSettings } from './settings'
 import {
@@ -99,12 +99,19 @@ export function registerIpc(): void {
   handle('search:files', (ctx) => listFiles(rootOf(ctx)))
 
   handle('fs:read', (ctx, rel: string) => files.readFile(inside(ctx, rel)))
-  handle('fs:write', (ctx, rel: string, text: string, eol: Eol, bom: boolean) =>
-    files.writeFile(inside(ctx, rel), text, eol, bom)
+  handle('fs:write', (ctx, rel: string, text: string, eol: Eol, bom: boolean, expectedStamp?: string) =>
+    files.writeFile(inside(ctx, rel), text, eol, bom, expectedStamp)
   )
   handle('fs:readDir', (ctx, rel: string) => files.readDir(inside(ctx, rel), rel))
-  handle('fs:createFile', (ctx, rel: string) => files.createFile(inside(ctx, rel)))
-  handle('fs:createDir', (ctx, rel: string) => files.createDir(inside(ctx, rel)))
-  handle('fs:rename', (ctx, from: string, to: string) => files.rename(insideNotRoot(ctx, from), insideNotRoot(ctx, to)))
+  const named = async (ctx: WindowContext, rel: string, make: (abs: string) => Promise<void>) => {
+    const abs = insideNotRoot(ctx, rel)
+    await make(abs)
+    return canonicalRel(rootOf(ctx), abs)
+  }
+  handle('fs:createFile', (ctx, rel: string) => named(ctx, rel, files.createFile))
+  handle('fs:createDir', (ctx, rel: string) => named(ctx, rel, files.createDir))
+  handle('fs:rename', (ctx, from: string, to: string) =>
+    named(ctx, to, (abs) => files.rename(insideNotRoot(ctx, from), abs))
+  )
   handle('fs:trash', (ctx, rel: string) => shell.trashItem(insideNotRoot(ctx, rel)))
 }

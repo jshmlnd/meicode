@@ -9,11 +9,9 @@ export const sortEntries = (entries: DirEntry[]): DirEntry[] =>
 
 export const parentDir = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')))
 
-export const dirsToRefresh = (events: FsEvent[], loaded: ReadonlySet<string>): string[] => [
-  ...new Set(
-    events
-      .filter((e) => e.type !== 'change')
-      .map((e) => parentDir(e.path))
-      .filter((dir) => loaded.has(dir))
-  )
-]
+export function dirsToRefresh(events: FsEvent[], loaded: ReadonlySet<string>): string[] {
+  // Lost events: every loaded folder may be out of date.
+  if (events.some((e) => e.path === '')) return [...loaded]
+  const parents = events.filter((e) => e.type !== 'change').map((e) => parentDir(e.path))
+  return [...new Set(parents)].filter((dir) => loaded.has(dir))
+}

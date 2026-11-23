@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, truncateSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, truncateSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, expect, test } from 'vitest'
@@ -81,4 +81,35 @@ test('renaming never overwrites, but a case-only rename works', async () => {
   expect(readFileSync(b, 'utf8')).toBe('B')
   await rename(a, join(dir, 'A.TXT'))
   expect((await readDir(dir, '')).map((e) => e.name).sort()).toEqual(['A.TXT', 'b.txt'])
+})
+
+test('a file changed since it was read is not overwritten unless forced', async () => {
+  const p = put('w', 'mine')
+  const first = await readFile(p)
+  if (first.kind !== 'text') throw new Error('expected text')
+  utimesSync(p, new Date(), new Date(Date.now() + 5000))
+  writeFileSync(p, 'theirs')
+  utimesSync(p, new Date(), new Date(Date.now() + 9000))
+  expect(await writeFile(p, 'x', '\n', false, first.stamp)).toEqual({ conflict: true })
+  expect(readFileSync(p, 'utf8')).toBe('theirs')
+  const { stamp } = (await writeFile(p, 'x', '\n', false)) as { stamp: string }
+  expect(readFileSync(p, 'utf8')).toBe('x')
+  expect(await writeFile(p, 'y', '\n', false, stamp)).toHaveProperty('stamp')
+})
+
+test('a file deleted since it was read is written again', async () => {
+  const p = join(dir, 'gone')
+  expect(await writeFile(p, 'x', '\n', false, 'old')).toHaveProperty('stamp')
+})
+
+test('a file swapped in with the same time and size counts as changed', async () => {
+  const same = new Date(1_700_000_000_000)
+  const a = put('a1', 'old!')
+  const b = put('b1', 'NEW!')
+  for (const p of [a, b]) utimesSync(p, same, same)
+  const before = await readFile(a)
+  rmSync(a)
+  renameSync(b, a)
+  const after = await readFile(a)
+  expect((after as { stamp: string }).stamp).not.toBe((before as { stamp: string }).stamp)
 })

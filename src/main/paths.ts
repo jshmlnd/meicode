@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 
 /** Turns a renderer-supplied path into an absolute one, or throws if it leaves the workspace. */
@@ -13,4 +14,11 @@ export function resolveInWorkspace(root: string, rel: string): string {
 
 export function toRel(root: string, abs: string): string {
   return relative(root, abs).replaceAll(sep, '/')
+}
+
+/** An existing file's workspace path as the disk spells it, so one file never gets two names. */
+export function canonicalRel(root: string, abs: string): string {
+  const real = toRel(realpathSync.native(root), realpathSync.native(abs))
+  // Behind a link that leads out of the workspace, only the lexical path is usable.
+  return real.startsWith('..') || isAbsolute(real) ? toRel(root, abs) : real
 }

@@ -84,7 +84,8 @@ export function CodeView({ groupId, doc }: { groupId: string; doc: string }) {
       ed.revealPositionInCenter(position)
       useStore.setState({ reveal: null })
     }
-    ed.focus()
+    // Browsing the tree keeps focus there, so F2 and Delete still mean the file.
+    if (!document.activeElement?.closest('[role=tree]')) ed.focus()
   }, [ed, shown, doc, focused, reveal])
 
   return (

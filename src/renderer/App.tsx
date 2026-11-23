@@ -1,13 +1,22 @@
 import { useEffect } from 'react'
 import { toast, Toaster } from 'zjkm-ui/toaster'
+import type { FsEvent } from '../shared/api'
 import { matchKeybinding } from './commands'
 import { registerDefaultCommands } from './defaultCommands'
 import { baseName } from './editor/actions'
-import { dirtyKeys, diskChanged, hasDirty, onDirtyChange } from './editor/models'
+import { affectedBy, dirtyKeys, diskChanged, hasDirty, onDirtyChange } from './editor/models'
 import { Workbench } from './layout/Workbench'
 import { Palette } from './palette/Palette'
 import { refreshGit, refreshGitSoon } from './scm/git'
 import { useStore } from './store'
+
+function reconcile(events: FsEvent[]): void {
+  for (const doc of new Set(events.flatMap(affectedBy))) {
+    void diskChanged(doc).then((action) => {
+      if (action === 'keep-and-warn') toast(`${baseName(doc)} changed on disk. Your unsaved edits were kept.`)
+    })
+  }
+}
 
 function connect(): () => void {
   const api = window.meicode
@@ -30,7 +39,12 @@ function connect(): () => void {
   // Capture, so Monaco does not see the keys first.
   window.addEventListener('keydown', onKey, true)
   window.addEventListener('beforeunload', onUnload)
-  const onFocus = () => useStore.getState().root && refreshGitSoon()
+  const onFocus = () => {
+    if (!useStore.getState().root) return
+    refreshGitSoon()
+    // Changes made while another window had focus may have been missed.
+    reconcile([{ type: 'change', path: '' }])
+  }
   window.addEventListener('focus', onFocus)
   const stops = [
     registerDefaultCommands(),
@@ -42,11 +56,7 @@ function connect(): () => void {
     }),
     api.fs.onEvent((events) => {
       refreshGitSoon()
-      for (const { path } of events) {
-        void diskChanged(path).then((action) => {
-          if (action === 'keep-and-warn') toast(`${baseName(path)} changed on disk. Your unsaved edits were kept.`)
-        })
-      }
+      reconcile(events)
     }),
     () => window.removeEventListener('keydown', onKey, true),
     () => window.removeEventListener('beforeunload', onUnload),

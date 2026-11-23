@@ -1,5 +1,5 @@
 import type { editor } from 'monaco-editor/editor/editor.api'
-import type { Eol, FileContent } from '../../shared/api'
+import type { Eol, FileContent, FsEvent } from '../../shared/api'
 import { languageForPath } from '../../shared/languages'
 import { monaco, setupMonaco } from '../monaco/setup'
 import { renamed, SETTINGS_DOC } from './tabs'
@@ -9,7 +9,7 @@ interface Doc {
   model: Model
   eol: Eol
   bom: boolean
-  mtimeMs: number
+  stamp: string
   savedVersion: number
   conflicted: boolean
   saving: Promise<void>
@@ -30,7 +30,7 @@ const language = (key: string) => (key === SETTINGS_DOC ? 'json' : languageForPa
 
 async function read(key: string): Promise<FileContent> {
   if (key !== SETTINGS_DOC) return window.meicode.fs.read(key)
-  return { kind: 'text', text: await window.meicode.settings.readRaw(), eol: '\n', bom: false, mtimeMs: 0 }
+  return { kind: 'text', text: await window.meicode.settings.readRaw(), eol: '\n', bom: false, stamp: '' }
 }
 
 export function getModel(key: string): Promise<Model | 'binary' | 'tooLarge'> {
@@ -49,9 +49,9 @@ async function open(key: string): Promise<Model | 'binary' | 'tooLarge'> {
   const content = await read(key)
   if (content.kind !== 'text') return content.kind
   const model = monaco.editor.createModel(content.text, language(key))
-  const { eol, bom, mtimeMs } = content
+  const { eol, bom, stamp } = content
   docs.set(key, {
-    model, eol, bom, mtimeMs,
+    model, eol, bom, stamp,
     savedVersion: model.getAlternativeVersionId(),
     conflicted: false,
     saving: Promise.resolve()
@@ -69,21 +69,46 @@ export const hasDirty = (): boolean => [...docs.values()].some(dirty)
 export const dirtyKeys = (): string[] => [...docs].filter(([, d]) => dirty(d)).map(([key]) => key)
 export const isConflicted = (key: string): boolean => !!docs.get(key)?.conflicted
 
-export function save(key: string): Promise<void> {
+/** Open documents that a file event may concern. */
+export const affectedBy = ({ type, path }: FsEvent): string[] =>
+  [...docs.keys()].filter(
+    (key) =>
+      key === path ||
+      (path === '' && key !== SETTINGS_DOC) ||
+      // Windows reports a renamed folder once, without its files.
+      (type !== 'change' && key.startsWith(path + '/'))
+  )
+
+/** 'conflict' means the file changed on disk and was not written; pass `overwrite` to write anyway. */
+export function save(key: string, overwrite = false): Promise<'saved' | 'conflict'> {
   const doc = docs.get(key)
-  if (!doc) return Promise.resolve()
-  const run = async () => {
+  if (!doc) return Promise.resolve('saved')
+  const run = async (): Promise<'saved' | 'conflict'> => {
+    if (doc.conflicted && !overwrite) return 'conflict'
     // Taken before the write, so typing during it still counts as unsaved.
     const version = doc.model.getAlternativeVersionId()
     const text = doc.model.getValue(LF)
     if (key === SETTINGS_DOC) await window.meicode.settings.writeRaw(text)
-    else doc.mtimeMs = (await window.meicode.fs.write(key, text, doc.eol, doc.bom)).mtimeMs
+    else {
+      // The path may have changed while this save waited in line.
+      const path = [...docs].find(([, d]) => d === doc)?.[0] ?? key
+      const result = await window.meicode.fs.write(path, text, doc.eol, doc.bom, overwrite ? undefined : doc.stamp)
+      if ('conflict' in result) {
+        doc.conflicted = true
+        return 'conflict'
+      }
+      doc.stamp = result.stamp
+    }
     doc.savedVersion = version
     doc.conflicted = false
     changed()
+    return 'saved'
   }
   const result = doc.saving.then(run)
-  doc.saving = result.catch(() => {})
+  doc.saving = result.then(
+    () => {},
+    () => {}
+  )
   return result
 }
 
@@ -96,8 +121,8 @@ export async function diskChanged(key: string): Promise<'reload' | 'keep-and-war
   if (!doc) return null
   await doc.saving
   const content = await read(key).catch(() => null)
-  if (content?.kind !== 'text' || content.mtimeMs === doc.mtimeMs || docs.get(key) !== doc) return null
-  doc.mtimeMs = content.mtimeMs
+  if (content?.kind !== 'text' || content.stamp === doc.stamp || docs.get(key) !== doc) return null
+  doc.stamp = content.stamp
   const action = reconcileDiskChange(dirty(doc))
   if (action === 'keep-and-warn') {
     if (content.text === doc.model.getValue(LF)) {

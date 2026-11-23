@@ -16,11 +16,11 @@ const write = vi.fn()
 beforeEach(() => {
   ;['a.txt', 'b.ts', 'later.txt'].forEach(m.release)
   clock = 100
-  disk = { 'a.txt': { kind: 'text', text: 'one\ntwo\n', eol: '\r\n', bom: true, mtimeMs: 1 } }
+  disk = { 'a.txt': { kind: 'text', text: 'one\ntwo\n', eol: '\r\n', bom: true, stamp: '1' } }
   write.mockReset()
   write.mockImplementation(async (path: string, text: string, eol: '\n', bom: boolean) => {
-    disk[path] = { kind: 'text', text, eol, bom, mtimeMs: ++clock }
-    return { mtimeMs: clock }
+    disk[path] = { kind: 'text', text, eol, bom, stamp: String(++clock) }
+    return { stamp: String(clock) }
   })
   window.meicode = {
     fs: { read: async (p: string) => disk[p] ?? Promise.reject(new Error('ENOENT')), write },
@@ -52,7 +52,7 @@ test('editing makes it dirty, saving keeps line endings and BOM and makes it cle
   type(model, 'X')
   expect([m.isDirty('a.txt'), m.hasDirty()]).toEqual([true, true])
   await m.save('a.txt')
-  expect(write).toHaveBeenCalledExactlyOnceWith('a.txt', 'Xone\ntwo\n', '\r\n', true)
+  expect(write).toHaveBeenCalledExactlyOnceWith('a.txt', 'Xone\ntwo\n', '\r\n', true, '1')
   expect([m.isDirty('a.txt'), m.hasDirty()]).toEqual([false, false])
 })
 
@@ -70,7 +70,7 @@ test('typing while a save is in flight stays dirty', async () => {
   const started = new Promise<void>((writeStarted) =>
     write.mockImplementationOnce(() => {
       writeStarted()
-      return new Promise((r) => (finishWrite = () => r({ mtimeMs: 2 })))
+      return new Promise((r) => (finishWrite = () => r({ stamp: '2' })))
     })
   )
   const saving = m.save('a.txt')
@@ -92,23 +92,25 @@ test('a failed save rejects and stays dirty, and the next save works', async () 
 
 test('a clean document reloads when the file changes on disk', async () => {
   const model = await openText()
-  disk['a.txt'] = { ...(disk['a.txt'] as TextFile), text: 'new\n', eol: '\n', bom: false, mtimeMs: 50 }
+  disk['a.txt'] = { ...(disk['a.txt'] as TextFile), text: 'new\n', eol: '\n', bom: false, stamp: '50' }
   expect(await m.diskChanged('a.txt')).toBe('reload')
   expect(model.getValue(1)).toBe('new\n')
   expect(m.isDirty('a.txt')).toBe(false)
   type(model, 'X')
   await m.save('a.txt')
-  expect(write).toHaveBeenLastCalledWith('a.txt', 'Xnew\n', '\n', false)
+  expect(write).toHaveBeenLastCalledWith('a.txt', 'Xnew\n', '\n', false, '50')
 })
 
 test('a dirty document keeps its edits and is marked as conflicting until saved', async () => {
   const model = await openText()
   type(model, 'X')
-  disk['a.txt'] = { ...(disk['a.txt'] as TextFile), text: 'theirs\n', mtimeMs: 50 }
+  disk['a.txt'] = { ...(disk['a.txt'] as TextFile), text: 'theirs\n', stamp: '50' }
   expect(await m.diskChanged('a.txt')).toBe('keep-and-warn')
   expect(model.getValue(1)).toBe('Xone\ntwo\n')
   expect(m.isConflicted('a.txt')).toBe(true)
-  await m.save('a.txt')
+  expect(await m.save('a.txt')).toBe('conflict')
+  expect(write).not.toHaveBeenCalled()
+  expect(await m.save('a.txt', true)).toBe('saved')
   expect(m.isConflicted('a.txt')).toBe(false)
 })
 
@@ -140,7 +142,7 @@ test('a renamed document keeps its edits under the new path', async () => {
   m.renameDocs('a.txt', 'b.ts')
   expect([m.isDirty('a.txt'), m.isDirty('b.ts')]).toEqual([false, true])
   await m.save('b.ts')
-  expect(write).toHaveBeenCalledExactlyOnceWith('b.ts', 'Xone\ntwo\n', '\r\n', true)
+  expect(write).toHaveBeenCalledExactlyOnceWith('b.ts', 'Xone\ntwo\n', '\r\n', true, '1')
 })
 
 test('binary and oversized files have no model', async () => {
@@ -152,6 +154,27 @@ test('binary and oversized files have no model', async () => {
 
 test('a file that fails to open can be retried', async () => {
   await expect(m.getModel('later.txt')).rejects.toThrow('ENOENT')
-  disk['later.txt'] = { kind: 'text', text: 'ok', eol: '\n', bom: false, mtimeMs: 1 }
+  disk['later.txt'] = { kind: 'text', text: 'ok', eol: '\n', bom: false, stamp: '1' }
   expect((await openText('later.txt')).getValue(1)).toBe('ok')
+})
+
+test('a disk change nobody reported still stops the save', async () => {
+  const model = await openText()
+  type(model, 'X')
+  write.mockResolvedValueOnce({ conflict: true })
+  expect(await m.save('a.txt')).toBe('conflict')
+  expect([m.isDirty('a.txt'), m.isConflicted('a.txt')]).toEqual([true, true])
+  expect(await m.save('a.txt', true)).toBe('saved')
+  expect(write.mock.lastCall![4]).toBeUndefined()
+})
+
+test('which open documents an event can concern', async () => {
+  disk['src/a.ts'] = { kind: 'text', text: '', eol: '\n', bom: false, stamp: '1' }
+  await openText()
+  await openText('src/a.ts')
+  expect(m.affectedBy({ type: 'change', path: 'a.txt' })).toEqual(['a.txt'])
+  expect(m.affectedBy({ type: 'add', path: 'src' })).toEqual(['src/a.ts'])
+  expect(m.affectedBy({ type: 'change', path: 'src' })).toEqual([])
+  expect(m.affectedBy({ type: 'change', path: '' }).sort()).toEqual(['a.txt', 'src/a.ts'])
+  m.release('src/a.ts')
 })
