@@ -1,7 +1,7 @@
 // zjkm Tree · https://ui.zjkm.tech/docs/components/tree
 // MIT + Commons Clause (source-available, no resale) · https://ui.zjkm.tech/license
 
-// Changed for meicode: expansion is controlled, rows can be dragged and take extra content and a context menu.
+// Changed for meicode: expansion is controlled, rows can be dragged and take an icon, extra content and a context menu.
 
 import { type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, useRef, useState } from "react";
 
@@ -22,6 +22,7 @@ export interface TreeProps {
   onContextMenu?: (node: TreeNode, e: MouseEvent) => void;
   onKey?: (node: TreeNode, e: KeyboardEvent) => void;
   onDropInto?: (dragged: string, node: TreeNode) => void;
+  iconFor: (node: TreeNode, expanded: boolean) => string; // image URL
   renderName?: (node: TreeNode) => ReactNode;
   className?: string;
 }
@@ -35,13 +36,12 @@ const css = `
   cursor: pointer; user-select: none; white-space: nowrap; position: relative;
 }
 .zjkm-tree__row:hover { background: color-mix(in srgb, currentColor 6%, transparent); }
-[role="treeitem"][aria-selected="true"] > .zjkm-tree__row { background: color-mix(in srgb, #6366f1 16%, transparent); font-weight: 550; }
-[role="treeitem"]:focus-visible > .zjkm-tree__row { outline: 2px solid #6366f1; outline-offset: -2px; }
+[role="treeitem"][aria-selected="true"] > .zjkm-tree__row { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 550; }
+[role="treeitem"]:focus-visible > .zjkm-tree__row { outline: 2px solid var(--accent); outline-offset: -2px; }
 .zjkm-tree__chev { display: grid; place-items: center; width: 16px; height: 16px; flex: none; opacity: 0.55; transition: transform 0.15s; }
 [aria-expanded="true"] > .zjkm-tree__row .zjkm-tree__chev { transform: rotate(90deg); }
 .zjkm-tree svg { width: 16px; height: 16px; flex: none; }
-.zjkm-tree__icon { opacity: 0.75; }
-[aria-expanded] > .zjkm-tree__row .zjkm-tree__icon { color: #6366f1; opacity: 1; }
+.zjkm-tree__icon { width: 16px; height: 16px; flex: none; }
 .zjkm-tree__name { overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .zjkm-tree__chev { transition: none; } }
 `;
@@ -53,13 +53,6 @@ const svg = (paths: string[], className?: string) => (
     ))}
   </svg>
 );
-const folderIcon = ["M13.6656 6.49446H16C18.8284 6.49446 20.2426 6.49446 21.1213 7.37314C22 8.25182 22 9.66603 22 12.4945V14.5C22 17.3284 22 18.7426 21.1213 19.6213C20.2426 20.5 18.8284 20.5 16 20.5H8C5.17157 20.5 3.75736 20.5 2.87868 19.6213C2 18.7426 2 17.3284 2 14.5V8.99183C2 6.65409 2 5.48521 2.61604 4.67881C2.7778 4.46706 2.96706 4.2778 3.17881 4.11604C3.98521 3.5 5.15409 3.5 7.49183 3.5C8.16633 3.5 8.50358 3.5 8.81392 3.60442C8.8976 3.63257 8.97932 3.66623 9.05854 3.70518C9.35239 3.84965 9.59179 4.08719 10.0706 4.56227L10.8483 5.33389C11.4254 5.9066 11.714 6.19295 12.08 6.3437C12.446 6.49446 12.8525 6.49446 13.6656 6.49446Z"];
-const fileIcon = [
-  "M8 7L16 7",
-  "M8 11L12 11",
-  "M13 21.5V21C13 18.1716 13 16.7574 13.8787 15.8787C14.7574 15 16.1716 15 19 15H19.5M20 13.3431V10C20 6.22876 20 4.34315 18.8284 3.17157C17.6569 2 15.7712 2 12 2C8.22877 2 6.34315 2 5.17157 3.17157C4 4.34314 4 6.22876 4 10L4 14.5442C4 17.7892 4 19.4117 4.88607 20.5107C5.06508 20.7327 5.26731 20.9349 5.48933 21.1139C6.58831 22 8.21082 22 11.4558 22C12.1614 22 12.5141 22 12.8372 21.886C12.9044 21.8623 12.9702 21.835 13.0345 21.8043C13.3436 21.6564 13.593 21.407 14.0919 20.9081L18.8284 16.1716C19.4065 15.5935 19.6955 15.3045 19.8478 14.9369C20 14.5694 20 14.1606 20 13.3431Z",
-];
-
 interface Visible {
   node: TreeNode;
   parent?: string;
@@ -69,7 +62,7 @@ interface Visible {
  * A file-explorer style tree following the ARIA tree pattern: Up and Down move, Right opens a folder or steps into it,
  * Left closes it or steps out, Home and End jump, and Enter or Space selects.
  */
-export function Tree({ nodes, label, selected, defaultSelected, onSelect, expanded: open, onToggle, onContextMenu, onKey, onDropInto, renderName, className }: TreeProps) {
+export function Tree({ nodes, label, selected, defaultSelected, onSelect, expanded: open, onToggle, onContextMenu, onKey, onDropInto, iconFor, renderName, className }: TreeProps) {
   const [own, setOwn] = useState(defaultSelected);
   const current = selected ?? own;
   const [focus, setFocus] = useState<string | undefined>(undefined);
@@ -180,7 +173,7 @@ export function Tree({ nodes, label, selected, defaultSelected, onSelect, expand
             }}
           >
             <span className="zjkm-tree__chev">{isFolder && svg(["M9.00005 6C9.00005 6 15 10.4189 15 12C15 13.5812 9 18 9 18"])}</span>
-            {svg(isFolder ? folderIcon : fileIcon, "zjkm-tree__icon")}
+            <img className="zjkm-tree__icon" src={iconFor(node, Boolean(expanded))} alt="" draggable={false} />
             {renderName?.(node) ?? <span className="zjkm-tree__name">{node.name}</span>}
           </div>
           {isFolder && expanded && node.children!.length > 0 && <ul role="group">{render(node.children!, depth + 1)}</ul>}

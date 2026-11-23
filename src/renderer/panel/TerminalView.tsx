@@ -2,6 +2,7 @@ import '@xterm/xterm/css/xterm.css'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import { useEffect, useRef, useState } from 'react'
+import { cssColor } from '../cssColor'
 import { errorText } from '../errors'
 import { useStore } from '../store'
 
@@ -88,7 +89,7 @@ function TerminalHost({ active, visible, onExit }: { active: boolean; visible: b
       fontFamily: 'Cascadia Mono, Consolas, monospace',
       fontSize: 13,
       cursorBlink: true,
-      theme: { background: '#1e1e1e', foreground: '#cccccc' },
+      theme: { background: '#1e1e1e', foreground: '#cccccc', cursor: cssColor('--accent') },
       windowsPty: { backend: 'conpty' }
     })
     term.current = t

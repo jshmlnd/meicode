@@ -9,6 +9,7 @@ import { errorText } from '../errors'
 import { useStore } from '../store'
 import { ContextMenu } from '../ui/ContextMenu'
 import { Tree, type TreeNode } from '../ui/tree'
+import { fileIcon, folderIcon } from './icons'
 import { dirsToRefresh, parentDir, sortEntries } from './tree'
 
 type Editing = { kind: 'rename'; path: string } | { kind: 'file' | 'folder'; parent: string }
@@ -16,6 +17,14 @@ type Editing = { kind: 'rename'; path: string } | { kind: 'file' | 'folder'; par
 const NEW_ID = ':new'
 
 const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name)
+
+const ICONS = import.meta.glob<string>('../../../node_modules/material-icon-theme/icons/*.svg', {
+  eager: true,
+  // Separate files: inlining 1,250 icons would triple the startup script.
+  query: '?url&no-inline',
+  import: 'default'
+})
+const iconUrl = (name: string) => ICONS[`../../../node_modules/material-icon-theme/icons/${name}.svg`]!
 
 /** Shows the active file in the tree. */
 export function revealActive(): void {
@@ -201,6 +210,7 @@ export function Explorer() {
             if (!node.children) open({ kind: 'file', path: node.id })
           }}
           onKey={onKey}
+          iconFor={(node, open) => iconUrl(node.children ? folderIcon(node.name, open) : fileIcon(node.name))}
           onContextMenu={(node, e) => setMenu({ x: e.clientX, y: e.clientY, node })}
           onDropInto={(dragged, node) => dropInto(dragged, node.children ? node.id : parentDir(node.id))}
           renderName={(node) =>

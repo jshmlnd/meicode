@@ -4,8 +4,10 @@ import 'monaco-editor/features/register.all'
 // Bracket, comment and indentation rules per language; Shiki replaces their tokenizers below.
 import 'monaco-editor/languages/definitions/register.all'
 import { shikiToMonaco } from '@shikijs/monaco'
+import darkPlus from '@shikijs/themes/dark-plus'
 import { createHighlighterCore, type LanguageInput } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
+import { cssColor } from '../cssColor'
 import { LANGUAGE_IDS } from '../../shared/languages'
 
 const GRAMMARS: Record<string, LanguageInput> = {
@@ -57,10 +59,26 @@ const MISSING_RULES: Record<string, monaco.languages.LanguageConfiguration> = {
   shellscript: basics({ lineComment: '#' })
 }
 
+const THEME = 'meicode-dark'
+/** dark-plus with meicode's accent in place of VS Code blue. */
+const accents = (accent: string) => ({
+  focusBorder: accent,
+  'editorCursor.foreground': accent,
+  'button.background': accent,
+  'button.foreground': '#1e1e1e',
+  'inputOption.activeBorder': accent,
+  'progressBar.background': accent,
+  'list.activeSelectionBackground': '#631f44',
+  'list.focusBackground': '#631f44',
+  'editorSuggestWidget.selectedBackground': '#631f44',
+  'menu.selectionBackground': '#631f44',
+  'textLink.foreground': '#ff6cb3'
+})
+
 async function setup(): Promise<typeof monaco> {
   self.MonacoEnvironment = { getWorker: () => new EditorWorker() }
   const highlighter = await createHighlighterCore({
-    themes: [import('@shikijs/themes/dark-plus')],
+    themes: [{ ...darkPlus, name: THEME, colors: { ...darkPlus.colors, ...accents(cssColor('--accent')) } }],
     langs: LANGUAGE_IDS.map((id) => GRAMMARS[id]!),
     // shortcut: JS regex engine; switch to oniguruma WASM in M6 if a .vsix grammar needs it
     engine: createJavaScriptRegexEngine({ forgiving: true })
@@ -68,7 +86,7 @@ async function setup(): Promise<typeof monaco> {
   for (const id of LANGUAGE_IDS) monaco.languages.register({ id })
   for (const [id, rules] of Object.entries(MISSING_RULES)) monaco.languages.setLanguageConfiguration(id, rules)
   shikiToMonaco(highlighter, monaco)
-  monaco.editor.setTheme('dark-plus')
+  monaco.editor.setTheme(THEME)
   return monaco
 }
 
