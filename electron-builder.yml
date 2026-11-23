@@ -1,0 +1,19 @@
+appId: tech.zjkm.meicode
+productName: meicode
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+# Programs and native modules cannot run from inside the archive.
+asarUnpack:
+  - node_modules/@vscode/ripgrep*/**
+  - node_modules/@lydell/node-pty*/**
+npmRebuild: false
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${productName}-Setup-${version}.${ext}
+publish: null

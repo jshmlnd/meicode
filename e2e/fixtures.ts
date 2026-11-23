@@ -14,7 +14,9 @@ export async function launch(folder?: string): Promise<{ app: ElectronApplicatio
   // A throwaway profile keeps test runs out of the real settings and recent folders.
   const profile = mkdtempSync(join(tmpdir(), 'meicode-profile-'))
   const app = await _electron.launch({
-    args: ['.', `--user-data-dir=${profile}`, ...(folder ? ['--folder', folder] : [])],
+    // MEICODE_EXE runs the tests against a packaged build.
+    executablePath: process.env['MEICODE_EXE'],
+    args: [...(process.env['MEICODE_EXE'] ? [] : ['.']), `--user-data-dir=${profile}`, ...(folder ? ['--folder', folder] : [])],
     env: { ...(process.env as Record<string, string>), MEICODE_E2E: '1' }
   })
   running.push(app.process())
