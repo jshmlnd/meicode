@@ -26,13 +26,15 @@ export function useScmDecorations(ed: editor.IStandaloneCodeEditor | undefined, 
     let base: string | null = null
     let blame: BlameLine[] = []
     let blamedText = ''
-    let sinceSave: { version: number; hunks: Hunk[] } | undefined
+    let sinceSave: { version: number; hunks: Hunk[] | null } | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
 
     const drawBars = () => {
       if (stale || model.isDisposed()) return
       if (base === null) return bars.clear()
-      const { added, modified, deletedAfter } = lineChanges(base, model.getValue(LF))
+      const changes = lineChanges(base, model.getValue(LF))
+      if (!changes) return bars.clear()
+      const { added, modified, deletedAfter } = changes
       const bar = (line: number, kind: string): editor.IModelDeltaDecoration => ({
         range: new monaco.Range(line, 1, line, 1),
         options: { linesDecorationsClassName: `change-bar ${kind}` }
@@ -48,8 +50,10 @@ export function useScmDecorations(ed: editor.IStandaloneCodeEditor | undefined, 
       const line = ed.getPosition()?.lineNumber
       if (stale || model.isDisposed() || !line || blame.length === 0) return note.clear()
       const version = model.getVersionId()
-      if (sinceSave?.version !== version) sinceSave = { version, hunks: hunksBetween(blamedText, model.getValue(LF)) }
-      const at = savedLine(sinceSave.hunks, line)
+      if (sinceSave?.version !== version) {
+        sinceSave = { version, hunks: hunksBetween(blamedText, model.getValue(LF), 50) }
+      }
+      const at = sinceSave.hunks ? savedLine(sinceSave.hunks, line) : undefined
       const text = blameText(at === undefined ? undefined : blame[at - 1], Date.now())
       if (!text) return note.clear()
       const end = model.getLineMaxColumn(line)
@@ -91,10 +95,14 @@ export function useScmDecorations(ed: editor.IStandaloneCodeEditor | undefined, 
     const subscriptions = [
       model.onDidChangeContent(() => {
         clearTimeout(timer)
-        timer = setTimeout(drawBars, 300)
-        drawNote()
+        timer = setTimeout(() => {
+          drawBars()
+          drawNote()
+        }, 300)
+        note.clear()
       }),
-      ed.onDidChangeCursorPosition(drawNote)
+      // While typing, the timer above draws it; comparing the whole file on every key would freeze.
+      ed.onDidChangeCursorPosition(() => (sinceSave?.version === model.getVersionId() || !isDirty(doc)) && drawNote())
     ]
     return () => {
       stale = true

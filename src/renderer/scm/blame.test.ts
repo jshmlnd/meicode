@@ -21,6 +21,6 @@ test('not committed yet, and unknown', () => {
 })
 
 test('unsaved edits shift lines and hide the edited ones', () => {
-  const hunks = hunksBetween('a\nb\nc\nd\n', 'new\na\nB\nd\n')
+  const hunks = hunksBetween('a\nb\nc\nd\n', 'new\na\nB\nd\n')!
   expect([1, 2, 3, 4].map((l) => savedLine(hunks, l))).toEqual([undefined, 1, undefined, 4])
 })

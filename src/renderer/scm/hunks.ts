@@ -11,13 +11,13 @@ export interface Hunk {
 // Splitting 'a\n' gives ['a', ''], so a missing final newline shows up as an ordinary line difference.
 const linesOf = (text: string) => text.split('\n')
 
-export function hunksBetween(base: string, current: string): Hunk[] {
+/** Null when the texts differ too much to line up within `timeout` ms. */
+export function hunksBetween(base: string, current: string, timeout = 1000): Hunk[] | null {
   if (base === current) return []
   const a = linesOf(base)
   const b = linesOf(current)
-  const parts = diffArrays(a, b, { timeout: 1000 })
-  // Too different to line up in time: treat everything as one change.
-  if (!parts) return [{ oldStart: 0, oldCount: a.length, newStart: 0, newCount: b.length }]
+  const parts = diffArrays(a, b, { timeout })
+  if (!parts) return null
   const hunks: Hunk[] = []
   let oldAt = 0
   let newAt = 0

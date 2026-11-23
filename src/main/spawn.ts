@@ -6,6 +6,9 @@ import { delimiter, join } from 'node:path'
 import { type IPty, spawn } from '@lydell/node-pty'
 import type { WindowContext } from './windows'
 
+// Windows looks for programs in the current folder first, so a git.exe inside an opened repo would run as ours.
+process.env['NoDefaultCurrentDirectoryInExePath'] = '1'
+
 export interface ExecResult {
   code: number
   stdout: string
@@ -16,14 +19,14 @@ export interface ExecResult {
 export function execHost(
   cmd: string,
   args: string[],
-  opts: { cwd: string; input?: string; env?: Record<string, string> }
+  opts: { cwd: string; input?: string; env?: Record<string, string>; maxBuffer?: number }
 ): Promise<ExecResult> {
   return new Promise((resolve) => {
     const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', ...opts.env }
     const child = execFile(
       cmd,
       args,
-      { cwd: opts.cwd, env, windowsHide: true, maxBuffer: 256 * 1024 * 1024 },
+      { cwd: opts.cwd, env, windowsHide: true, maxBuffer: opts.maxBuffer ?? 256 * 1024 * 1024 },
       (error, stdout, stderr) => {
         const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0
         resolve({ code, stdout, stderr: stderr || (error && typeof error.code !== 'number' ? error.message : '') })
@@ -48,12 +51,14 @@ export function spawnPty(
   ctx: Pick<WindowContext, 'root' | 'disposers'>,
   opts: { shell: string; cols: number; rows: number }
 ): IPty {
+  // The user's own shell keeps Windows' normal behavior.
+  const { NoDefaultCurrentDirectoryInExePath: _, ...env } = process.env as Record<string, string>
   const pty = spawn(opts.shell, [], {
     name: 'xterm-256color',
     cwd: ctx.root ?? homedir(),
     cols: opts.cols,
     rows: opts.rows,
-    env: process.env as Record<string, string>
+    env
   })
   let alive = true
   pty.onExit(() => (alive = false))

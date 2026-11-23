@@ -65,3 +65,17 @@ test('results are capped, also within one huge file', async () => {
   const dir = folder({ 'a.txt': 'foo foo\n'.repeat(3000) })
   expect(await searchText(dir, 'foo', plain)).toHaveLength(MAX_MATCHES)
 })
+
+test('a minified file does not freeze the app', async () => {
+  const dir = folder({ 'app.min.js': 'e=1;'.repeat(500_000) })
+  const started = performance.now()
+  const found = await searchText(dir, 'e', plain)
+  expect(found).toHaveLength(MAX_MATCHES)
+  expect(found.slice(0, 3).map((m) => m.column)).toEqual([1, 5, 9])
+  expect(performance.now() - started).toBeLessThan(2000)
+})
+
+test('columns stay right with several matches after wide characters', async () => {
+  const dir = folder({ 'a.txt': 'é foo 😀 foo foo@' })
+  expect((await searchText(dir, 'foo', plain)).map((m) => m.column)).toEqual([3, 10, 14])
+})

@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
-import { hunkAtLine, hunksBetween, revertHunk, stageHunk } from './hunks'
+import { hunkAtLine, hunksBetween as tryHunks, revertHunk, stageHunk } from './hunks'
+
+const hunksBetween = (a: string, b: string) => tryHunks(a, b)!
 
 const base = 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n'
 const current = base.replace('b', 'B').replace('i', 'I')
@@ -42,9 +44,9 @@ test('a deletion is found from the lines around it', () => {
   expect(hunkAtLine(hunks, 3)).toBeUndefined()
 })
 
-test('a huge rewrite does not hang', () => {
+test('a huge rewrite gives up quickly instead of guessing', () => {
   const lines = (seed: string) => Array.from({ length: 20_000 }, (_, i) => `${seed}${(i * 7919) % 10_007}`).join('\n')
-  const started = Date.now()
-  expect(hunksBetween(lines('x'), lines('y')).length).toBeGreaterThan(0)
-  expect(Date.now() - started).toBeLessThan(4000)
+  const started = performance.now()
+  expect(tryHunks(lines('x'), lines('y'), 50)).toBe(null)
+  expect(performance.now() - started).toBeLessThan(300)
 })

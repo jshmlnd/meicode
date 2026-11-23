@@ -29,7 +29,11 @@ export async function searchText(
   const flags = ['--json', '--max-count', String(MAX_MATCHES), opts.caseSensitive ? '-s' : '-i']
   if (!opts.regex) flags.push('-F')
   // The explicit '.' stops ripgrep from searching its stdin instead.
-  const { code, stdout, stderr } = await execHost(rg, [...flags, ...SCOPE, '-e', query, '.'], { cwd: root })
+  const { code, stdout, stderr } = await execHost(rg, [...flags, ...SCOPE, '-e', query, '.'], {
+    cwd: root,
+    // A search for one common letter could print gigabytes; this is far more than the matches shown.
+    maxBuffer: 32 * 1024 * 1024
+  })
   const found: SearchMatch[] = []
   for (const line of stdout.split('\n')) {
     if (found.length >= MAX_MATCHES) break
@@ -39,8 +43,13 @@ export async function searchText(
     if (data.path.text === undefined || data.lines.text === undefined) continue
     const text = data.lines.text.replace(/\r?\n$/, '')
     const bytes = Buffer.from(text)
+    // Counted on from the previous match: from the line's start it would be quadratic on a minified file.
+    let at = 0
+    let before = 0
     for (const { start } of data.submatches) {
-      const before = bytes.subarray(0, start).toString().length
+      if (found.length >= MAX_MATCHES) break
+      before += bytes.subarray(at, start).toString().length
+      at = start
       const from = text.length > PREVIEW ? Math.max(0, before - 60) : 0
       found.push({
         path: toRel(root, join(root, data.path.text)),

@@ -186,7 +186,7 @@ test.each([
     const git = open(root)
     const index = (await git.show('INDEX', rel))!
     expect(index).toBe(TEN)
-    const staged = stageHunk(index, edited, hunksBetween(index, edited)[1]!)
+    const staged = stageHunk(index, edited, hunksBetween(index, edited)![1]!)
     await git.writeIndex(rel, index, staged)
     const changed = gitIn(dir, 'diff', '--cached', '--unified=0').split(/\r?\n/).filter((l) => /^[-+][^-+]/.test(l))
     expect(changed.map((l) => l.trim())).toEqual(['-i', '+I'])

@@ -1,5 +1,6 @@
 import type { editor } from 'monaco-editor/editor/editor.api'
 import { useEffect, useRef, useState } from 'react'
+import { toast } from 'zjkm-ui/toaster'
 import { languageForPath } from '../../shared/languages'
 import { editorOptions } from '../editor/CodeView'
 import { getModel } from '../editor/models'
@@ -72,7 +73,9 @@ export function DiffView({ path, staged }: { path: string; staged: boolean }) {
       const atCursor = (run: (h: Hunk, baseText: string, text: string) => Promise<unknown>) => () => {
         const [baseText, text] = [base.getValue(LF), current.getValue(LF)]
         const line = diff.getModifiedEditor().getPosition()?.lineNumber ?? 1
-        const hunk = hunkAtLine(hunksBetween(baseText, text), line)
+        const hunks = hunksBetween(baseText, text)
+        if (!hunks) return void toast('This file changed too much to split', { description: 'Stage or unstage the whole file instead.' })
+        const hunk = hunkAtLine(hunks, line)
         return hunk ? run(hunk, baseText, text) : undefined
       }
       const add = (id: string, label: string, run: () => unknown) =>

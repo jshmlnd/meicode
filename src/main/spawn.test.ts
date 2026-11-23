@@ -1,4 +1,6 @@
+import { copyFileSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import { defaultShell, execHost, isOnPath, spawnPty } from './spawn'
 
@@ -61,5 +63,26 @@ test('a terminal runs in the workspace and dies with its window', async () => {
   ctx.disposers.forEach((d) => d())
   await exited
   // Disposing again, after the process is gone, must not throw.
+  ctx.disposers.forEach((d) => d())
+})
+
+test('a git.exe planted in the opened folder is never run', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'meicode-planted-'))
+  copyFileSync(join(process.env['SystemRoot']!, 'System32', 'whoami.exe'), join(dir, 'git.exe'))
+  // Some shells set this already, which would hide the problem.
+  delete process.env['NoDefaultCurrentDirectoryInExePath']
+  vi.resetModules()
+  const fresh = await import('./spawn')
+  expect((await fresh.execHost('git', ['--version'], { cwd: dir })).stdout).toMatch(/^git version/)
+})
+
+test('terminals do not inherit that rule: typing a program in its own folder still works', async () => {
+  const ctx = { root: process.cwd(), disposers: [] as (() => void)[] }
+  const pty = spawnPty(ctx, { shell: 'cmd.exe', cols: 200, rows: 24 })
+  let out = ''
+  pty.onData((d) => (out += d))
+  pty.write('echo W-%NoDefaultCurrentDirectoryInExePath%' + String.fromCharCode(13))
+  // Unset, cmd prints the name as typed: once as the echo of typing, once as output.
+  await vi.waitFor(() => expect(out.split('W-%NoDefault').length).toBeGreaterThanOrEqual(3), 4000)
   ctx.disposers.forEach((d) => d())
 })
