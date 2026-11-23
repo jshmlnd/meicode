@@ -60,12 +60,13 @@ const MISSING_RULES: Record<string, monaco.languages.LanguageConfiguration> = {
 }
 
 const THEME = 'meicode-dark'
-/** dark-plus with meicode's accent in place of VS Code blue. */
-const accents = (accent: string) => ({
+/** dark-plus with meicode's background, and its accent in place of VS Code blue. */
+const overrides = (accent: string, background: string) => ({
+  'editor.background': background,
   focusBorder: accent,
   'editorCursor.foreground': accent,
   'button.background': accent,
-  'button.foreground': '#1e1e1e',
+  'button.foreground': background,
   'inputOption.activeBorder': accent,
   'progressBar.background': accent,
   'list.activeSelectionBackground': '#631f44',
@@ -78,7 +79,7 @@ const accents = (accent: string) => ({
 async function setup(): Promise<typeof monaco> {
   self.MonacoEnvironment = { getWorker: () => new EditorWorker() }
   const highlighter = await createHighlighterCore({
-    themes: [{ ...darkPlus, name: THEME, colors: { ...darkPlus.colors, ...accents(cssColor('--accent')) } }],
+    themes: [{ ...darkPlus, name: THEME, colors: { ...darkPlus.colors, ...overrides(cssColor('--accent'), cssColor('--bg')) } }],
     langs: LANGUAGE_IDS.map((id) => GRAMMARS[id]!),
     // shortcut: JS regex engine; switch to oniguruma WASM in M6 if a .vsix grammar needs it
     engine: createJavaScriptRegexEngine({ forgiving: true })

@@ -1,6 +1,6 @@
 :root {
   color-scheme: dark;
-  --bg: #1e1e1e;
+  --bg: #1e1c1e;
   --bg-side: #252526;
   --bg-raised: #2d2d30;
   --bg-hover: #2a2d2e;
@@ -12,7 +12,7 @@
   --accent: #ff2990;
   --accent-hover: #ff5aab;
   /* White on this pink is only 3.5:1; dark text passes AA. */
-  --on-accent: #1e1e1e;
+  --on-accent: #1e1c1e;
   --accent-text: #ff6cb3;
   --bg-selected: color-mix(in srgb, var(--accent) 28%, var(--bg-side));
   --added: #2ea043;

@@ -16,6 +16,9 @@ test('each file type has its own icon, and the accent color is applied', async (
   await page.getByRole('treeitem', { name: 'app.ts', exact: true }).click()
   await expect(page.locator('.monaco-editor .cursor').first()).toHaveCSS('background-color', 'rgb(255, 41, 144)')
   await page.keyboard.press('Control+`')
+  for (const part of ['.editors', '.monaco-editor-background', '.margin', '.panel', '.terminal-host .xterm-scrollable-element']) {
+    await expect(page.locator(part).first()).toHaveCSS('background-color', 'rgb(30, 28, 30)')
+  }
   await page.waitForTimeout(1500)
   await page.screenshot({ path: 'test-results/look.png' })
   await page.keyboard.press('Control+Shift+P')

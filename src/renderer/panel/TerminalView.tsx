@@ -89,7 +89,7 @@ function TerminalHost({ active, visible, onExit }: { active: boolean; visible: b
       fontFamily: 'Cascadia Mono, Consolas, monospace',
       fontSize: 13,
       cursorBlink: true,
-      theme: { background: '#1e1e1e', foreground: '#cccccc', cursor: cssColor('--accent') },
+      theme: { background: cssColor('--bg'), foreground: '#cccccc', cursor: cssColor('--accent') },
       windowsPty: { backend: 'conpty' }
     })
     term.current = t

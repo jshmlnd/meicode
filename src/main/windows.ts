@@ -23,7 +23,7 @@ export function createWindow(folder: string | null): WindowContext {
     title: 'meicode',
     width: 1280,
     height: 800,
-    backgroundColor: '#1e1e1e',
+    backgroundColor: '#1e1c1e',
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,
