@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { cssColor } from '../cssColor'
 import { errorText } from '../errors'
 import { useStore } from '../store'
+import { Icon } from '../ui/Icon'
 
 const FOCUS = 'meicode:focus-terminal'
 
@@ -60,7 +61,7 @@ export function TerminalView({ visible }: { visible: boolean }) {
       </div>
       <div className="terminal-list" role="tablist" aria-label="Terminals" aria-orientation="vertical">
         <button aria-label="New terminal" title="New Terminal" onClick={add}>
-          +
+          <Icon name="add" />
         </button>
         {keys.map((key) => (
           <span key={key} className="terminal-item">
@@ -68,7 +69,7 @@ export function TerminalView({ visible }: { visible: boolean }) {
               Terminal {key}
             </button>
             <button aria-label={`Kill terminal ${key}`} title="Kill Terminal" onClick={() => remove(key)}>
-              ×
+              <Icon name="close" />
             </button>
           </span>
         ))}

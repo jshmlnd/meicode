@@ -1,13 +1,15 @@
-// A VS Code icon theme file, the same format .vsix icon packs use (M6).
-import theme from 'material-icon-theme/dist/material-icons.json'
+import drawings from '@iconify-json/catppuccin/icons.json'
 import { languageForPath } from '../../shared/languages'
+// From catppuccin/vscode-icons v1.26.0, MIT, © 2023 Catppuccin, © 2023 thang-nm.
+import theme from './catppuccin.json'
 
 const map = (entries: Record<string, string>) => new Map(Object.entries(entries))
 const fileNames = map(theme.fileNames)
 const fileExtensions = map(theme.fileExtensions)
 const languages = map(theme.languageIds)
 const folders = map(theme.folderNames)
-const openFolders = map(theme.folderNamesExpanded)
+const bodies = new Map(Object.entries(drawings.icons as Record<string, { body: string; width?: number; height?: number }>))
+const aliases = new Map(Object.entries(drawings.aliases as Record<string, { parent: string }>))
 
 export function fileIcon(fileName: string): string {
   const name = fileName.toLowerCase()
@@ -19,10 +21,30 @@ export function fileIcon(fileName: string): string {
     if (icon) return icon
   }
   const language = languageForPath(name)
-  return (language !== 'plaintext' && languages.get(language)) || theme.file
+  return (language !== 'plaintext' && languages.get(language)) || 'file'
 }
 
 export function folderIcon(folderName: string, open: boolean): string {
-  const icon = (open ? openFolders : folders).get(folderName.toLowerCase())
-  return icon ?? (open ? theme.folderExpanded : theme.folder)
+  const kind = folders.get(folderName.toLowerCase())
+  return `folder${kind ? `-${kind}` : ''}${open ? '-open' : ''}`
+}
+
+export const allIcons = (): string[] => [
+  ...new Set([
+    'file', 'folder', 'folder-open',
+    ...fileNames.values(), ...fileExtensions.values(), ...languages.values(),
+    ...[...folders.values()].flatMap((kind) => [`folder-${kind}`, `folder-${kind}-open`])
+  ])
+]
+
+const urls = new Map<string, string>()
+export function iconUrl(name: string): string {
+  let url = urls.get(name)
+  if (url === undefined) {
+    const icon = bodies.get(aliases.get(name)?.parent ?? name)
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${icon?.width ?? 16} ${icon?.height ?? 16}">${icon?.body}</svg>`
+    url = icon ? `data:image/svg+xml,${encodeURIComponent(svg)}` : ''
+    urls.set(name, url)
+  }
+  return url
 }

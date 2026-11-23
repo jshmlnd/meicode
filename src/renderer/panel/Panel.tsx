@@ -1,4 +1,5 @@
 import { type PanelTab, useStore } from '../store'
+import { Icon } from '../ui/Icon'
 import { DebugConsoleView } from './DebugConsoleView'
 import { OutputView } from './OutputView'
 import { ProblemsView } from './ProblemsView'
@@ -25,7 +26,7 @@ export function BottomPanel() {
           </button>
         ))}
         <button className="push" aria-label="Close panel" onClick={togglePanel}>
-          ×
+          <Icon name="close" />
         </button>
       </header>
       <div className="panel-body">

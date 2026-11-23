@@ -7,9 +7,10 @@ import { baseName, makeRoomFor, open, pathRemoved, pathRenamed } from '../editor
 import { activeTab } from '../editor/tabs'
 import { errorText } from '../errors'
 import { useStore } from '../store'
+import { Icon } from '../ui/Icon'
 import { ContextMenu } from '../ui/ContextMenu'
 import { Tree, type TreeNode } from '../ui/tree'
-import { fileIcon, folderIcon } from './icons'
+import { fileIcon, folderIcon, iconUrl } from './icons'
 import { dirsToRefresh, parentDir, sortEntries } from './tree'
 
 type Editing = { kind: 'rename'; path: string } | { kind: 'file' | 'folder'; parent: string }
@@ -17,14 +18,6 @@ type Editing = { kind: 'rename'; path: string } | { kind: 'file' | 'folder'; par
 const NEW_ID = ':new'
 
 const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name)
-
-const ICONS = import.meta.glob<string>('../../../node_modules/material-icon-theme/icons/*.svg', {
-  eager: true,
-  // Separate files: inlining 1,250 icons would triple the startup script.
-  query: '?url&no-inline',
-  import: 'default'
-})
-const iconUrl = (name: string) => ICONS[`../../../node_modules/material-icon-theme/icons/${name}.svg`]!
 
 /** Shows the active file in the tree. */
 export function revealActive(): void {
@@ -191,10 +184,10 @@ export function Explorer() {
       <header className="view-actions">
         <strong>{root.slice(root.lastIndexOf('\\') + 1)}</strong>
         <button className="push" title="New File" aria-label="New file" onClick={() => startNew('file', '')}>
-          +
+          <Icon name="newFile" />
         </button>
         <button title="New Folder" aria-label="New folder" onClick={() => startNew('folder', '')}>
-          🗀
+          <Icon name="newFolder" />
         </button>
       </header>
       <ThinScrollbar label="Files" className="fill">

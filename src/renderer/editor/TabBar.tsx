@@ -1,4 +1,5 @@
 import { useStore } from '../store'
+import { Icon } from '../ui/Icon'
 import { baseName, close, open, split } from './actions'
 import { docKey, type Group, type Tab, tabKey } from './tabs'
 
@@ -31,7 +32,7 @@ export function TabBar({ group }: { group: Group }) {
                 aria-label={`Close ${title(t)}${unsaved ? ' (unsaved)' : ''}`}
                 onClick={() => void close(group.id, key)}
               >
-                {unsaved ? '●' : '×'}
+                {unsaved ? '●' : <Icon name="close" />}
               </button>
             </div>
           )
@@ -39,7 +40,7 @@ export function TabBar({ group }: { group: Group }) {
       </div>
       {group.active && (
         <button title="Split Editor Right (Ctrl+\)" aria-label="Split editor right" onClick={split}>
-          ◫
+          <Icon name="split" />
         </button>
       )}
     </div>

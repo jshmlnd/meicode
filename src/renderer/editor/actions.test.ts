@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest'
 import { useStore } from '../store'
+import { close, open } from './actions'
+import { getModel } from './models'
 
 vi.mock('../monaco/setup', async () => {
   const monaco = await import('monaco-editor/editor/editor.api')
@@ -8,8 +10,6 @@ vi.mock('../monaco/setup', async () => {
 })
 
 test('typing while "Save" on close is writing asks again instead of dropping it', async () => {
-  const { close, open } = await import('./actions')
-  const { getModel } = await import('./models')
   let finishWrite = () => {}
   const writeStarted = Promise.withResolvers<void>()
   const ask = vi.fn().mockResolvedValueOnce(0).mockResolvedValueOnce(2)

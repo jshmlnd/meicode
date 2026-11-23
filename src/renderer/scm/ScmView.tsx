@@ -3,6 +3,7 @@ import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
 import type { GitFileStatus } from '../../shared/api'
 import { open } from '../editor/actions'
 import { useStore } from '../store'
+import { Icon } from '../ui/Icon'
 import { attempt, cancel, isChanged, isConflict, isStaged, popStash, publish, pull, push, report, stash } from './git'
 
 export function ScmView() {
@@ -112,7 +113,7 @@ function FileGroup(props: {
   run: (paths: string[]) => Promise<void>
 }) {
   const { title, files, staged, action, run } = props
-  const sign = action === 'Stage' ? '+' : '−'
+  const sign = <Icon name={action === 'Stage' ? 'add' : 'remove'} />
   // Both sides of a rename move together.
   const pathsOf = (f: GitFileStatus) => (f.origPath && staged ? [f.path, f.origPath] : [f.path])
   return (
