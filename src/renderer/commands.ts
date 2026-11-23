@@ -2,6 +2,8 @@ export interface Command {
   id: string
   title: string
   keybinding?: string
+  /** The terminal's shell keeps this key when it has focus. */
+  notInTerminal?: boolean
   run: () => void
 }
 

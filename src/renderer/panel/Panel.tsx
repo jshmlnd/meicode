@@ -2,6 +2,7 @@ import { type PanelTab, useStore } from '../store'
 import { DebugConsoleView } from './DebugConsoleView'
 import { OutputView } from './OutputView'
 import { ProblemsView } from './ProblemsView'
+import { TerminalView } from './TerminalView'
 
 const TABS: [PanelTab, string][] = [
   ['problems', 'Problems'],
@@ -12,6 +13,7 @@ const TABS: [PanelTab, string][] = [
 
 export function BottomPanel() {
   const tab = useStore((s) => s.panelTab)
+  const panelOpen = useStore((s) => s.panelOpen)
   const showPanel = useStore((s) => s.showPanel)
   const togglePanel = useStore((s) => s.togglePanel)
   return (
@@ -30,6 +32,7 @@ export function BottomPanel() {
         {tab === 'problems' && <ProblemsView />}
         {tab === 'output' && <OutputView />}
         {tab === 'debug' && <DebugConsoleView />}
+        <TerminalView visible={tab === 'terminal' && panelOpen} />
       </div>
     </section>
   )

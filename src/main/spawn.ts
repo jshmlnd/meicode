@@ -1,5 +1,10 @@
 // Every process meicode starts is created here; M11 routes spawnPty into dev containers.
 import { execFile } from 'node:child_process'
+import { lstatSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { delimiter, join } from 'node:path'
+import { type IPty, spawn } from '@lydell/node-pty'
+import type { WindowContext } from './windows'
 
 export interface ExecResult {
   code: number
@@ -28,4 +33,30 @@ export function execHost(
     child.stdin?.on('error', () => {})
     child.stdin?.end(opts.input ?? '')
   })
+}
+
+/** lstat, because Store-installed programs are links that stat cannot follow. */
+export const isOnPath = (exe: string): boolean =>
+  (process.env['PATH'] ?? '')
+    .split(delimiter)
+    .some((dir) => dir !== '' && lstatSync(join(dir, exe), { throwIfNoEntry: false }) !== undefined)
+
+export const defaultShell = (setting: string | null, onPath: (exe: string) => boolean): string =>
+  setting ?? (onPath('pwsh.exe') ? 'pwsh.exe' : 'powershell.exe')
+
+export function spawnPty(
+  ctx: Pick<WindowContext, 'root' | 'disposers'>,
+  opts: { shell: string; cols: number; rows: number }
+): IPty {
+  const pty = spawn(opts.shell, [], {
+    name: 'xterm-256color',
+    cwd: ctx.root ?? homedir(),
+    cols: opts.cols,
+    rows: opts.rows,
+    env: process.env as Record<string, string>
+  })
+  let alive = true
+  pty.onExit(() => (alive = false))
+  ctx.disposers.push(() => alive && pty.kill())
+  return pty
 }

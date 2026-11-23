@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { app, dialog, ipcMain, shell } from 'electron'
 import type { Eol, Settings } from '../shared/api'
 import * as files from './fs'
+import { createPty, registerPtyEvents } from './pty'
 import { resolveInWorkspace } from './paths'
 import { listFiles, searchText } from './search'
 import { DEFAULT_SETTINGS, loadSettings, watchSettings } from './settings'
@@ -58,6 +59,11 @@ export function registerIpc(): void {
   })
   handle('settings:writeRaw', (_ctx, text: string) => writeFileSync(settingsFile(), text))
   watchSettings(settingsFile(), (s) => allWindows().forEach((ctx) => send(ctx, 'settings:change', s)))
+
+  handle('pty:create', (ctx, cols: number, rows: number) =>
+    createPty(ctx, currentSettings()['terminal.shell'], cols, rows)
+  )
+  registerPtyEvents()
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)

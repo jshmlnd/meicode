@@ -14,7 +14,8 @@ function connect(): () => void {
   void api.settings.get().then((settings) => useStore.setState({ settings }))
   const onKey = (e: KeyboardEvent) => {
     const command = matchKeybinding(e)
-    if (!command) return
+    const inTerminal = e.target instanceof Element && e.target.closest('.terminal-host')
+    if (!command || (command.notInTerminal && inTerminal)) return
     e.preventDefault()
     e.stopPropagation()
     command.run()
