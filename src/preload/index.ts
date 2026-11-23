@@ -16,6 +16,7 @@ const api: MeicodeApi = {
     newWindow: call('workspace:newWindow'),
     recent: call('workspace:recent'),
     open: call('workspace:open'),
+    reveal: call('workspace:reveal'),
     ask: call('workspace:ask')
   },
   settings: {

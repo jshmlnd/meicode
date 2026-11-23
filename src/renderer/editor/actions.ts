@@ -62,6 +62,18 @@ export function focusGroup(id: string): void {
   if (state().editor.activeGroup !== id) setEditor({ ...state().editor, activeGroup: id })
 }
 
+/** After a file or folder was deleted, its tabs close without asking: the delete was already confirmed. */
+export function pathRemoved(path: string): void {
+  const isGone = (t: tabs.Tab) => 'path' in t && (t.path === path || t.path.startsWith(path + '/'))
+  for (const g of state().editor.groups) {
+    for (const t of g.tabs.filter(isGone)) {
+      setEditor(tabs.closeTab(state().editor, g.id, tabs.tabKey(t)))
+      const doc = tabs.docKey(t)
+      if (doc && !tabs.isDocOpen(state().editor, doc)) release(doc)
+    }
+  }
+}
+
 /** After a file or folder was renamed on disk, carry its open documents along. */
 export function pathRenamed(from: string, to: string): void {
   renameDocs(from, to)

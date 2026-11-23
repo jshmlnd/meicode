@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Group, Panel, type PanelImperativeHandle, Separator, useDefaultLayout } from 'react-resizable-panels'
 import { EditorArea } from '../editor/EditorArea'
+import { Explorer } from '../explorer/Explorer'
 import { BottomPanel } from '../panel/Panel'
 import { useStore } from '../store'
 import { ActivityBar } from './ActivityBar'
@@ -38,7 +39,14 @@ export function Workbench() {
           >
             <aside className="side-bar column" aria-label={sideView ? TITLES[sideView] : undefined}>
               <h2>{sideView && TITLES[sideView]}</h2>
-              {!root && <Welcome />}
+              {root ? (
+                // Hidden, not unmounted, so each view keeps its state.
+                <div className="column" hidden={sideView !== 'explorer'}>
+                  <Explorer />
+                </div>
+              ) : (
+                <Welcome />
+              )}
             </aside>
           </Panel>
           <Separator className="sash" />

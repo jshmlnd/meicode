@@ -21,6 +21,7 @@ export type GitResult = { ok: true; output: string } | { ok: false; code: 'noUps
 
 export interface MeicodeApi {
   workspace: { root(): Promise<string | null>; openFolder(): Promise<void>; newWindow(): Promise<void>; recent(): Promise<string[]>; open(path: string): Promise<void>
+    reveal(rel: string): Promise<void>
     ask(message: string, buttons: string[]): Promise<number> } // index of the button; the last one is Cancel
   settings: { get(): Promise<Settings>; readRaw(): Promise<string>; writeRaw(text: string): Promise<void>; onChange(cb: (s: Settings) => void): Unsubscribe }
   fs: {

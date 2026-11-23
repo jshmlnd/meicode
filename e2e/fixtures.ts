@@ -2,7 +2,13 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { _electron, type ElectronApplication, type Page } from '@playwright/test'
+import { _electron, test, type ElectronApplication, type Page } from '@playwright/test'
+
+const running: ElectronApplication[] = []
+// A failed test must not leave its window on top of the next one.
+test.afterEach(() => {
+  for (const app of running.splice(0)) app.process().kill()
+})
 
 export async function launch(folder?: string): Promise<{ app: ElectronApplication; page: Page }> {
   // A throwaway profile keeps test runs out of the real settings and recent folders.
@@ -11,6 +17,7 @@ export async function launch(folder?: string): Promise<{ app: ElectronApplicatio
     args: ['.', `--user-data-dir=${profile}`, ...(folder ? ['--folder', folder] : [])],
     env: { ...(process.env as Record<string, string>), MEICODE_E2E: '1' }
   })
+  running.push(app)
   return { app, page: await app.firstWindow() }
 }
 

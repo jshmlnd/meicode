@@ -41,6 +41,7 @@ export function registerIpc(): void {
     setRoot(ctx, folder)
   })
 
+  handle('workspace:reveal', (ctx, rel: string) => shell.showItemInFolder(inside(ctx, rel)))
   handle('workspace:ask', async (ctx, message: string, buttons: string[]) => {
     const cancelId = buttons.length - 1
     return (await dialog.showMessageBox(ctx.win, { type: 'warning', message, buttons, cancelId, noLink: true })).response
