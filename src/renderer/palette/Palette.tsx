@@ -9,10 +9,12 @@ export interface PaletteState {
   placeholder: string
   items: Pick[]
   query: string
+  /** An extra last row built from what is typed. */
+  create?: (typed: string) => Pick
 }
 
-export function pick(placeholder: string, items: Pick[], query = ''): void {
-  useStore.setState({ palette: { placeholder, items, query } })
+export function pick(placeholder: string, items: Pick[], query = '', create?: PaletteState['create']): void {
+  useStore.setState({ palette: { placeholder, items, query, create } })
 }
 
 export const showCommands = (): void => pick('Type a command', [], '>')
@@ -36,8 +38,9 @@ export function Palette() {
   useEffect(() => setQuery(palette?.query ?? ''), [palette])
 
   const close = () => useStore.setState({ palette: null })
-  const commands = query.startsWith('>')
+  const commands = query.startsWith('>') && !palette?.create
   const results = palette ? rank(commands ? commandItems() : palette.items, commands ? query.slice(1).trim() : query) : []
+  if (palette?.create) results.push(palette.create(query.trim()))
   const first = results[0]?.label ?? ''
   useEffect(() => setActive(first), [first, query])
 

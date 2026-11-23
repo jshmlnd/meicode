@@ -1,0 +1,56 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { launch, tempRepo } from './fixtures'
+
+const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim()
+
+test('stage, commit, branch, publish', async () => {
+  const dir = tempRepo({ 'a.txt': 'x\n' })
+  git(dir, 'config', 'push.autoSetupRemote', 'false')
+  const bare = mkdtempSync(join(tmpdir(), 'meicode-bare-'))
+  git(bare, 'init', '--bare', '-b', 'main')
+  git(dir, 'remote', 'add', 'origin', bare)
+  const { app, page } = await launch(dir)
+  await expect(page.getByRole('button', { name: 'Branch main' })).toBeVisible()
+  await page.keyboard.press('Control+Shift+G')
+  writeFileSync(join(dir, 'a.txt'), 'changed\n')
+  writeFileSync(join(dir, 'new.txt'), 'n\n')
+  const changes = page.getByRole('region', { name: 'Changes', exact: true }).last()
+  await expect(changes.getByRole('button', { name: 'a.txt', exact: true })).toBeVisible()
+  await expect(changes.getByRole('button', { name: 'new.txt', exact: true })).toBeVisible()
+  await changes.getByRole('button', { name: 'Stage a.txt' }).click()
+  await expect(page.getByRole('region', { name: 'Staged Changes' }).getByRole('button', { name: 'a.txt', exact: true })).toBeVisible()
+  await page.screenshot({ path: 'test-results/scm.png' })
+  await page.getByRole('textbox', { name: 'Commit message' }).fill('my change')
+  await page.keyboard.press('Control+Enter')
+  await expect(page.getByRole('textbox', { name: 'Commit message' })).toHaveValue('')
+  expect(git(dir, 'log', '-1', '--format=%s')).toBe('my change')
+  expect(git(dir, 'status', '--porcelain')).toBe('?? new.txt')
+
+  await page.getByRole('button', { name: 'Branch main' }).click()
+  await page.getByRole('combobox').fill('feat/one')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Branch feat/one' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Push', exact: true }).click()
+  await page.getByRole('button', { name: 'Publish Branch' }).click()
+  await expect(page.getByRole('button', { name: 'Publish Branch' })).toBeHidden()
+  expect(git(bare, 'log', '-1', '--format=%s', 'feat/one')).toBe('my change')
+
+  // A commit made outside shows up by itself.
+  git(dir, 'add', '-A')
+  git(dir, 'commit', '-m', 'outside')
+  await expect(changes.getByRole('button', { name: 'new.txt', exact: true })).toBeHidden()
+  await app.close()
+})
+
+test('a folder without git says so', async () => {
+  const { app, page } = await launch(mkdtempSync(join(tmpdir(), 'meicode-plain-')))
+  await expect(page.getByRole('tree')).toBeVisible()
+  await page.keyboard.press('Control+Shift+G')
+  await expect(page.getByText('This folder is not a git repository.')).toBeVisible()
+  await app.close()
+})

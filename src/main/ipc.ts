@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { app, dialog, ipcMain, shell } from 'electron'
 import type { Eol, Settings } from '../shared/api'
 import * as files from './fs'
+import { Git } from './git'
+import { log } from './output'
 import { createPty, registerPtyEvents } from './pty'
 import { resolveInWorkspace } from './paths'
 import { listFiles, searchText } from './search'
@@ -31,6 +33,17 @@ function insideNotRoot(ctx: WindowContext, rel: string): string {
   const abs = inside(ctx, rel)
   if (abs === resolveInWorkspace(rootOf(ctx), '')) throw new Error('cannot change the workspace folder itself')
   return abs
+}
+
+const gits = new WeakMap<WindowContext, { root: string; git: Git }>()
+function gitOf(ctx: WindowContext): Git {
+  const root = rootOf(ctx)
+  let entry = gits.get(ctx)
+  if (entry?.root !== root) {
+    entry = { root, git: new Git(root, (text) => log(ctx, 'Git', text)) }
+    gits.set(ctx, entry)
+  }
+  return entry.git
 }
 
 export function registerIpc(): void {
@@ -64,6 +77,16 @@ export function registerIpc(): void {
     createPty(ctx, currentSettings()['terminal.shell'], cols, rows)
   )
   registerPtyEvents()
+
+  handle('git:status', (ctx) => gitOf(ctx).status())
+  handle('git:stage', (ctx, paths: string[]) => gitOf(ctx).stage(paths))
+  handle('git:unstage', (ctx, paths: string[]) => gitOf(ctx).unstage(paths))
+  handle('git:commit', (ctx, message: string) => gitOf(ctx).commit(message))
+  handle('git:branches', (ctx) => gitOf(ctx).branches())
+  handle('git:checkout', (ctx, name: string, create: boolean) => gitOf(ctx).checkout(name, create))
+  handle('git:pull', (ctx) => gitOf(ctx).pull())
+  handle('git:push', (ctx, setUpstream: boolean) => gitOf(ctx).push(setUpstream))
+  handle('git:stash', (ctx, action: 'push' | 'pop') => gitOf(ctx).stash(action))
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)

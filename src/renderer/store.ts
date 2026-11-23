@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Settings } from '../shared/api'
+import type { GitStatus, Settings } from '../shared/api'
 import type { PaletteState } from './palette/Palette'
 import type { EditorState } from './editor/tabs'
 
@@ -21,6 +21,13 @@ export interface State {
   reveal: { doc: string; line: number; column: number } | null
   settings: Settings | null
   palette: PaletteState | null
+  git: GitStatus | null
+  gitError: string | null
+  /** The git command running now. */
+  gitBusy: string | null
+  /** Goes up whenever git state was re-read, so diffs and blame know to refresh. */
+  gitVersion: number
+  needsPublish: boolean
   toggleSideView(v: SideView): void
   showSideView(v: SideView): void
   toggleSideBar(): void
@@ -45,6 +52,11 @@ export const useStore = create<State>()((set, get) => ({
   reveal: null,
   settings: null,
   palette: null,
+  git: null,
+  gitError: null,
+  gitBusy: null,
+  gitVersion: 0,
+  needsPublish: false,
 
   toggleSideView: (v) => (get().sideView === v ? set({ sideView: null }) : get().showSideView(v)),
   showSideView: (v) => set({ sideView: v, lastSideView: v }),

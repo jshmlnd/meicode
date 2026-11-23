@@ -1,0 +1,36 @@
+import { posix } from 'node:path'
+import type { GitFileStatus, GitStatus, StatusCode } from '../shared/api'
+
+/** Parses `git status --porcelain=v2 -z --branch`. `prefix` is the opened folder inside the repo, like `app/`. */
+export function parseStatusV2(z: string, prefix = ''): GitStatus {
+  const status: GitStatus = { branch: null, upstream: null, ahead: 0, behind: 0, files: [] }
+  const local = (path: string) => (prefix ? posix.relative(prefix, path) : path)
+  const records = z.split('\0')
+  for (let i = 0; i < records.length; i++) {
+    const record = records[i]!
+    const fields = record.split(' ')
+    // A path may contain spaces, so it is everything after the fixed number of fields.
+    const path = (fieldsBefore: number) => local(fields.slice(fieldsBefore).join(' '))
+    const [index, worktree] = (fields[1] ?? '') as unknown as [StatusCode, StatusCode]
+    switch (fields[0]) {
+      case '#':
+        if (fields[1] === 'branch.head' && fields[2] !== '(detached)') status.branch = path(2)
+        if (fields[1] === 'branch.upstream') status.upstream = fields[2]!
+        if (fields[1] === 'branch.ab') [status.ahead, status.behind] = [Number(fields[2]), -Number(fields[3])]
+        break
+      case '1':
+        status.files.push({ path: path(8), index, worktree })
+        break
+      case '2':
+        status.files.push({ path: path(9), index, worktree, origPath: local(records[++i]!) })
+        break
+      case 'u':
+        status.files.push({ path: path(10), index: 'U', worktree: 'U' } satisfies GitFileStatus)
+        break
+      case '?':
+        status.files.push({ path: path(1), index: '?', worktree: '?' })
+        break
+    }
+  }
+  return status
+}

@@ -6,11 +6,15 @@ import { baseName } from './editor/actions'
 import { dirtyKeys, diskChanged, hasDirty, onDirtyChange } from './editor/models'
 import { Workbench } from './layout/Workbench'
 import { Palette } from './palette/Palette'
+import { refreshGit, refreshGitSoon } from './scm/git'
 import { useStore } from './store'
 
 function connect(): () => void {
   const api = window.meicode
-  void api.workspace.root().then((root) => useStore.setState({ root }))
+  void api.workspace.root().then((root) => {
+    useStore.setState({ root })
+    if (root) void refreshGit()
+  })
   void api.settings.get().then((settings) => useStore.setState({ settings }))
   const onKey = (e: KeyboardEvent) => {
     const command = matchKeybinding(e)
@@ -26,6 +30,8 @@ function connect(): () => void {
   // Capture, so Monaco does not see the keys first.
   window.addEventListener('keydown', onKey, true)
   window.addEventListener('beforeunload', onUnload)
+  const onFocus = () => useStore.getState().root && refreshGitSoon()
+  window.addEventListener('focus', onFocus)
   const stops = [
     registerDefaultCommands(),
     api.output.onAppend((channel, text) => useStore.getState().appendOutput(channel, text)),
@@ -35,6 +41,7 @@ function connect(): () => void {
       if (dirty.join('\n') !== useStore.getState().dirty.join('\n')) useStore.setState({ dirty })
     }),
     api.fs.onEvent((events) => {
+      refreshGitSoon()
       for (const { path } of events) {
         void diskChanged(path).then((action) => {
           if (action === 'keep-and-warn') toast(`${baseName(path)} changed on disk. Your unsaved edits were kept.`)
@@ -42,7 +49,8 @@ function connect(): () => void {
       }
     }),
     () => window.removeEventListener('keydown', onKey, true),
-    () => window.removeEventListener('beforeunload', onUnload)
+    () => window.removeEventListener('beforeunload', onUnload),
+    () => window.removeEventListener('focus', onFocus)
   ]
   return () => stops.forEach((stop) => stop())
 }

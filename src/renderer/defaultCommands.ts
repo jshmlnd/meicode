@@ -2,6 +2,7 @@ import { registerCommand } from './commands'
 import { closeActive, cycle, open, saveActive, split } from './editor/actions'
 import { revealActive } from './explorer/Explorer'
 import { quickOpen, showCommands } from './palette/Palette'
+import { pickBranch, popStash, publish, pull, push, stash } from './scm/git'
 import { showSearch } from './search/SearchView'
 import { showTerminal } from './panel/TerminalView'
 import { useStore } from './store'
@@ -23,6 +24,13 @@ export function registerDefaultCommands(): () => void {
     { id: 'view.output', title: 'View: Show Output', run: () => state().showPanel('output') },
     { id: 'view.explorer', title: 'View: Show Explorer', keybinding: 'Ctrl+Shift+E', run: () => state().showSideView('explorer') },
     { id: 'view.search', title: 'View: Show Search', keybinding: 'Ctrl+Shift+F', run: showSearch },
+    { id: 'view.scm', title: 'View: Show Source Control', keybinding: 'Ctrl+Shift+G', run: () => state().showSideView('scm') },
+    { id: 'git.branch', title: 'Git: Switch or Create Branch…', run: () => void pickBranch() },
+    { id: 'git.pull', title: 'Git: Pull', run: () => void pull() },
+    { id: 'git.push', title: 'Git: Push', run: () => void push() },
+    { id: 'git.publish', title: 'Git: Publish Branch', run: () => void publish() },
+    { id: 'git.stash', title: 'Git: Stash', run: () => void stash() },
+    { id: 'git.popStash', title: 'Git: Pop Stash', run: () => void popStash() },
     { id: 'explorer.reveal', title: 'File: Reveal Active File in Explorer', run: revealActive },
     { id: 'workspace.open', title: 'File: Open Folder…', run: () => void window.meicode.workspace.openFolder() },
     { id: 'workspace.newWindow', title: 'File: New Window', run: () => void window.meicode.workspace.newWindow() },

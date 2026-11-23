@@ -4,6 +4,7 @@ import { EditorArea } from '../editor/EditorArea'
 import { Explorer } from '../explorer/Explorer'
 import { BottomPanel } from '../panel/Panel'
 import { SearchView } from '../search/SearchView'
+import { ScmView } from '../scm/ScmView'
 import { useStore } from '../store'
 import { ActivityBar } from './ActivityBar'
 import { StatusBar } from './StatusBar'
@@ -48,6 +49,9 @@ export function Workbench() {
                   </div>
                   <div className="column" hidden={sideView !== 'search'}>
                     <SearchView />
+                  </div>
+                  <div className="column" hidden={sideView !== 'scm'}>
+                    <ScmView />
                   </div>
                 </>
               ) : (

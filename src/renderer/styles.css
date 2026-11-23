@@ -94,3 +94,14 @@ kbd { font: inherit; color: var(--fg-muted); }
 .terminal-item { display: flex; }
 .terminal-item [role='tab'] { flex: 1; text-align: left; color: var(--fg-muted); }
 .terminal-item [aria-selected='true'] { color: var(--fg-strong); }
+button:disabled { opacity: 0.5; cursor: default; }
+.commit-box { display: flex; flex-direction: column; gap: 6px; padding: 4px 12px 8px; }
+.commit-box textarea { resize: vertical; }
+.publish { margin: 4px 12px; }
+.scm-row { display: flex; align-items: center; gap: 4px; padding: 0 12px; }
+.scm-row:hover { background: var(--bg-hover); }
+.scm-file { flex: 1; min-width: 0; padding: 1px 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code { width: 14px; text-align: center; font-weight: 600; }
+.code-M, .code-R { color: var(--modified); }
+.code-A, .code-\? { color: var(--added); }
+.code-D, .code-U { color: var(--deleted); }
