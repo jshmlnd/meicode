@@ -1,1 +1,62 @@
-export {}
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type { MeicodeApi } from '../shared/api'
+
+const call = (channel: string) => (...args: unknown[]) => ipcRenderer.invoke(channel, ...args)
+
+const on = (channel: string) => (cb: (...args: never[]) => void) => {
+  const listener = (_e: IpcRendererEvent, ...args: unknown[]) => cb(...(args as never[]))
+  ipcRenderer.on(channel, listener)
+  return () => void ipcRenderer.off(channel, listener)
+}
+
+const api: MeicodeApi = {
+  workspace: {
+    root: call('workspace:root'),
+    openFolder: call('workspace:openFolder'),
+    newWindow: call('workspace:newWindow'),
+    recent: call('workspace:recent'),
+    open: call('workspace:open')
+  },
+  settings: {
+    get: call('settings:get'),
+    readRaw: call('settings:readRaw'),
+    writeRaw: call('settings:writeRaw'),
+    onChange: on('settings:change')
+  },
+  fs: {
+    read: call('fs:read'),
+    write: call('fs:write'),
+    readDir: call('fs:readDir'),
+    createFile: call('fs:createFile'),
+    createDir: call('fs:createDir'),
+    rename: call('fs:rename'),
+    trash: call('fs:trash'),
+    onEvent: on('fs:event')
+  },
+  search: { text: call('search:text'), files: call('search:files') },
+  git: {
+    status: call('git:status'),
+    show: call('git:show'),
+    stage: call('git:stage'),
+    unstage: call('git:unstage'),
+    applyToIndex: call('git:applyToIndex'),
+    commit: call('git:commit'),
+    branches: call('git:branches'),
+    checkout: call('git:checkout'),
+    pull: call('git:pull'),
+    push: call('git:push'),
+    stash: call('git:stash'),
+    blame: call('git:blame')
+  },
+  pty: {
+    create: call('pty:create'),
+    write: (id, data) => ipcRenderer.send('pty:write', id, data),
+    resize: (id, cols, rows) => ipcRenderer.send('pty:resize', id, cols, rows),
+    kill: (id) => ipcRenderer.send('pty:kill', id),
+    onData: on('pty:data'),
+    onExit: on('pty:exit')
+  },
+  output: { onAppend: on('output:append') }
+}
+
+contextBridge.exposeInMainWorld('meicode', api)

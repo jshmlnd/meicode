@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { app, BrowserWindow, dialog, type WebContents } from 'electron'
 import { addRecent } from './recent'
+import { watchFolder } from './watch'
 
 export interface WindowContext {
   win: BrowserWindow
@@ -52,6 +53,7 @@ export function createWindow(folder: string | null): WindowContext {
       ctx.root = root
       pendingRoots.delete(ctx)
     }
+    if (ctx.root) ctx.disposers.push(watchFolder(ctx.root, (events) => send(ctx, 'fs:event', events)))
     win.setTitle(ctx.root ? `${basename(ctx.root)} - meicode` : 'meicode')
   })
   // The page is an app, not a browser: a dropped file or stray link must not replace it.
@@ -80,6 +82,12 @@ function load(win: BrowserWindow): void {
 function dispose(ctx: WindowContext): void {
   for (const d of ctx.disposers.splice(0)) d()
 }
+
+export function send(ctx: WindowContext, channel: string, ...args: unknown[]): void {
+  if (!ctx.win.isDestroyed()) ctx.win.webContents.send(channel, ...args)
+}
+
+export const allWindows = (): WindowContext[] => [...contexts.values()]
 
 export function contextFor(sender: WebContents): WindowContext {
   const ctx = contexts.get(sender)

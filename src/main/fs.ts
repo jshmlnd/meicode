@@ -1,0 +1,63 @@
+import { lstat, mkdir, readdir, readFile as read, rename as move, stat, writeFile as write } from 'node:fs/promises'
+import { EOL } from 'node:os'
+import { dirname } from 'node:path'
+import type { DirEntry, Eol, FileContent } from '../shared/api'
+
+const MAX_SIZE = 50 * 1024 * 1024
+const BOM = '﻿'
+
+export async function readFile(abs: string): Promise<FileContent> {
+  const { size, mtimeMs } = await stat(abs)
+  if (size > MAX_SIZE) return { kind: 'tooLarge', size }
+  const bytes = await read(abs)
+  if (bytes.subarray(0, 8192).includes(0)) return { kind: 'binary' }
+  let raw: string
+  try {
+    raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+  } catch {
+    // shortcut: UTF-8 only, other encodings show as binary; add decoding when a real file needs it
+    return { kind: 'binary' }
+  }
+  const bom = raw.startsWith(BOM)
+  const eol = (/\r?\n/.exec(raw)?.[0] ?? EOL) as Eol
+  const text = (bom ? raw.slice(1) : raw).replaceAll('\r\n', '\n')
+  return { kind: 'text', text, eol, bom, mtimeMs }
+}
+
+export async function writeFile(abs: string, text: string, eol: Eol, bom: boolean): Promise<{ mtimeMs: number }> {
+  await write(abs, (bom ? BOM : '') + text.replace(/\r?\n/g, eol))
+  return { mtimeMs: (await stat(abs)).mtimeMs }
+}
+
+export async function readDir(abs: string, rel: string): Promise<DirEntry[]> {
+  const entries = await readdir(abs, { withFileTypes: true })
+  return Promise.all(
+    entries.map(async (e) => ({
+      name: e.name,
+      path: rel ? `${rel}/${e.name}` : e.name,
+      // A junction or symlink to a folder must expand like one; a broken link counts as a file.
+      isDir: e.isSymbolicLink()
+        ? await stat(`${abs}/${e.name}`).then((s) => s.isDirectory(), () => false)
+        : e.isDirectory()
+    }))
+  )
+}
+
+export async function createFile(abs: string): Promise<void> {
+  await mkdir(dirname(abs), { recursive: true })
+  await write(abs, '', { flag: 'wx' })
+}
+
+export async function createDir(abs: string): Promise<void> {
+  await mkdir(dirname(abs), { recursive: true })
+  await mkdir(abs)
+}
+
+/** Node's rename silently replaces an existing file on Windows, so check first. */
+export async function rename(from: string, to: string): Promise<void> {
+  const caseOnly = from.toLowerCase() === to.toLowerCase()
+  const taken = await lstat(to).then(() => true, () => false)
+  if (taken && !caseOnly) throw new Error(`${to} already exists`)
+  await mkdir(dirname(to), { recursive: true })
+  await move(from, to)
+}

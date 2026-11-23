@@ -1,0 +1,64 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { app, ipcMain, shell } from 'electron'
+import type { Eol, Settings } from '../shared/api'
+import * as files from './fs'
+import { resolveInWorkspace } from './paths'
+import { DEFAULT_SETTINGS, loadSettings, watchSettings } from './settings'
+import {
+  allWindows, contextFor, createWindow, openFolderDialog, recentFolders, send, setRoot, type WindowContext
+} from './windows'
+
+const settingsFile = () => join(app.getPath('userData'), 'settings.json')
+export const currentSettings = (): Settings => loadSettings(settingsFile())
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function handle(channel: string, fn: (ctx: WindowContext, ...args: any[]) => unknown): void {
+  ipcMain.handle(channel, (event, ...args) => fn(contextFor(event.sender), ...args))
+}
+
+export function rootOf(ctx: WindowContext): string {
+  if (!ctx.root) throw new Error('no folder open')
+  return ctx.root
+}
+
+const inside = (ctx: WindowContext, rel: string) => resolveInWorkspace(rootOf(ctx), rel)
+
+/** Like `inside`, but refuses the workspace folder itself: it must not be renamed or trashed. */
+function insideNotRoot(ctx: WindowContext, rel: string): string {
+  const abs = inside(ctx, rel)
+  if (abs === resolveInWorkspace(rootOf(ctx), '')) throw new Error('cannot change the workspace folder itself')
+  return abs
+}
+
+export function registerIpc(): void {
+  handle('workspace:root', (ctx) => ctx.root)
+  handle('workspace:openFolder', (ctx) => openFolderDialog(ctx))
+  handle('workspace:newWindow', () => void createWindow(null))
+  handle('workspace:recent', () => recentFolders())
+  handle('workspace:open', (ctx, folder: string) => {
+    if (!recentFolders().includes(folder)) throw new Error('not a recent folder')
+    setRoot(ctx, folder)
+  })
+
+  handle('settings:get', () => currentSettings())
+  handle('settings:readRaw', () => {
+    try {
+      return readFileSync(settingsFile(), 'utf8')
+    } catch {
+      return JSON.stringify(DEFAULT_SETTINGS, null, 2) + '\n'
+    }
+  })
+  handle('settings:writeRaw', (_ctx, text: string) => writeFileSync(settingsFile(), text))
+  watchSettings(settingsFile(), (s) => allWindows().forEach((ctx) => send(ctx, 'settings:change', s)))
+
+  handle('fs:read', (ctx, rel: string) => files.readFile(inside(ctx, rel)))
+  handle('fs:write', (ctx, rel: string, text: string, eol: Eol, bom: boolean) =>
+    files.writeFile(inside(ctx, rel), text, eol, bom)
+  )
+  handle('fs:readDir', (ctx, rel: string) => files.readDir(inside(ctx, rel), rel))
+  handle('fs:createFile', (ctx, rel: string) => files.createFile(inside(ctx, rel)))
+  handle('fs:createDir', (ctx, rel: string) => files.createDir(inside(ctx, rel)))
+  handle('fs:rename', (ctx, from: string, to: string) => files.rename(insideNotRoot(ctx, from), insideNotRoot(ctx, to)))
+  handle('fs:trash', (ctx, rel: string) => shell.trashItem(insideNotRoot(ctx, rel)))
+}
