@@ -1,0 +1,30 @@
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { _electron, type ElectronApplication, type Page } from '@playwright/test'
+
+export async function launch(folder?: string): Promise<{ app: ElectronApplication; page: Page }> {
+  // A throwaway profile keeps test runs out of the real settings and recent folders.
+  const profile = mkdtempSync(join(tmpdir(), 'meicode-profile-'))
+  const app = await _electron.launch({
+    args: ['.', `--user-data-dir=${profile}`, ...(folder ? ['--folder', folder] : [])],
+    env: { ...(process.env as Record<string, string>), MEICODE_E2E: '1' }
+  })
+  return { app, page: await app.firstWindow() }
+}
+
+export function tempRepo(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'meicode-repo-'))
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), text)
+  }
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' })
+  git('init', '-b', 'main')
+  git('config', 'user.email', 'test@example.com')
+  git('config', 'user.name', 'Test')
+  git('add', '-A')
+  git('commit', '-m', 'init', '--allow-empty')
+  return dir
+}
