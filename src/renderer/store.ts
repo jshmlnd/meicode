@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import type { Settings } from '../shared/api'
+import type { EditorState } from './editor/tabs'
 
 export type SideView = 'explorer' | 'search' | 'scm'
 export type PanelTab = 'problems' | 'output' | 'debug' | 'terminal'
@@ -10,6 +12,13 @@ export interface State {
   panelOpen: boolean
   panelTab: PanelTab
   output: Record<string, string[]>
+  editor: EditorState
+  /** Documents with unsaved edits. */
+  dirty: readonly string[]
+  cursor: { line: number; column: number } | null
+  /** Where to put the cursor once this document is showing. */
+  reveal: { doc: string; line: number; column: number } | null
+  settings: Settings | null
   toggleSideView(v: SideView): void
   showSideView(v: SideView): void
   toggleSideBar(): void
@@ -28,6 +37,11 @@ export const useStore = create<State>()((set, get) => ({
   panelOpen: false,
   panelTab: 'terminal',
   output: {},
+  editor: { groups: [{ id: 'g1', tabs: [], active: null }], activeGroup: 'g1' },
+  dirty: [],
+  cursor: null,
+  reveal: null,
+  settings: null,
 
   toggleSideView: (v) => (get().sideView === v ? set({ sideView: null }) : get().showSideView(v)),
   showSideView: (v) => set({ sideView: v, lastSideView: v }),

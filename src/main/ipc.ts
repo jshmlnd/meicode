@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, ipcMain, shell } from 'electron'
+import { app, dialog, ipcMain, shell } from 'electron'
 import type { Eol, Settings } from '../shared/api'
 import * as files from './fs'
 import { resolveInWorkspace } from './paths'
@@ -39,6 +39,11 @@ export function registerIpc(): void {
   handle('workspace:open', (ctx, folder: string) => {
     if (!recentFolders().includes(folder)) throw new Error('not a recent folder')
     setRoot(ctx, folder)
+  })
+
+  handle('workspace:ask', async (ctx, message: string, buttons: string[]) => {
+    const cancelId = buttons.length - 1
+    return (await dialog.showMessageBox(ctx.win, { type: 'warning', message, buttons, cancelId, noLink: true })).response
   })
 
   handle('settings:get', () => currentSettings())

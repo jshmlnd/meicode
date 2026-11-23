@@ -1,0 +1,157 @@
+// @vitest-environment jsdom
+import { beforeEach, expect, test, vi } from 'vitest'
+import type { FileContent } from '../../shared/api'
+import * as m from './models'
+
+vi.mock('../monaco/setup', async () => {
+  const monaco = await import('monaco-editor/editor/editor.api')
+  return { monaco, setupMonaco: async () => monaco }
+})
+
+type TextFile = Extract<FileContent, { kind: 'text' }>
+let disk: Record<string, FileContent>
+let clock: number
+const write = vi.fn()
+
+beforeEach(() => {
+  ;['a.txt', 'b.ts', 'later.txt'].forEach(m.release)
+  clock = 100
+  disk = { 'a.txt': { kind: 'text', text: 'one\ntwo\n', eol: '\r\n', bom: true, mtimeMs: 1 } }
+  write.mockReset()
+  write.mockImplementation(async (path: string, text: string, eol: '\n', bom: boolean) => {
+    disk[path] = { kind: 'text', text, eol, bom, mtimeMs: ++clock }
+    return { mtimeMs: clock }
+  })
+  window.meicode = {
+    fs: { read: async (p: string) => disk[p] ?? Promise.reject(new Error('ENOENT')), write },
+    settings: { readRaw: async () => '{}', writeRaw: vi.fn(async () => {}) }
+  } as never
+})
+
+async function openText(path = 'a.txt') {
+  const model = await m.getModel(path)
+  if (typeof model === 'string') throw new Error(model)
+  return model
+}
+const type = (model: { pushEditOperations: Function }, text: string) =>
+  model.pushEditOperations([], [{ range: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 }, text }], () => null)
+
+test('reconcileDiskChange', () => {
+  expect(m.reconcileDiskChange(false)).toBe('reload')
+  expect(m.reconcileDiskChange(true)).toBe('keep-and-warn')
+})
+
+test('one shared model per path, even when opened twice at once', async () => {
+  const [a, b] = await Promise.all([m.getModel('a.txt'), m.getModel('a.txt')])
+  expect(a).toBe(b)
+})
+
+test('editing makes it dirty, saving keeps line endings and BOM and makes it clean', async () => {
+  const model = await openText()
+  expect(m.isDirty('a.txt')).toBe(false)
+  type(model, 'X')
+  expect([m.isDirty('a.txt'), m.hasDirty()]).toEqual([true, true])
+  await m.save('a.txt')
+  expect(write).toHaveBeenCalledExactlyOnceWith('a.txt', 'Xone\ntwo\n', '\r\n', true)
+  expect([m.isDirty('a.txt'), m.hasDirty()]).toEqual([false, false])
+})
+
+test('undoing back to the saved text is clean again', async () => {
+  const model = await openText()
+  type(model, 'X')
+  await (model as unknown as { undo(): void | Promise<void> }).undo()
+  expect(m.isDirty('a.txt')).toBe(false)
+})
+
+test('typing while a save is in flight stays dirty', async () => {
+  const model = await openText()
+  type(model, 'X')
+  let finishWrite = () => {}
+  const started = new Promise<void>((writeStarted) =>
+    write.mockImplementationOnce(() => {
+      writeStarted()
+      return new Promise((r) => (finishWrite = () => r({ mtimeMs: 2 })))
+    })
+  )
+  const saving = m.save('a.txt')
+  await started
+  type(model, 'Y')
+  finishWrite()
+  await saving
+  expect(m.isDirty('a.txt')).toBe(true)
+})
+
+test('a failed save rejects and stays dirty, and the next save works', async () => {
+  type(await openText(), 'X')
+  write.mockRejectedValueOnce(new Error('EACCES'))
+  await expect(m.save('a.txt')).rejects.toThrow('EACCES')
+  expect(m.isDirty('a.txt')).toBe(true)
+  await m.save('a.txt')
+  expect(m.isDirty('a.txt')).toBe(false)
+})
+
+test('a clean document reloads when the file changes on disk', async () => {
+  const model = await openText()
+  disk['a.txt'] = { ...(disk['a.txt'] as TextFile), text: 'new\n', eol: '\n', bom: false, mtimeMs: 50 }
+  expect(await m.diskChanged('a.txt')).toBe('reload')
+  expect(model.getValue(1)).toBe('new\n')
+  expect(m.isDirty('a.txt')).toBe(false)
+  type(model, 'X')
+  await m.save('a.txt')
+  expect(write).toHaveBeenLastCalledWith('a.txt', 'Xnew\n', '\n', false)
+})
+
+test('a dirty document keeps its edits and is marked as conflicting until saved', async () => {
+  const model = await openText()
+  type(model, 'X')
+  disk['a.txt'] = { ...(disk['a.txt'] as TextFile), text: 'theirs\n', mtimeMs: 50 }
+  expect(await m.diskChanged('a.txt')).toBe('keep-and-warn')
+  expect(model.getValue(1)).toBe('Xone\ntwo\n')
+  expect(m.isConflicted('a.txt')).toBe(true)
+  await m.save('a.txt')
+  expect(m.isConflicted('a.txt')).toBe(false)
+})
+
+test('our own save is not mistaken for an outside change, even when typing goes on', async () => {
+  const model = await openText()
+  type(model, 'X')
+  await m.save('a.txt')
+  type(model, 'Y')
+  expect(await m.diskChanged('a.txt')).toBe(null)
+  expect(m.isConflicted('a.txt')).toBe(false)
+})
+
+test('a deleted file keeps its text open', async () => {
+  const model = await openText()
+  delete disk['a.txt']
+  expect(await m.diskChanged('a.txt')).toBe(null)
+  expect(model.getValue(1)).toBe('one\ntwo\n')
+})
+
+test('releasing drops the edits; reopening reads the disk again', async () => {
+  type(await openText(), 'X')
+  m.release('a.txt')
+  expect(m.hasDirty()).toBe(false)
+  expect((await openText()).getValue(1)).toBe('one\ntwo\n')
+})
+
+test('a renamed document keeps its edits under the new path', async () => {
+  type(await openText(), 'X')
+  m.renameDocs('a.txt', 'b.ts')
+  expect([m.isDirty('a.txt'), m.isDirty('b.ts')]).toEqual([false, true])
+  await m.save('b.ts')
+  expect(write).toHaveBeenCalledExactlyOnceWith('b.ts', 'Xone\ntwo\n', '\r\n', true)
+})
+
+test('binary and oversized files have no model', async () => {
+  disk['b'] = { kind: 'binary' }
+  disk['t'] = { kind: 'tooLarge', size: 9 }
+  expect(await m.getModel('b')).toBe('binary')
+  expect(await m.getModel('t')).toBe('tooLarge')
+})
+
+test('a file that fails to open can be retried', async () => {
+  await expect(m.getModel('later.txt')).rejects.toThrow('ENOENT')
+  disk['later.txt'] = { kind: 'text', text: 'ok', eol: '\n', bom: false, mtimeMs: 1 }
+  expect((await openText('later.txt')).getValue(1)).toBe('ok')
+})

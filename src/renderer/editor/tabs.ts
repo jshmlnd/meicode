@@ -1,0 +1,99 @@
+export type Tab =
+  | { kind: 'file'; path: string }
+  | { kind: 'diff'; path: string; staged: boolean }
+  | { kind: 'settings' }
+export interface Group {
+  id: string
+  tabs: Tab[]
+  active: string | null
+}
+export interface EditorState {
+  groups: Group[]
+  activeGroup: string
+}
+
+/** ':' cannot appear in a workspace path, so this never collides with a file. */
+export const SETTINGS_DOC = ':settings'
+
+export function tabKey(t: Tab): string {
+  if (t.kind === 'settings') return 'settings'
+  return t.kind === 'file' ? `file:${t.path}` : `diff:${t.staged}:${t.path}`
+}
+
+/** The document a tab can edit; a staged diff is read-only. */
+export function docKey(t: Tab): string | null {
+  if (t.kind === 'settings') return SETTINGS_DOC
+  return t.kind === 'diff' && t.staged ? null : t.path
+}
+
+export const isDocOpen = (s: EditorState, doc: string): boolean =>
+  s.groups.some((g) => g.tabs.some((t) => docKey(t) === doc))
+
+export const activeTab = (s: EditorState): Tab | undefined => {
+  const g = s.groups.find((x) => x.id === s.activeGroup)
+  return g?.tabs.find((t) => tabKey(t) === g.active)
+}
+
+const updateGroup = (s: EditorState, id: string, change: (g: Group) => Group): EditorState => ({
+  ...s,
+  groups: s.groups.map((g) => (g.id === id ? change(g) : g))
+})
+
+export function openTab(s: EditorState, groupId: string, tab: Tab): EditorState {
+  const key = tabKey(tab)
+  return {
+    ...updateGroup(s, groupId, (g) => ({
+      ...g,
+      tabs: g.tabs.some((t) => tabKey(t) === key) ? g.tabs : [...g.tabs, tab],
+      active: key
+    })),
+    activeGroup: groupId
+  }
+}
+
+export function closeTab(s: EditorState, groupId: string, key: string): EditorState {
+  const group = s.groups.find((g) => g.id === groupId)
+  const at = group?.tabs.findIndex((t) => tabKey(t) === key) ?? -1
+  if (!group || at < 0) return s
+  const tabs = group.tabs.toSpliced(at, 1)
+  if (tabs.length === 0 && s.groups.length > 1) {
+    const groups = s.groups.filter((g) => g.id !== groupId)
+    const activeGroup = s.activeGroup === groupId ? groups[0]!.id : s.activeGroup
+    return { groups, activeGroup }
+  }
+  const next = tabs[at] ?? tabs[at - 1]
+  const active = group.active === key ? (next ? tabKey(next) : null) : group.active
+  return updateGroup(s, groupId, (g) => ({ ...g, tabs, active }))
+}
+
+export function splitRight(s: EditorState, groupId: string): EditorState {
+  const at = s.groups.findIndex((g) => g.id === groupId)
+  const tab = s.groups[at]?.tabs.find((t) => tabKey(t) === s.groups[at]!.active)
+  if (!tab) return s
+  const id = `g${Math.max(...s.groups.map((g) => Number(g.id.slice(1)))) + 1}`
+  return { groups: s.groups.toSpliced(at + 1, 0, { id, tabs: [tab], active: tabKey(tab) }), activeGroup: id }
+}
+
+export function cycleTab(s: EditorState, step: 1 | -1): EditorState {
+  const group = s.groups.find((g) => g.id === s.activeGroup)
+  if (!group || group.tabs.length === 0) return s
+  const at = group.tabs.findIndex((t) => tabKey(t) === group.active)
+  const next = group.tabs[(at + step + group.tabs.length) % group.tabs.length]!
+  return updateGroup(s, group.id, (g) => ({ ...g, active: tabKey(next) }))
+}
+
+/** The new path of `path` after `from` (a file or folder) became `to`. */
+export function renamed(path: string, from: string, to: string): string {
+  return path === from || path.startsWith(from + '/') ? to + path.slice(from.length) : path
+}
+
+export function renamePath(s: EditorState, from: string, to: string): EditorState {
+  const change = (t: Tab): Tab => ('path' in t ? { ...t, path: renamed(t.path, from, to) } : t)
+  return {
+    ...s,
+    groups: s.groups.map((g) => {
+      const active = g.tabs.find((t) => tabKey(t) === g.active)
+      return { ...g, tabs: g.tabs.map(change), active: active ? tabKey(change(active)) : null }
+    })
+  }
+}

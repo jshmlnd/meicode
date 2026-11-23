@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Group, Panel, type PanelImperativeHandle, Separator, useDefaultLayout } from 'react-resizable-panels'
+import { EditorArea } from '../editor/EditorArea'
 import { BottomPanel } from '../panel/Panel'
 import { useStore } from '../store'
 import { ActivityBar } from './ActivityBar'
@@ -44,7 +45,7 @@ export function Workbench() {
           <Panel id="center" minSize="200px">
             <Group orientation="vertical" {...rows}>
               <Panel id="editors" minSize="100px">
-                <main className="editors" />
+                <EditorArea />
               </Panel>
               <Separator className="sash" />
               <Panel

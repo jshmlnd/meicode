@@ -20,7 +20,8 @@ export interface BlameLine { line: number; sha: string; author: string; authorTi
 export type GitResult = { ok: true; output: string } | { ok: false; code: 'noUpstream' | 'failed'; output: string }
 
 export interface MeicodeApi {
-  workspace: { root(): Promise<string | null>; openFolder(): Promise<void>; newWindow(): Promise<void>; recent(): Promise<string[]>; open(path: string): Promise<void> }
+  workspace: { root(): Promise<string | null>; openFolder(): Promise<void>; newWindow(): Promise<void>; recent(): Promise<string[]>; open(path: string): Promise<void>
+    ask(message: string, buttons: string[]): Promise<number> } // index of the button; the last one is Cancel
   settings: { get(): Promise<Settings>; readRaw(): Promise<string>; writeRaw(text: string): Promise<void>; onChange(cb: (s: Settings) => void): Unsubscribe }
   fs: {
     read(rel: string): Promise<FileContent>

@@ -1,0 +1,92 @@
+import type { editor } from 'monaco-editor/editor/editor.api'
+import { useEffect, useRef, useState } from 'react'
+import { monaco, setupMonaco } from '../monaco/setup'
+import { useStore } from '../store'
+import { getModel } from './models'
+
+export function editorOptions(): editor.IEditorOptions & editor.IGlobalEditorOptions {
+  const s = useStore.getState().settings
+  return {
+    automaticLayout: true,
+    fixedOverflowWidgets: true,
+    ...(s && { fontSize: s['editor.fontSize'], tabSize: s['editor.tabSize'], wordWrap: s['editor.wordWrap'] })
+  }
+}
+
+const MESSAGES = {
+  binary: 'This file is not shown because it is binary or not UTF-8 text.',
+  tooLarge: 'This file is not shown because it is larger than 50 MB.'
+}
+
+/** One Monaco editor per group; tabs swap its model. */
+export function CodeView({ groupId, doc }: { groupId: string; doc: string }) {
+  const host = useRef<HTMLDivElement>(null)
+  const [ed, setEd] = useState<editor.IStandaloneCodeEditor>()
+  const [message, setMessage] = useState<string>()
+  const viewStates = useRef(new Map<string, editor.ICodeEditorViewState | null>())
+  const settings = useStore((s) => s.settings)
+  const reveal = useStore((s) => s.reveal)
+  const focused = useStore((s) => s.editor.activeGroup === groupId)
+  const [shown, setShown] = useState<string>()
+
+  useEffect(() => {
+    let created: editor.IStandaloneCodeEditor | undefined
+    let gone = false
+    void setupMonaco().then(() => {
+      if (gone) return
+      created = monaco.editor.create(host.current!, { ...editorOptions(), model: null })
+      created.onDidChangeCursorPosition(({ position }) =>
+        useStore.setState({ cursor: { line: position.lineNumber, column: position.column } })
+      )
+      setEd(created)
+    })
+    return () => {
+      gone = true
+      created?.dispose()
+    }
+  }, [])
+
+  useEffect(() => ed?.updateOptions(editorOptions()), [ed, settings])
+
+  useEffect(() => {
+    if (!ed) return
+    let stale = false
+    getModel(doc).then(
+      (model) => {
+        if (stale) return
+        setMessage(typeof model === 'string' ? MESSAGES[model] : undefined)
+        ed.setModel(typeof model === 'string' ? null : model)
+        ed.restoreViewState(viewStates.current.get(doc) ?? null)
+        setShown(doc)
+      },
+      (e: Error) => {
+        if (stale) return
+        ed.setModel(null)
+        setMessage(`Could not open this file. ${e.message}`)
+      }
+    )
+    const states = viewStates.current
+    return () => {
+      stale = true
+      if (ed.getModel()) states.set(doc, ed.saveViewState())
+    }
+  }, [ed, doc])
+
+  useEffect(() => {
+    if (!ed || shown !== doc || !focused) return
+    if (reveal?.doc === doc) {
+      const position = { lineNumber: reveal.line, column: reveal.column }
+      ed.setPosition(position)
+      ed.revealPositionInCenter(position)
+      useStore.setState({ reveal: null })
+    }
+    ed.focus()
+  }, [ed, shown, doc, focused, reveal])
+
+  return (
+    <div className="code-view">
+      <div ref={host} className="code-host" hidden={!!message} />
+      {message && <p className="empty centered">{message}</p>}
+    </div>
+  )
+}

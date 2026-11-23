@@ -1,0 +1,69 @@
+import { toast } from 'zjkm-ui/toaster'
+import { useStore } from '../store'
+import { isConflicted, isDirty, release, renameDocs, save } from './models'
+import * as tabs from './tabs'
+
+const state = () => useStore.getState()
+const setEditor = (editor: tabs.EditorState) => useStore.setState({ editor })
+export const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
+const docName = (doc: string) => (doc === tabs.SETTINGS_DOC ? 'settings.json' : baseName(doc))
+
+export function open(tab: tabs.Tab, at?: { line: number; column: number }): void {
+  const doc = tabs.docKey(tab)
+  if (at && doc) useStore.setState({ reveal: { doc, ...at } })
+  setEditor(tabs.openTab(state().editor, state().editor.activeGroup, tab))
+}
+
+export async function saveDoc(doc: string): Promise<boolean> {
+  if (isConflicted(doc)) {
+    const answer = await window.meicode.workspace.ask(
+      `${docName(doc)} changed on disk since you opened it. Overwrite it with your version?`,
+      ['Overwrite', 'Cancel']
+    )
+    if (answer !== 0) return false
+  }
+  try {
+    await save(doc)
+    return true
+  } catch (e) {
+    toast(`Could not save ${docName(doc)}`, { description: (e as Error).message })
+    return false
+  }
+}
+
+export async function saveActive(): Promise<void> {
+  const tab = tabs.activeTab(state().editor)
+  const doc = tab && tabs.docKey(tab)
+  if (doc) await saveDoc(doc)
+}
+
+export async function close(groupId: string, key: string): Promise<void> {
+  const tab = state().editor.groups.find((g) => g.id === groupId)?.tabs.find((t) => tabs.tabKey(t) === key)
+  if (!tab) return
+  const doc = tabs.docKey(tab)
+  if (doc && isDirty(doc) && !tabs.isDocOpen(tabs.closeTab(state().editor, groupId, key), doc)) {
+    const answer = await window.meicode.workspace.ask(`Save changes to ${docName(doc)}?`, ['Save', "Don't Save", 'Cancel'])
+    if (answer === 2 || (answer === 0 && !(await saveDoc(doc)))) return
+  }
+  setEditor(tabs.closeTab(state().editor, groupId, key))
+  if (doc && !tabs.isDocOpen(state().editor, doc)) release(doc)
+}
+
+export function closeActive(): void {
+  const { groups, activeGroup } = state().editor
+  const key = groups.find((g) => g.id === activeGroup)?.active
+  if (key) void close(activeGroup, key)
+}
+
+export const split = (): void => setEditor(tabs.splitRight(state().editor, state().editor.activeGroup))
+export const cycle = (step: 1 | -1): void => setEditor(tabs.cycleTab(state().editor, step))
+
+export function focusGroup(id: string): void {
+  if (state().editor.activeGroup !== id) setEditor({ ...state().editor, activeGroup: id })
+}
+
+/** After a file or folder was renamed on disk, carry its open documents along. */
+export function pathRenamed(from: string, to: string): void {
+  renameDocs(from, to)
+  setEditor(tabs.renamePath(state().editor, from, to))
+}

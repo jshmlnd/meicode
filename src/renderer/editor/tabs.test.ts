@@ -1,0 +1,91 @@
+import { expect, test } from 'vitest'
+import { closeTab, cycleTab, docKey, type EditorState, isDocOpen, openTab, renamePath, SETTINGS_DOC, splitRight, type Tab, tabKey } from './tabs'
+
+const file = (path: string): Tab => ({ kind: 'file', path })
+const k = (path: string) => tabKey(file(path))
+const start: EditorState = { groups: [{ id: 'g1', tabs: [], active: null }], activeGroup: 'g1' }
+const open = (...paths: string[]) => paths.reduce((s, p) => openTab(s, 'g1', file(p)), start)
+const g1 = (s: EditorState) => s.groups.find((g) => g.id === 'g1')!
+const paths = (s: EditorState) => g1(s).tabs.map((t) => ('path' in t ? t.path : t.kind))
+
+test('opening adds tabs and focuses the newest', () => {
+  expect(paths(open('a', 'b'))).toEqual(['a', 'b'])
+  expect(g1(open('a', 'b')).active).toBe(k('b'))
+})
+
+test('opening an open tab focuses it without duplicating', () => {
+  const s = open('a', 'b', 'a')
+  expect(paths(s)).toEqual(['a', 'b'])
+  expect(g1(s).active).toBe(k('a'))
+})
+
+test('closing the active tab focuses the right neighbour, else the left', () => {
+  const abc = open('a', 'b', 'c')
+  expect(g1(closeTab(abc, 'g1', k('c'))).active).toBe(k('b'))
+  expect(g1(closeTab(openTab(abc, 'g1', file('b')), 'g1', k('b'))).active).toBe(k('c'))
+})
+
+test('closing an inactive tab keeps the active one', () => {
+  expect(g1(closeTab(open('a', 'b'), 'g1', k('a'))).active).toBe(k('b'))
+})
+
+test('closing the only tab keeps the only group, empty', () => {
+  expect(closeTab(open('a'), 'g1', k('a'))).toEqual(start)
+})
+
+test('splitting opens the active tab in a new group to the right', () => {
+  const s = splitRight(open('b', 'a'), 'g1')
+  expect(s.groups.map((g) => g.tabs.length)).toEqual([2, 1])
+  expect(s.groups[1]).toMatchObject({ tabs: [file('a')], active: k('a') })
+  expect(s.activeGroup).toBe(s.groups[1]!.id)
+  expect(splitRight(start, 'g1')).toEqual(start)
+})
+
+test('group ids stay unique after closing and splitting again', () => {
+  let s = splitRight(splitRight(open('a'), 'g1'), 'g1')
+  s = closeTab(s, s.groups[1]!.id, k('a'))
+  s = splitRight(s, 'g1')
+  expect(new Set(s.groups.map((g) => g.id)).size).toBe(s.groups.length)
+})
+
+test('emptying a second group removes it and returns focus', () => {
+  const s = splitRight(open('a'), 'g1')
+  const closed = closeTab(s, s.activeGroup, k('a'))
+  expect(closed.groups).toHaveLength(1)
+  expect(closed.activeGroup).toBe('g1')
+})
+
+test('emptying the first group while another has tabs removes the first', () => {
+  const s = splitRight(open('a'), 'g1')
+  const closed = closeTab(s, 'g1', k('a'))
+  expect(closed.groups.map((g) => g.id)).toEqual([s.activeGroup])
+})
+
+test('cycling wraps both ways', () => {
+  const abc = open('a', 'b', 'c')
+  expect(g1(cycleTab(abc, 1)).active).toBe(k('a'))
+  expect(g1(cycleTab(abc, -1)).active).toBe(k('b'))
+  expect(cycleTab(start, 1)).toEqual(start)
+})
+
+test('which document a tab edits', () => {
+  expect(docKey(file('a'))).toBe('a')
+  expect(docKey({ kind: 'diff', path: 'a', staged: false })).toBe('a')
+  expect(docKey({ kind: 'diff', path: 'a', staged: true })).toBe(null)
+  expect(docKey({ kind: 'settings' })).toBe(SETTINGS_DOC)
+})
+
+test('a document stays open while any tab in any group edits it', () => {
+  const s = splitRight(open('a'), 'g1')
+  const closed = closeTab(s, 'g1', k('a'))
+  expect(isDocOpen(closed, 'a')).toBe(true)
+  expect(isDocOpen(closeTab(closed, closed.activeGroup, k('a')), 'a')).toBe(false)
+})
+
+test('renaming a file or a parent folder updates its tabs', () => {
+  const s = open('src/a.ts', 'src2/b.ts')
+  expect(paths(renamePath(s, 'src/a.ts', 'src/z.ts'))).toEqual(['src/z.ts', 'src2/b.ts'])
+  const moved = renamePath(s, 'src', 'lib')
+  expect(paths(moved)).toEqual(['lib/a.ts', 'src2/b.ts'])
+  expect(g1(renamePath(openTab(s, 'g1', file('src/a.ts')), 'src', 'lib')).active).toBe(k('lib/a.ts'))
+})
