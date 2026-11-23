@@ -9,3 +9,14 @@ test('fuzzy match, best first, misses dropped, capped', () => {
   expect(rank(list, 'zzz')).toEqual([])
   expect(rank(items(...Array.from({ length: 200 }, (_, i) => `f${i}`)), '')).toHaveLength(100)
 })
+
+test('50,000 files rank fast enough to type', () => {
+  const list = items(...Array.from({ length: 50_000 }, (_, i) => `packages/component-${i % 300}/src/files/some/component/file-${i}.tsx`), 'deep/in/ComponentFile.tsx')
+  for (const query of ['c', 'comp', 'componentfile']) {
+    const started = performance.now()
+    const found = rank(list, query)
+    expect(performance.now() - started, query).toBeLessThan(150)
+    expect(found).toHaveLength(100)
+  }
+  expect(rank(list, 'componentfile')[0]!.label).toBe('deep/in/ComponentFile.tsx')
+})

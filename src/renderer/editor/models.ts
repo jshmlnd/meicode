@@ -65,6 +65,8 @@ export const isDirty = (key: string): boolean => {
   const doc = docs.get(key)
   return !!doc && dirty(doc)
 }
+/** Changes when the document is saved or reloaded. */
+export const savedVersion = (key: string): number | undefined => docs.get(key)?.savedVersion
 export const hasDirty = (): boolean => [...docs.values()].some(dirty)
 export const dirtyKeys = (): string[] => [...docs].filter(([, d]) => dirty(d)).map(([key]) => key)
 export const isConflicted = (key: string): boolean => !!docs.get(key)?.conflicted

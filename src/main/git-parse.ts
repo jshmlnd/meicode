@@ -3,7 +3,7 @@ import type { BlameLine, GitFileStatus, GitStatus, StatusCode } from '../shared/
 
 /** Parses `git status --porcelain=v2 -z --branch`. `prefix` is the opened folder inside the repo, like `app/`. */
 export function parseStatusV2(z: string, prefix = ''): GitStatus {
-  const status: GitStatus = { branch: null, upstream: null, ahead: 0, behind: 0, files: [] }
+  const status: GitStatus = { head: null, branch: null, upstream: null, ahead: 0, behind: 0, files: [] }
   const local = (path: string) => (prefix ? posix.relative(prefix, path) : path)
   const records = z.split('\0')
   for (let i = 0; i < records.length; i++) {
@@ -14,7 +14,8 @@ export function parseStatusV2(z: string, prefix = ''): GitStatus {
     const [index, worktree] = (fields[1] ?? '') as unknown as [StatusCode, StatusCode]
     switch (fields[0]) {
       case '#':
-        if (fields[1] === 'branch.head' && fields[2] !== '(detached)') status.branch = path(2)
+        if (fields[1] === 'branch.oid' && fields[2] !== '(initial)') status.head = fields[2]!
+        if (fields[1] === 'branch.head' && fields[2] !== '(detached)') status.branch = fields[2]!
         if (fields[1] === 'branch.upstream') status.upstream = fields[2]!
         if (fields[1] === 'branch.ab') [status.ahead, status.behind] = [Number(fields[2]), -Number(fields[3])]
         break

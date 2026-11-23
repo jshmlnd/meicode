@@ -87,6 +87,7 @@ export function registerIpc(): void {
   handle('git:stage', (ctx, paths: string[]) => gitOf(ctx).stage(paths))
   handle('git:unstage', (ctx, paths: string[]) => gitOf(ctx).unstage(paths))
   handle('git:commit', (ctx, message: string) => gitOf(ctx).commit(message))
+  handle('git:cancel', (ctx) => gitOf(ctx).cancel())
   handle('git:branches', (ctx) => gitOf(ctx).branches())
   handle('git:checkout', (ctx, name: string, create: boolean) => gitOf(ctx).checkout(name, create))
   handle('git:pull', (ctx) => gitOf(ctx).pull())

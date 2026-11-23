@@ -17,6 +17,9 @@ function setText(model: editor.ITextModel, text: string): void {
   model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null)
 }
 
+const problem = (text: string) =>
+  text === 'outside workspace' ? 'This file is outside the opened folder. Open the whole repository to see its changes.' : text
+
 /**
  * Unstaged: the staged version against the live, editable file.
  * Staged: the last commit against the staged version, read-only.
@@ -40,16 +43,15 @@ export function DiffView({ path, staged }: { path: string; staged: boolean }) {
       const readBase = () => (staged ? git.show('HEAD', before()) : git.show('INDEX', path))
 
       const base = monaco.editor.createModel((await readBase()) ?? '', language)
+      cleanup = () => base.dispose()
       let current: editor.ITextModel
       let ownCurrent = true
       if (staged) {
         current = monaco.editor.createModel((await git.show('INDEX', path)) ?? '', language)
       } else {
-        const model = await getModel(path).catch(() => null)
-        if (typeof model === 'string') {
-          base.dispose()
-          throw new Error('This file is not text, so its changes cannot be shown.')
-        }
+        const deleted = useStore.getState().git?.files.some((f) => f.path === path && f.worktree === 'D')
+        const model = deleted ? await getModel(path).catch(() => null) : await getModel(path)
+        if (typeof model === 'string') throw new Error('This file is not text, so its changes cannot be shown.')
         // A deleted file is compared with nothing.
         current = model ?? monaco.editor.createModel('', language)
         ownCurrent = model === null
@@ -124,7 +126,7 @@ export function DiffView({ path, staged }: { path: string; staged: boolean }) {
         if (staged) setText(current, newCurrent ?? '')
       })
     }
-    build().catch((e: unknown) => !gone && setMessage(errorText(e)))
+    build().catch((e: unknown) => !gone && setMessage(problem(errorText(e))))
     return () => {
       gone = true
       cleanup()

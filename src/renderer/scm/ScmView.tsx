@@ -3,7 +3,7 @@ import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
 import type { GitFileStatus } from '../../shared/api'
 import { open } from '../editor/actions'
 import { useStore } from '../store'
-import { attempt, isChanged, isStaged, popStash, publish, pull, push, report, stash } from './git'
+import { attempt, cancel, isChanged, isConflict, isStaged, popStash, publish, pull, push, report, stash } from './git'
 
 export function ScmView() {
   const git = useStore((s) => s.git)
@@ -15,6 +15,7 @@ export function ScmView() {
   if (!git) return <p className="empty">This folder is not a git repository.</p>
 
   const staged = git.files.filter(isStaged)
+  const conflicts = git.files.filter(isConflict)
   const changed = git.files.filter(isChanged)
   const canCommit = staged.length > 0 && message.trim() !== '' && !busy
   const commit = async () => {
@@ -54,8 +55,26 @@ export function ScmView() {
         <button className="primary" disabled={!canCommit} onClick={() => void commit()}>
           {busy ? `${busy}…` : 'Commit'}
         </button>
+        {['Pull', 'Push', 'Publish'].includes(busy ?? '') && <button onClick={cancel}>Cancel {busy}</button>}
       </div>
       <ThinScrollbar label="Changes" className="fill">
+        {conflicts.length > 0 && (
+          <section aria-label="Merge Conflicts">
+            <header className="scm-row">
+              <strong>Merge Conflicts</strong>
+              <kbd>{conflicts.length}</kbd>
+            </header>
+            {conflicts.map((f) => (
+              <div key={f.path} className="scm-row">
+                <button className="scm-file" title={f.path} onClick={() => open({ kind: 'file', path: f.path })}>
+                  {f.path}
+                </button>
+                <button onClick={() => void resolve(f.path)}>Mark Resolved</button>
+                <span className="code code-U">!</span>
+              </div>
+            ))}
+          </section>
+        )}
         {staged.length > 0 && (
           <FileGroup
             title="Staged Changes"
@@ -75,6 +94,14 @@ export function ScmView() {
       </ThinScrollbar>
     </div>
   )
+}
+
+async function resolve(path: string): Promise<void> {
+  const answer = await window.meicode.workspace.ask(
+    `Mark ${path} as resolved? Its current content on disk will be staged, conflict markers included.`,
+    ['Mark Resolved', 'Cancel']
+  )
+  if (answer === 0) await attempt('Mark resolved', () => window.meicode.git.stage([path]))
 }
 
 function FileGroup(props: {
@@ -109,7 +136,7 @@ function FileGroup(props: {
             <button title={action} aria-label={`${action} ${f.path}`} onClick={() => void run(pathsOf(f))}>
               {sign}
             </button>
-            <span className={`code code-${code}`}>{code === '?' ? 'U' : code === 'U' ? '!' : code}</span>
+            <span className={`code code-${code}`}>{code === '?' ? 'U' : code}</span>
           </div>
         )
       })}

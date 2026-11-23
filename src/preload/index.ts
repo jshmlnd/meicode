@@ -43,6 +43,7 @@ const api: MeicodeApi = {
     unstage: call('git:unstage'),
     writeIndex: call('git:writeIndex'),
     commit: call('git:commit'),
+    cancel: call('git:cancel'),
     branches: call('git:branches'),
     checkout: call('git:checkout'),
     pull: call('git:pull'),

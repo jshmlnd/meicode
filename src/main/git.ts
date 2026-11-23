@@ -1,6 +1,7 @@
 import type { BlameLine, GitResult, GitStatus } from '../shared/api'
 import { parseBlamePorcelain, parseStatusV2 } from './git-parse'
-import { execHost, type ExecResult } from './spawn'
+import type { ChildProcess } from 'node:child_process'
+import { execHost, type ExecResult, killTree } from './spawn'
 
 const ENV = {
   // Messages are matched below, so they must not be translated.
@@ -13,6 +14,7 @@ const editorText = (raw: string) => raw.replace(/^\uFEFF/, '').replaceAll('\r\n'
 
 export class Git {
   private queue: Promise<unknown> = Promise.resolve()
+  private network: ChildProcess | undefined
 
   constructor(
     private root: string,
@@ -24,10 +26,14 @@ export class Git {
   }
 
   /** Commands that change the repo run one at a time, or they fight over git's index lock. */
-  private change(args: string[], input?: string): Promise<ExecResult> {
+  private change(args: string[], input?: string, network = false): Promise<ExecResult> {
     const run = async () => {
       this.log(`> git ${args.join(' ')}`)
-      const result = await execHost('git', args, { cwd: this.root, env: ENV, input })
+      const onStart = (child: ChildProcess) => {
+        if (network) this.network = child
+      }
+      const result = await execHost('git', args, { cwd: this.root, env: ENV, input, onStart })
+      if (network) this.network = undefined
       const output = (result.stdout + result.stderr).trim()
       if (output) this.log(output)
       return result
@@ -47,7 +53,7 @@ export class Git {
     const { code, stdout, stderr } = await result
     const output = (stdout + stderr).trim()
     if (code === 0) return { ok: true, output }
-    return { ok: false, code: output.includes('has no upstream branch') ? 'noUpstream' : 'failed', output }
+    return { ok: false, code: /has no upstream branch|no tracking information/.test(output) ? 'noUpstream' : 'failed', output }
   }
 
   async status(): Promise<GitStatus | null> {
@@ -75,6 +81,8 @@ export class Git {
     const raw = await this.blob('INDEX', rel)
     if (raw === null || editorText(raw) !== expected) throw new Error('The staged version changed. Try again.')
     if (raw.includes('\uFFFD')) throw new Error('The staged version is not UTF-8 text. Stage the whole file instead.')
+    // Writing it back with one kind of ending would stage every line.
+    if (/\r\n/.test(raw) && /(^|[^\r])\n/.test(raw)) throw new Error('This file mixes line endings. Stage the whole file instead.')
     const bom = raw.startsWith('\uFEFF') ? '\uFEFF' : ''
     const eol = raw.includes('\r\n') ? '\r\n' : '\n'
     const entry = await this.must(this.read(['--literal-pathspecs', 'ls-files', '-s', '-z', '--full-name', '--', rel]))
@@ -122,16 +130,21 @@ export class Git {
     return this.report(this.change(['switch', ...(create ? ['-c'] : []), name]))
   }
 
+  /** Stops a pull or push that is waiting on a dead network or an unanswered sign-in. */
+  cancel(): void {
+    if (this.network) killTree(this.network)
+  }
+
   pull(): Promise<GitResult> {
-    return this.report(this.change(['pull']))
+    return this.report(this.change(['pull'], undefined, true))
   }
 
   async push(setUpstream: boolean): Promise<GitResult> {
-    if (!setUpstream) return this.report(this.change(['push']))
+    if (!setUpstream) return this.report(this.change(['push'], undefined, true))
     const remotes = (await this.must(this.read(['remote']))).split(/\r?\n/).filter(Boolean)
     const remote = remotes.includes('origin') ? 'origin' : remotes[0]
     if (!remote) return { ok: false, code: 'failed', output: 'This repository has no remote to publish to.' }
-    return this.report(this.change(['push', '-u', remote, 'HEAD']))
+    return this.report(this.change(['push', '-u', remote, 'HEAD'], undefined, true))
   }
 
   stash(action: 'push' | 'pop'): Promise<GitResult> {

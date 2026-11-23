@@ -26,13 +26,17 @@ export async function refreshGit(): Promise<void> {
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
+/** Not restarted by later calls, or a steady stream of file changes would put it off forever. */
 export function refreshGitSoon(): void {
-  clearTimeout(timer)
-  timer = setTimeout(() => void refreshGit(), 300)
+  timer ??= setTimeout(() => {
+    timer = undefined
+    void refreshGit()
+  }, 300)
 }
 
+export const isConflict = (f: GitFileStatus): boolean => f.index === 'U'
 export const isStaged = (f: GitFileStatus): boolean => !'.?U'.includes(f.index)
-export const isChanged = (f: GitFileStatus): boolean => f.worktree !== '.'
+export const isChanged = (f: GitFileStatus): boolean => f.worktree !== '.' && !isConflict(f)
 
 export async function attempt(what: string, run: () => Promise<unknown>): Promise<void> {
   try {
@@ -71,6 +75,7 @@ const api = () => window.meicode.git
 export const pull = () => report('Pull', () => api().pull())
 export const push = () => report('Push', () => api().push(false))
 export const publish = () => report('Publish', () => api().push(true))
+export const cancel = () => void api().cancel()
 export const stash = () => report('Stash', () => api().stash('push'))
 export const popStash = () => report('Pop Stash', () => api().stash('pop'))
 

@@ -1,5 +1,6 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createServer } from 'node:net'
 import { expect, test } from 'vitest'
 import { hunksBetween, stageHunk } from '../renderer/scm/hunks'
 import { Git } from './git'
@@ -229,4 +230,46 @@ test('blame names the commit of each line, and the uncommitted ones', async () =
   expect(lines[0]!.author).toBe('Test')
   put(dir, { 'untracked.txt': 'x' })
   expect(await git.blame('untracked.txt')).toEqual([])
+})
+
+test('a pull without an upstream says so too', async () => {
+  const bare = tempFolder()
+  gitIn(bare, 'init', '--bare', '-b', 'main')
+  const dir = tempRepo({ 'a.txt': 'x' })
+  gitIn(dir, 'remote', 'add', 'origin', bare)
+  expect(await open(dir).pull()).toMatchObject({ ok: false, code: 'noUpstream' })
+})
+
+test('a stalled pull can be cancelled, and git work goes on', async () => {
+  // Accepts the connection and never answers, like a dead network.
+  const server = createServer((socket) => socket.on('error', () => {})).listen(0, '127.0.0.1')
+  await new Promise((r) => server.once('listening', r))
+  const { port } = server.address() as { port: number }
+  const dir = tempRepo({ 'a.txt': 'x' })
+  gitIn(dir, 'remote', 'add', 'origin', `git://127.0.0.1:${port}/x`)
+  gitIn(dir, 'config', 'branch.main.remote', 'origin')
+  gitIn(dir, 'config', 'branch.main.merge', 'refs/heads/main')
+  const git = open(dir)
+  const pulling = git.pull()
+  await new Promise((r) => setTimeout(r, 800))
+  put(dir, { 'b.txt': 'y' })
+  const staging = git.stage(['b.txt'])
+  git.cancel()
+  expect(await pulling).toMatchObject({ ok: false })
+  await staging
+  expect(await files(git)).toEqual(['A. b.txt'])
+  server.close()
+}, 15_000)
+
+test('a file with mixed line endings is refused, not rewritten', async () => {
+  const dir = tempRepo({ 'm.txt': ['a', 'b@', 'c', ''].join(String.fromCharCode(10)).replace('@', String.fromCharCode(13)) })
+  const git = open(dir)
+  const index = (await git.show('INDEX', 'm.txt'))!
+  await expect(git.writeIndex('m.txt', index, index.replace('a', 'A'))).rejects.toThrow('line endings')
+})
+
+test('hunk staging never stages converted text', async () => {
+  const dir = tempRepo({ 'a.txt': 'x', '.gitattributes': '*.txt diff=up' })
+  gitIn(dir, 'config', 'diff.up.textconv', 'echo CONVERTED; cat')
+  expect(await open(dir).show('INDEX', 'a.txt')).toBe('x')
 })

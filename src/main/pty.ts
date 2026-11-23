@@ -26,7 +26,11 @@ export function registerPtyEvents(): void {
   }
   ipcMain.on('pty:write', (e, id: number, data: string) => owned(e, id)?.write(data))
   ipcMain.on('pty:resize', (e, id: number, cols: number, rows: number) => {
-    if (cols > 0 && rows > 0) owned(e, id)?.resize(cols, rows)
+    try {
+      if (cols > 0 && rows > 0) owned(e, id)?.resize(cols, rows)
+    } catch {
+      // The shell has exited; its exit event is on the way.
+    }
   })
   ipcMain.on('pty:kill', (e, id: number) => owned(e, id)?.kill())
 }

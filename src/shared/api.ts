@@ -19,7 +19,7 @@ export interface Settings {
 export interface SearchMatch { path: string; line: number; column: number; preview: string } // 1-based
 export type StatusCode = '.' | 'M' | 'A' | 'D' | 'R' | 'C' | 'U' | '?'
 export interface GitFileStatus { path: string; index: StatusCode; worktree: StatusCode; origPath?: string }
-export interface GitStatus { branch: string | null; upstream: string | null; ahead: number; behind: number; files: GitFileStatus[] }
+export interface GitStatus { head: string | null; branch: string | null; upstream: string | null; ahead: number; behind: number; files: GitFileStatus[] }
 export interface BlameLine { line: number; sha: string; author: string; authorTime: number; summary: string } // line 1-based
 export type GitResult = { ok: true; output: string } | { ok: false; code: 'noUpstream' | 'failed'; output: string }
 
@@ -45,6 +45,7 @@ export interface MeicodeApi {
     stage(paths: string[]): Promise<void>; unstage(paths: string[]): Promise<void>
     writeIndex(rel: string, expected: string, text: string): Promise<void>
     commit(message: string): Promise<GitResult>
+    cancel(): Promise<void> // stops a running pull or push
     branches(): Promise<{ name: string; current: boolean }[]>
     checkout(name: string, create: boolean): Promise<GitResult>
     pull(): Promise<GitResult>; push(setUpstream: boolean): Promise<GitResult>

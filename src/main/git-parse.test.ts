@@ -21,6 +21,7 @@ test('every kind of entry', () => {
       )
     )
   ).toEqual({
+    head: 'abc',
     branch: 'main',
     upstream: 'origin/main',
     ahead: 2,
@@ -38,6 +39,7 @@ test('every kind of entry', () => {
 
 test('detached, no upstream', () => {
   expect(parseStatusV2(z('# branch.oid abc', '# branch.head (detached)'))).toEqual({
+    head: 'abc',
     branch: null,
     upstream: null,
     ahead: 0,
@@ -53,6 +55,7 @@ test('an upstream that was deleted has no counts', () => {
 test('paths are relative to the opened folder', () => {
   const status = parseStatusV2(z('# branch.head x', '? app/a.ts', '? root.txt'), 'app/')
   expect(status.files.map((f) => f.path)).toEqual(['a.ts', '../root.txt'])
+  expect(status.branch).toBe('x')
 })
 
 test('blame, where a repeated commit leaves out its headers', () => {

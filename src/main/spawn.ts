@@ -1,5 +1,5 @@
 // Every process meicode starts is created here; M11 routes spawnPty into dev containers.
-import { execFile } from 'node:child_process'
+import { type ChildProcess, execFile } from 'node:child_process'
 import { lstatSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -19,7 +19,7 @@ export interface ExecResult {
 export function execHost(
   cmd: string,
   args: string[],
-  opts: { cwd: string; input?: string; env?: Record<string, string>; maxBuffer?: number }
+  opts: { cwd: string; input?: string; env?: Record<string, string>; maxBuffer?: number; onStart?: (child: ChildProcess) => void }
 ): Promise<ExecResult> {
   return new Promise((resolve) => {
     const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', ...opts.env }
@@ -32,10 +32,17 @@ export function execHost(
         resolve({ code, stdout, stderr: stderr || (error && typeof error.code !== 'number' ? error.message : '') })
       }
     )
+    opts.onStart?.(child)
     // The program may exit before reading its input; that is not our failure.
     child.stdin?.on('error', () => {})
     child.stdin?.end(opts.input ?? '')
   })
+}
+
+/** Ends a program and everything it started: git leaves the actual network work to a child of its own. */
+export function killTree(child: ChildProcess): void {
+  if (process.platform === 'win32') execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], () => {})
+  else child.kill()
 }
 
 /** lstat, because Store-installed programs are links that stat cannot follow. */

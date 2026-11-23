@@ -1,7 +1,7 @@
 import type { editor } from 'monaco-editor/editor/editor.api'
 import { useEffect } from 'react'
 import type { BlameLine } from '../../shared/api'
-import { isDirty } from '../editor/models'
+import { isDirty, savedVersion } from '../editor/models'
 import { SETTINGS_DOC } from '../editor/tabs'
 import { monaco } from '../monaco/setup'
 import { useStore } from '../store'
@@ -23,6 +23,8 @@ export function useScmDecorations(ed: editor.IStandaloneCodeEditor | undefined, 
     const note = ed.createDecorationsCollection()
     let stale = false
     let latest = 0
+    let blamedFor = ''
+    let blaming = false
     let base: string | null = null
     let blame: BlameLine[] = []
     let blamedText = ''
@@ -68,26 +70,35 @@ export function useScmDecorations(ed: editor.IStandaloneCodeEditor | undefined, 
     const load = async () => {
       const id = ++latest
       const { git } = window.meicode
-      const text = model.getValue(LF)
-      const clean = !isDirty(doc)
-      const [index, lines] = await Promise.all([
-        git.show('INDEX', doc),
-        // Blame describes the file on disk, so it only lines up with a saved buffer.
-        showBlame && clean ? git.blame(doc) : []
-      ])
+      const index = await git.show('INDEX', doc)
       if (stale || id !== latest) return
       const untracked = useStore.getState().git?.files.some((f) => f.path === doc && f.worktree === '?')
       base = index ?? (untracked ? '' : null)
-      if (clean) {
-        blame = lines
-        blamedText = text
-        sinceSave = undefined
-      }
       drawBars()
+    }
+
+    /** Slow on a long history, so only after a save, a reload or a commit, and never twice at once. */
+    const loadBlame = async (): Promise<void> => {
+      const wantedFor = `${useStore.getState().git?.head} ${savedVersion(doc)}`
+      // Blame describes the file on disk, so it only lines up with a saved buffer.
+      if (!showBlame || stale || blaming || wantedFor === blamedFor || isDirty(doc)) return
+      blaming = true
+      const text = model.getValue(LF)
+      const lines = await window.meicode.git.blame(doc).catch(() => [])
+      blaming = false
+      if (stale) return
+      blamedFor = wantedFor
+      blame = lines
+      blamedText = text
+      sinceSave = undefined
       drawNote()
+      return loadBlame()
     }
     // Git can fail for a moment during a checkout; the next refresh draws again.
-    const reload = () => void load().catch(() => {})
+    const reload = () => {
+      load().catch(() => {})
+      void loadBlame()
+    }
     reload()
 
     // Subscribed rather than a dependency: a refresh must not clear what is drawn, or it flickers.
