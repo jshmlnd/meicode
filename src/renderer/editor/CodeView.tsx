@@ -1,6 +1,7 @@
 import type { editor } from 'monaco-editor/editor/editor.api'
 import { useEffect, useRef, useState } from 'react'
 import { monaco, setupMonaco } from '../monaco/setup'
+import { errorText } from '../errors'
 import { useStore } from '../store'
 import { getModel } from './models'
 
@@ -59,10 +60,10 @@ export function CodeView({ groupId, doc }: { groupId: string; doc: string }) {
         ed.restoreViewState(viewStates.current.get(doc) ?? null)
         setShown(doc)
       },
-      (e: Error) => {
+      (e: unknown) => {
         if (stale) return
         ed.setModel(null)
-        setMessage(`Could not open this file. ${e.message}`)
+        setMessage(`Could not open this file. ${errorText(e)}`)
       }
     )
     const states = viewStates.current

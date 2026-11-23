@@ -1,4 +1,5 @@
 import { toast } from 'zjkm-ui/toaster'
+import { errorText } from '../errors'
 import { useStore } from '../store'
 import { isConflicted, isDirty, release, renameDocs, save } from './models'
 import * as tabs from './tabs'
@@ -26,7 +27,7 @@ export async function saveDoc(doc: string): Promise<boolean> {
     await save(doc)
     return true
   } catch (e) {
-    toast(`Could not save ${docName(doc)}`, { description: (e as Error).message })
+    toast(`Could not save ${docName(doc)}`, { description: errorText(e) })
     return false
   }
 }

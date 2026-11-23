@@ -2,6 +2,7 @@ import { registerCommand } from './commands'
 import { closeActive, cycle, open, saveActive, split } from './editor/actions'
 import { revealActive } from './explorer/Explorer'
 import { quickOpen, showCommands } from './palette/Palette'
+import { showSearch } from './search/SearchView'
 import { useStore } from './store'
 
 const state = () => useStore.getState()
@@ -20,6 +21,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'view.terminal', title: 'View: Show Terminal', keybinding: 'Ctrl+`', run: () => state().showPanel('terminal') },
     { id: 'view.output', title: 'View: Show Output', run: () => state().showPanel('output') },
     { id: 'view.explorer', title: 'View: Show Explorer', keybinding: 'Ctrl+Shift+E', run: () => state().showSideView('explorer') },
+    { id: 'view.search', title: 'View: Show Search', keybinding: 'Ctrl+Shift+F', run: showSearch },
     { id: 'explorer.reveal', title: 'File: Reveal Active File in Explorer', run: revealActive },
     { id: 'workspace.open', title: 'File: Open Folder…', run: () => void window.meicode.workspace.openFolder() },
     { id: 'workspace.newWindow', title: 'File: New Window', run: () => void window.meicode.workspace.newWindow() },

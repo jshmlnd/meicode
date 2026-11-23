@@ -5,6 +5,7 @@ import { toast } from 'zjkm-ui/toaster'
 import type { DirEntry } from '../../shared/api'
 import { baseName, open, pathRemoved, pathRenamed } from '../editor/actions'
 import { activeTab } from '../editor/tabs'
+import { errorText } from '../errors'
 import { useStore } from '../store'
 import { ContextMenu } from '../ui/ContextMenu'
 import { Tree, type TreeNode } from '../ui/tree'
@@ -15,8 +16,6 @@ type Editing = { kind: 'rename'; path: string } | { kind: 'file' | 'folder'; par
 const NEW_ID = ':new'
 
 const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name)
-const failed = (what: string) => (e: Error) =>
-  void toast(what, { description: e.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') })
 
 /** Shows the active file in the tree. */
 export function revealActive(): void {
@@ -106,7 +105,7 @@ export function Explorer() {
       await load(edit.parent)
       if (edit.kind === 'file') open({ kind: 'file', path })
     } catch (e) {
-      failed(`Could not create ${name}`)(e as Error)
+      toast(`Could not create ${name}`, { description: errorText(e) })
     }
   }
 
@@ -116,7 +115,7 @@ export function Explorer() {
       pathRenamed(from, to)
       await Promise.all([load(parentDir(from)), load(parentDir(to))])
     } catch (e) {
-      failed(`Could not move ${baseName(from)}`)(e as Error)
+      toast(`Could not move ${baseName(from)}`, { description: errorText(e) })
     }
   }
 
@@ -132,7 +131,7 @@ export function Explorer() {
       pathRemoved(path)
       await load(parentDir(path))
     } catch (e) {
-      failed(`Could not delete ${baseName(path)}`)(e as Error)
+      toast(`Could not delete ${baseName(path)}`, { description: errorText(e) })
     }
   }
 

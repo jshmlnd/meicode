@@ -3,6 +3,7 @@ import { Group, Panel, type PanelImperativeHandle, Separator, useDefaultLayout }
 import { EditorArea } from '../editor/EditorArea'
 import { Explorer } from '../explorer/Explorer'
 import { BottomPanel } from '../panel/Panel'
+import { SearchView } from '../search/SearchView'
 import { useStore } from '../store'
 import { ActivityBar } from './ActivityBar'
 import { StatusBar } from './StatusBar'
@@ -41,9 +42,14 @@ export function Workbench() {
               <h2>{sideView && TITLES[sideView]}</h2>
               {root ? (
                 // Hidden, not unmounted, so each view keeps its state.
-                <div className="column" hidden={sideView !== 'explorer'}>
-                  <Explorer />
-                </div>
+                <>
+                  <div className="column" hidden={sideView !== 'explorer'}>
+                    <Explorer />
+                  </div>
+                  <div className="column" hidden={sideView !== 'search'}>
+                    <SearchView />
+                  </div>
+                </>
               ) : (
                 <Welcome />
               )}

@@ -80,3 +80,10 @@ kbd { font: inherit; color: var(--fg-muted); }
 .palette [cmdk-item] { display: flex; justify-content: space-between; gap: 16px; padding: 3px 8px; border-radius: 4px; cursor: pointer; }
 .palette [cmdk-item] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette [cmdk-item][aria-selected='true'] { background: #04395e; color: var(--fg-strong); }
+.search-form { display: flex; gap: 2px; padding: 4px 8px; }
+.search-form input { flex: 1; min-width: 0; }
+[aria-pressed='true'] { color: var(--fg-strong); }
+.search-form [aria-pressed='true'] { background: var(--bg-active); outline: 1px solid var(--accent); }
+.search-message { margin: 0; padding: 0 12px 4px; color: var(--fg-muted); overflow-wrap: anywhere; }
+.search-file summary { padding: 2px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.search-match { display: block; width: 100%; padding: 1px 8px 1px 24px; border-radius: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: pre; font: 12px/1.6 Consolas, monospace; }
