@@ -1,0 +1,114 @@
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { app, BrowserWindow, dialog, type WebContents } from 'electron'
+import { addRecent } from './recent'
+
+export interface WindowContext {
+  win: BrowserWindow
+  root: string | null
+  disposers: (() => void)[]
+}
+
+const contexts = new Map<WebContents, WindowContext>()
+/** Folders waiting for their window's reload; the old page keeps its root until it is really gone. */
+const pendingRoots = new Map<WindowContext, string>()
+let recentChanged = () => {}
+export const onRecentChanged = (cb: () => void) => void (recentChanged = cb)
+
+const stateFile = () => join(app.getPath('userData'), 'state.json')
+
+export function createWindow(folder: string | null): WindowContext {
+  const win = new BrowserWindow({
+    title: 'meicode',
+    width: 1280,
+    height: 800,
+    backgroundColor: '#1e1e1e',
+    webPreferences: {
+      preload: join(import.meta.dirname, '../preload/index.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  })
+  const ctx: WindowContext = { win, root: null, disposers: [] }
+  contexts.set(win.webContents, ctx)
+  const contents = win.webContents
+
+  win.webContents.on('will-prevent-unload', (e) => {
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'warning',
+      message: 'You have unsaved changes. Close anyway?',
+      buttons: ['Close', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1
+    })
+    if (choice === 0) e.preventDefault()
+    else pendingRoots.delete(ctx)
+  })
+  win.webContents.on('did-navigate', () => {
+    dispose(ctx)
+    const root = pendingRoots.get(ctx)
+    if (root) {
+      ctx.root = root
+      pendingRoots.delete(ctx)
+    }
+    win.setTitle(ctx.root ? `${basename(ctx.root)} - meicode` : 'meicode')
+  })
+  // The page is an app, not a browser: a dropped file or stray link must not replace it.
+  win.webContents.on('will-navigate', (e) => e.preventDefault())
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.on('page-title-updated', (e) => e.preventDefault())
+  win.on('closed', () => {
+    dispose(ctx)
+    contexts.delete(contents)
+  })
+
+  if (folder) {
+    pendingRoots.set(ctx, folder)
+    rememberFolder(folder)
+  }
+  load(win)
+  return ctx
+}
+
+function load(win: BrowserWindow): void {
+  const devUrl = process.env['ELECTRON_RENDERER_URL']
+  if (devUrl) void win.loadURL(devUrl)
+  else void win.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+}
+
+function dispose(ctx: WindowContext): void {
+  for (const d of ctx.disposers.splice(0)) d()
+}
+
+export function contextFor(sender: WebContents): WindowContext {
+  const ctx = contexts.get(sender)
+  if (!ctx) throw new Error('unknown window')
+  return ctx
+}
+
+export function setRoot(ctx: WindowContext, folder: string): void {
+  if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Error(`Folder not found: ${folder}`)
+  pendingRoots.set(ctx, folder)
+  rememberFolder(folder)
+  ctx.win.webContents.reload()
+}
+
+export function recentFolders(): string[] {
+  try {
+    const list: unknown = JSON.parse(readFileSync(stateFile(), 'utf8')).recent
+    return Array.isArray(list) ? list.filter((f) => typeof f === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function rememberFolder(folder: string): void {
+  writeFileSync(stateFile(), JSON.stringify({ recent: addRecent(recentFolders(), folder) }))
+  recentChanged()
+}
+
+export async function openFolderDialog(ctx: WindowContext): Promise<void> {
+  const { filePaths } = await dialog.showOpenDialog(ctx.win, { properties: ['openDirectory'] })
+  if (filePaths[0]) setRoot(ctx, filePaths[0])
+}

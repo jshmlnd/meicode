@@ -1,0 +1,50 @@
+export type Unsubscribe = () => void
+export type Eol = '\n' | '\r\n'
+export type FileContent =
+  | { kind: 'text'; text: string; eol: Eol; bom: boolean; mtimeMs: number } // text is LF-normalized
+  | { kind: 'binary' }
+  | { kind: 'tooLarge'; size: number }
+export interface DirEntry { name: string; path: string; isDir: boolean }      // path: workspace-relative, '/'
+export interface FsEvent { type: 'change' | 'add' | 'unlink'; path: string }
+export interface Settings {
+  'editor.fontSize': number      // default 14
+  'editor.tabSize': number       // default 4
+  'editor.wordWrap': 'off' | 'on' // default 'off'
+  'terminal.shell': string | null // null = pwsh.exe if on PATH, else powershell.exe
+}
+export interface SearchMatch { path: string; line: number; column: number; preview: string } // 1-based
+export type StatusCode = '.' | 'M' | 'A' | 'D' | 'R' | 'C' | 'U' | '?'
+export interface GitFileStatus { path: string; index: StatusCode; worktree: StatusCode; origPath?: string }
+export interface GitStatus { branch: string | null; upstream: string | null; ahead: number; behind: number; files: GitFileStatus[] }
+export interface BlameLine { line: number; sha: string; author: string; authorTime: number; summary: string } // line 1-based
+export type GitResult = { ok: true; output: string } | { ok: false; code: 'noUpstream' | 'failed'; output: string }
+
+export interface MeicodeApi {
+  workspace: { root(): Promise<string | null>; openFolder(): Promise<void>; newWindow(): Promise<void>; recent(): Promise<string[]>; open(path: string): Promise<void> }
+  settings: { get(): Promise<Settings>; readRaw(): Promise<string>; writeRaw(text: string): Promise<void>; onChange(cb: (s: Settings) => void): Unsubscribe }
+  fs: {
+    read(rel: string): Promise<FileContent>
+    write(rel: string, text: string, eol: Eol, bom: boolean): Promise<{ mtimeMs: number }>
+    readDir(rel: string): Promise<DirEntry[]>
+    createFile(rel: string): Promise<void>; createDir(rel: string): Promise<void>
+    rename(from: string, to: string): Promise<void>; trash(rel: string): Promise<void>
+    onEvent(cb: (e: FsEvent[]) => void): Unsubscribe
+  }
+  search: { text(query: string, opts: { regex: boolean; caseSensitive: boolean }): Promise<SearchMatch[]>; files(): Promise<string[]> }
+  git: {
+    status(): Promise<GitStatus | null>            // null = folder is not a git repo
+    show(ref: 'HEAD' | 'INDEX', rel: string): Promise<string | null> // LF-normalized; null if absent
+    stage(paths: string[]): Promise<void>; unstage(paths: string[]): Promise<void>
+    applyToIndex(patch: string, reverse: boolean): Promise<void>
+    commit(message: string): Promise<GitResult>
+    branches(): Promise<{ name: string; current: boolean }[]>
+    checkout(name: string, create: boolean): Promise<GitResult>
+    pull(): Promise<GitResult>; push(setUpstream: boolean): Promise<GitResult>
+    stash(action: 'push' | 'pop'): Promise<GitResult>
+    blame(rel: string): Promise<BlameLine[]>
+  }
+  pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
+         onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }
+  output: { onAppend(cb: (channel: string, text: string) => void): Unsubscribe }
+}
+declare global { interface Window { meicode: MeicodeApi } }
