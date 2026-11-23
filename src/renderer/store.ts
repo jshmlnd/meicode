@@ -1,0 +1,45 @@
+import { create } from 'zustand'
+
+export type SideView = 'explorer' | 'search' | 'scm'
+export type PanelTab = 'problems' | 'output' | 'debug' | 'terminal'
+
+export interface State {
+  root: string | null
+  sideView: SideView | null
+  lastSideView: SideView
+  panelOpen: boolean
+  panelTab: PanelTab
+  output: Record<string, string[]>
+  toggleSideView(v: SideView): void
+  showSideView(v: SideView): void
+  toggleSideBar(): void
+  togglePanel(): void
+  setPanelOpen(open: boolean): void
+  showPanel(tab: PanelTab): void
+  appendOutput(channel: string, text: string): void
+}
+
+const MAX_LINES = 5000
+
+export const useStore = create<State>()((set, get) => ({
+  root: null,
+  sideView: 'explorer',
+  lastSideView: 'explorer',
+  panelOpen: false,
+  panelTab: 'terminal',
+  output: {},
+
+  toggleSideView: (v) => (get().sideView === v ? set({ sideView: null }) : get().showSideView(v)),
+  showSideView: (v) => set({ sideView: v, lastSideView: v }),
+  toggleSideBar: () => set((s) => ({ sideView: s.sideView ? null : s.lastSideView })),
+  togglePanel: () => set((s) => ({ panelOpen: !s.panelOpen })),
+  setPanelOpen: (panelOpen) => set({ panelOpen }),
+  showPanel: (panelTab) => set({ panelOpen: true, panelTab }),
+  appendOutput: (channel, text) =>
+    set((s) => ({
+      output: {
+        ...s.output,
+        [channel]: [...(s.output[channel] ?? []), ...text.replace(/\n$/, '').split('\n')].slice(-MAX_LINES)
+      }
+    }))
+}))

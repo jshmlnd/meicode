@@ -1,0 +1,36 @@
+import { type PanelTab, useStore } from '../store'
+import { DebugConsoleView } from './DebugConsoleView'
+import { OutputView } from './OutputView'
+import { ProblemsView } from './ProblemsView'
+
+const TABS: [PanelTab, string][] = [
+  ['problems', 'Problems'],
+  ['output', 'Output'],
+  ['debug', 'Debug Console'],
+  ['terminal', 'Terminal']
+]
+
+export function BottomPanel() {
+  const tab = useStore((s) => s.panelTab)
+  const showPanel = useStore((s) => s.showPanel)
+  const togglePanel = useStore((s) => s.togglePanel)
+  return (
+    <section className="panel column" aria-label="Panel">
+      <header className="panel-tabs" role="tablist">
+        {TABS.map(([id, title]) => (
+          <button key={id} role="tab" aria-selected={tab === id} onClick={() => showPanel(id)}>
+            {title}
+          </button>
+        ))}
+        <button className="push" aria-label="Close panel" onClick={togglePanel}>
+          ×
+        </button>
+      </header>
+      <div className="panel-body">
+        {tab === 'problems' && <ProblemsView />}
+        {tab === 'output' && <OutputView />}
+        {tab === 'debug' && <DebugConsoleView />}
+      </div>
+    </section>
+  )
+}
