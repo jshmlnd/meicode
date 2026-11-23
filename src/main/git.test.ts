@@ -1,6 +1,7 @@
-import { readFileSync, rmSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { hunksBetween, stageHunk } from '../renderer/scm/hunks'
 import { Git } from './git'
 import { gitIn, put, tempFolder, tempRepo } from './testing'
 
@@ -154,4 +155,67 @@ test('commands that change something run one at a time and are logged', async ()
   await Promise.all(Array.from({ length: 8 }, (_, i) => git.stage([`f${i}`])))
   expect(await files(git)).toHaveLength(8)
   expect(git.logged.join('')).toContain('> git --literal-pathspecs add')
+})
+
+const TEN = 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n'
+const crlf = (text: string) => text.replaceAll('\n', '\r\n')
+const BOM = '﻿'
+
+test('show gives the committed and staged text', async () => {
+  const dir = tempRepo({ 'my file.txt': 'old\n' })
+  const git = open(dir)
+  put(dir, { 'my file.txt': 'new\n' })
+  await git.stage(['my file.txt'])
+  expect(await git.show('HEAD', 'my file.txt')).toBe('old\n')
+  expect(await git.show('INDEX', 'my file.txt')).toBe('new\n')
+  expect(await git.show('HEAD', 'nope.txt')).toBe(null)
+  expect(await git.show('INDEX', 'nope.txt')).toBe(null)
+  expect(await open(tempFolder()).show('HEAD', 'a')).toBe(null)
+})
+
+test.each([
+  ['LF', 'false', (t: string) => t],
+  ['CRLF on disk, LF in git', 'true', crlf],
+  ['CRLF in git too', 'false', crlf],
+  ['BOM and CRLF in git', 'false', (t: string) => BOM + crlf(t)]
+])('staging one of two hunks changes only its line: %s', async (_name, autocrlf, onDisk) => {
+  const dir = tempRepo({ 'sub/[x] y.txt': onDisk(TEN) }, autocrlf)
+  const edited = TEN.replace('b', 'B').replace('i', 'I')
+  put(dir, { 'sub/[x] y.txt': onDisk(edited) })
+  for (const [root, rel] of [[dir, 'sub/[x] y.txt'], [join(dir, 'sub'), '[x] y.txt']] as const) {
+    const git = open(root)
+    const index = (await git.show('INDEX', rel))!
+    expect(index).toBe(TEN)
+    const staged = stageHunk(index, edited, hunksBetween(index, edited)[1]!)
+    await git.writeIndex(rel, index, staged)
+    const changed = gitIn(dir, 'diff', '--cached', '--unified=0').split(/\r?\n/).filter((l) => /^[-+][^-+]/.test(l))
+    expect(changed.map((l) => l.trim())).toEqual(['-i', '+I'])
+    await git.writeIndex(rel, staged, index)
+    expect(gitIn(dir, 'diff', '--cached')).toBe('')
+  }
+})
+
+test('the index is not written over a newer version', async () => {
+  const dir = tempRepo({ 'a.txt': 'one\n' })
+  const git = open(dir)
+  put(dir, { 'a.txt': 'two\n' })
+  await git.stage(['a.txt'])
+  await expect(git.writeIndex('a.txt', 'one\n', 'three\n')).rejects.toThrow('changed')
+  expect(await git.show('INDEX', 'a.txt')).toBe('two\n')
+})
+
+test('a file whose staged bytes are not UTF-8 is refused, not mangled', async () => {
+  const dir = tempRepo({ seed: '' })
+  writeFileSync(join(dir, 'l.txt'), Buffer.from([0x63, 0xe9, 0x0a]))
+  const git = open(dir)
+  await git.stage(['l.txt'])
+  await expect(git.writeIndex('l.txt', (await git.show('INDEX', 'l.txt'))!, 'x\n')).rejects.toThrow('UTF-8')
+})
+
+test('an executable keeps its mode', async () => {
+  const dir = tempRepo({ 'run.sh': 'a\n' })
+  gitIn(dir, 'update-index', '--chmod=+x', 'run.sh')
+  const git = open(dir)
+  await git.writeIndex('run.sh', 'a\n', 'b\n')
+  expect(gitIn(dir, 'ls-files', '-s')).toMatch(/^100755/)
 })

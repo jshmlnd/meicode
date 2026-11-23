@@ -9,6 +9,8 @@ const ENV = {
   GIT_EDITOR: 'true'
 }
 
+const editorText = (raw: string) => raw.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n')
+
 export class Git {
   private queue: Promise<unknown> = Promise.resolve()
 
@@ -55,6 +57,32 @@ export class Git {
     ])
     if (status.code !== 0 && status.stderr.includes('not a git repository')) return null
     return parseStatusV2(await this.must(Promise.resolve(status)), prefix.stdout.trim())
+  }
+
+  private async blob(ref: 'HEAD' | 'INDEX', rel: string): Promise<string | null> {
+    const { code, stdout } = await this.read(['show', `${ref === 'HEAD' ? 'HEAD' : ''}:./${rel}`])
+    return code === 0 ? stdout : null
+  }
+
+  /** The text as the editor sees it: LF line endings, no BOM. */
+  async show(ref: 'HEAD' | 'INDEX', rel: string): Promise<string | null> {
+    const raw = await this.blob(ref, rel)
+    return raw === null ? null : editorText(raw)
+  }
+
+  /** Replaces a file's staged content, keeping its line endings, BOM and mode. `expected` is the text it replaces. */
+  async writeIndex(rel: string, expected: string, text: string): Promise<void> {
+    const raw = await this.blob('INDEX', rel)
+    if (raw === null || editorText(raw) !== expected) throw new Error('The staged version changed. Try again.')
+    if (raw.includes('\uFFFD')) throw new Error('The staged version is not UTF-8 text. Stage the whole file instead.')
+    const bom = raw.startsWith('\uFEFF') ? '\uFEFF' : ''
+    const eol = raw.includes('\r\n') ? '\r\n' : '\n'
+    const entry = await this.must(this.read(['--literal-pathspecs', 'ls-files', '-s', '-z', '--full-name', '--', rel]))
+    const [, mode, path] = /^(\d+) .*?\t([^\0]+)/s.exec(entry)!
+    // --no-filters: this text is already in the form git stores.
+    const hash = ['hash-object', '-w', '--no-filters', '--stdin']
+    const sha = (await this.must(this.change(hash, bom + text.replaceAll('\n', eol)))).trim()
+    await this.must(this.change(['update-index', '--cacheinfo', `${mode},${sha},${path}`]))
   }
 
   // Literal, so [id].tsx is a name and not a pattern. Not set globally: it breaks `git stash -u`.

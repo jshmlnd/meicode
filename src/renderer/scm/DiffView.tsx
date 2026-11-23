@@ -1,0 +1,139 @@
+import type { editor } from 'monaco-editor/editor/editor.api'
+import { useEffect, useRef, useState } from 'react'
+import { languageForPath } from '../../shared/languages'
+import { editorOptions } from '../editor/CodeView'
+import { getModel } from '../editor/models'
+import { errorText } from '../errors'
+import { monaco, setupMonaco } from '../monaco/setup'
+import { useStore } from '../store'
+import { attempt } from './git'
+import { type Hunk, hunkAtLine, hunksBetween, revertHunk, stageHunk } from './hunks'
+
+const LF = 1 // monaco EndOfLinePreference.LF
+
+function setText(model: editor.ITextModel, text: string): void {
+  if (model.getValue(LF) === text) return
+  model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null)
+}
+
+/**
+ * Unstaged: the staged version against the live, editable file.
+ * Staged: the last commit against the staged version, read-only.
+ */
+export function DiffView({ path, staged }: { path: string; staged: boolean }) {
+  const host = useRef<HTMLDivElement>(null)
+  const [message, setMessage] = useState<string>()
+  const [refresh, setRefresh] = useState<() => Promise<void>>()
+  const gitVersion = useStore((s) => s.gitVersion)
+
+  useEffect(() => {
+    let gone = false
+    let cleanup = () => {}
+    const build = async () => {
+      await setupMonaco()
+      const { git } = window.meicode
+      const language = languageForPath(path)
+      // A renamed file is compared with its old name.
+      const before = () =>
+        useStore.getState().git?.files.find((f) => f.path === path && f.origPath)?.origPath ?? path
+      const readBase = () => (staged ? git.show('HEAD', before()) : git.show('INDEX', path))
+
+      const base = monaco.editor.createModel((await readBase()) ?? '', language)
+      let current: editor.ITextModel
+      let ownCurrent = true
+      if (staged) {
+        current = monaco.editor.createModel((await git.show('INDEX', path)) ?? '', language)
+      } else {
+        const model = await getModel(path).catch(() => null)
+        if (typeof model === 'string') {
+          base.dispose()
+          throw new Error('This file is not text, so its changes cannot be shown.')
+        }
+        // A deleted file is compared with nothing.
+        current = model ?? monaco.editor.createModel('', language)
+        ownCurrent = model === null
+      }
+      const diff = gone
+        ? undefined
+        : monaco.editor.createDiffEditor(host.current!, {
+            ...editorOptions(),
+            readOnly: staged || ownCurrent,
+            originalEditable: false
+          })
+      cleanup = () => {
+        diff?.dispose()
+        base.dispose()
+        if (ownCurrent) current.dispose()
+      }
+      if (!diff) return cleanup()
+      diff.setModel({ original: base, modified: current })
+      diff.getModifiedEditor().focus()
+
+      const atCursor = (run: (h: Hunk, baseText: string, text: string) => Promise<unknown>) => () => {
+        const [baseText, text] = [base.getValue(LF), current.getValue(LF)]
+        const line = diff.getModifiedEditor().getPosition()?.lineNumber ?? 1
+        const hunk = hunkAtLine(hunksBetween(baseText, text), line)
+        return hunk ? run(hunk, baseText, text) : undefined
+      }
+      const add = (id: string, label: string, run: () => unknown) =>
+        diff.getModifiedEditor().addAction({
+          id,
+          label,
+          contextMenuGroupId: '0_scm',
+          run: async () => void (await run())
+        })
+
+      if (staged) {
+        add(
+          'unstage-hunk',
+          'Unstage Hunk',
+          atCursor((h, headText, text) =>
+            attempt('Unstage hunk', async () => {
+              // A newly added file has no earlier version to go back to.
+              if ((await readBase()) === null) return git.unstage([path])
+              return git.writeIndex(path, text, revertHunk(headText, text, h))
+            })
+          )
+        )
+      } else if (!ownCurrent) {
+        add(
+          'stage-hunk',
+          'Stage Hunk',
+          atCursor((h, indexText, text) =>
+            attempt('Stage hunk', async () => {
+              // An untracked file has no staged version to add to.
+              if ((await readBase()) === null) return git.stage([path])
+              return git.writeIndex(path, indexText, stageHunk(indexText, text, h))
+            })
+          )
+        )
+        add(
+          'revert-hunk',
+          'Revert Hunk',
+          atCursor(async (h, indexText, text) => setText(current, revertHunk(indexText, text, h)))
+        )
+      }
+
+      setRefresh(() => async () => {
+        const [newBase, newCurrent] = await Promise.all([readBase(), staged ? git.show('INDEX', path) : null])
+        if (base.isDisposed()) return
+        setText(base, newBase ?? '')
+        if (staged) setText(current, newCurrent ?? '')
+      })
+    }
+    build().catch((e: unknown) => !gone && setMessage(errorText(e)))
+    return () => {
+      gone = true
+      cleanup()
+    }
+  }, [path, staged])
+
+  useEffect(() => void refresh?.(), [refresh, gitVersion])
+
+  return (
+    <div className="code-view">
+      <div ref={host} className="code-host" hidden={!!message} />
+      {message && <p className="empty centered">{message}</p>}
+    </div>
+  )
+}

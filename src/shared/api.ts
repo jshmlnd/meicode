@@ -37,7 +37,7 @@ export interface MeicodeApi {
     status(): Promise<GitStatus | null>            // null = folder is not a git repo
     show(ref: 'HEAD' | 'INDEX', rel: string): Promise<string | null> // LF-normalized; null if absent
     stage(paths: string[]): Promise<void>; unstage(paths: string[]): Promise<void>
-    applyToIndex(patch: string, reverse: boolean): Promise<void>
+    writeIndex(rel: string, expected: string, text: string): Promise<void>
     commit(message: string): Promise<GitResult>
     branches(): Promise<{ name: string; current: boolean }[]>
     checkout(name: string, create: boolean): Promise<GitResult>

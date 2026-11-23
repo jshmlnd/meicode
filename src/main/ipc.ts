@@ -79,6 +79,10 @@ export function registerIpc(): void {
   registerPtyEvents()
 
   handle('git:status', (ctx) => gitOf(ctx).status())
+  handle('git:show', (ctx, ref: 'HEAD' | 'INDEX', rel: string) => gitOf(ctx).show(ref, rel))
+  handle('git:writeIndex', (ctx, rel: string, expected: string, text: string) =>
+    gitOf(ctx).writeIndex(rel, expected, text)
+  )
   handle('git:stage', (ctx, paths: string[]) => gitOf(ctx).stage(paths))
   handle('git:unstage', (ctx, paths: string[]) => gitOf(ctx).unstage(paths))
   handle('git:commit', (ctx, message: string) => gitOf(ctx).commit(message))

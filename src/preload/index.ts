@@ -41,7 +41,7 @@ const api: MeicodeApi = {
     show: call('git:show'),
     stage: call('git:stage'),
     unstage: call('git:unstage'),
-    applyToIndex: call('git:applyToIndex'),
+    writeIndex: call('git:writeIndex'),
     commit: call('git:commit'),
     branches: call('git:branches'),
     checkout: call('git:checkout'),
