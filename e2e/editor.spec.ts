@@ -142,7 +142,7 @@ test('explorer creates, renames an open file, moves to the recycle bin, and foll
   writeFileSync(join(dir, 'outside.md'), '#')
   await expect(row('outside.md')).toBeVisible()
 
-  await page.locator('[role=treeitem]', { hasText: 'b.txt' }).locator('.zjkm-tree__row').dragTo(row('src').locator('.zjkm-tree__row').first())
+  await page.locator('[role=treeitem]', { hasText: 'b.txt' }).locator('.zjkm-tree__row').dragTo(row('src').locator('.zjkm-tree__row').first(), { steps: 10 })
   await expect.poll(() => existsSync(join(dir, 'src', 'b.txt'))).toBe(true)
 
   await row('newer.py').click()

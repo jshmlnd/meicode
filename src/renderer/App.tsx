@@ -1,30 +1,23 @@
 import { useEffect } from 'react'
 import { toast, Toaster } from 'zjkm-ui/toaster'
-import { baseName, closeActive, cycle, saveActive, split } from './editor/actions'
+import { matchKeybinding } from './commands'
+import { registerDefaultCommands } from './defaultCommands'
+import { baseName } from './editor/actions'
 import { dirtyKeys, diskChanged, hasDirty, onDirtyChange } from './editor/models'
 import { Workbench } from './layout/Workbench'
+import { Palette } from './palette/Palette'
 import { useStore } from './store'
-
-const KEYS: Record<string, () => void> = {
-  b: () => useStore.getState().toggleSideBar(),
-  j: () => useStore.getState().togglePanel(),
-  '`': () => useStore.getState().showPanel('terminal'),
-  s: () => void saveActive(),
-  w: closeActive,
-  '\\': split,
-  Tab: () => cycle(1)
-}
 
 function connect(): () => void {
   const api = window.meicode
   void api.workspace.root().then((root) => useStore.setState({ root }))
   void api.settings.get().then((settings) => useStore.setState({ settings }))
   const onKey = (e: KeyboardEvent) => {
-    const run = e.ctrlKey && !e.shiftKey && !e.altKey ? KEYS[e.key] : undefined
-    if (!run) return
+    const command = matchKeybinding(e)
+    if (!command) return
     e.preventDefault()
     e.stopPropagation()
-    run()
+    command.run()
   }
   const onUnload = (e: BeforeUnloadEvent) => {
     if (hasDirty()) e.preventDefault()
@@ -33,6 +26,7 @@ function connect(): () => void {
   window.addEventListener('keydown', onKey, true)
   window.addEventListener('beforeunload', onUnload)
   const stops = [
+    registerDefaultCommands(),
     api.output.onAppend((channel, text) => useStore.getState().appendOutput(channel, text)),
     api.settings.onChange((settings) => useStore.setState({ settings })),
     onDirtyChange(() => {
@@ -57,6 +51,7 @@ export function App() {
   return (
     <>
       <Workbench />
+      <Palette />
       <Toaster duration={8000} />
     </>
   )

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Settings } from '../shared/api'
+import type { PaletteState } from './palette/Palette'
 import type { EditorState } from './editor/tabs'
 
 export type SideView = 'explorer' | 'search' | 'scm'
@@ -19,6 +20,7 @@ export interface State {
   /** Where to put the cursor once this document is showing. */
   reveal: { doc: string; line: number; column: number } | null
   settings: Settings | null
+  palette: PaletteState | null
   toggleSideView(v: SideView): void
   showSideView(v: SideView): void
   toggleSideBar(): void
@@ -42,6 +44,7 @@ export const useStore = create<State>()((set, get) => ({
   cursor: null,
   reveal: null,
   settings: null,
+  palette: null,
 
   toggleSideView: (v) => (get().sideView === v ? set({ sideView: null }) : get().showSideView(v)),
   showSideView: (v) => set({ sideView: v, lastSideView: v }),

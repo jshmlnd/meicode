@@ -73,3 +73,10 @@ h3 { margin: 12px 0 4px; font-size: 12px; color: var(--fg-muted); }
 .menu button { display: flex; justify-content: space-between; gap: 24px; padding: 3px 10px; text-align: left; }
 .menu button:hover, .menu button:focus-visible { background: #04395e; color: var(--fg-strong); }
 kbd { font: inherit; color: var(--fg-muted); }
+.palette-overlay { position: fixed; inset: 0; z-index: 60; }
+.palette { position: fixed; z-index: 61; top: 8px; left: 50%; translate: -50%; width: min(600px, 90vw); padding: 6px; background: var(--bg-side); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 32px rgb(0 0 0 / 0.5); }
+.palette [cmdk-input] { width: 100%; padding: 5px 8px; }
+.palette [cmdk-list] { max-height: min(440px, 60vh); margin-top: 6px; overflow: auto; }
+.palette [cmdk-item] { display: flex; justify-content: space-between; gap: 16px; padding: 3px 8px; border-radius: 4px; cursor: pointer; }
+.palette [cmdk-item] span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette [cmdk-item][aria-selected='true'] { background: #04395e; color: var(--fg-strong); }

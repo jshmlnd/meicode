@@ -4,6 +4,7 @@ import { app, dialog, ipcMain, shell } from 'electron'
 import type { Eol, Settings } from '../shared/api'
 import * as files from './fs'
 import { resolveInWorkspace } from './paths'
+import { listFiles } from './search'
 import { DEFAULT_SETTINGS, loadSettings, watchSettings } from './settings'
 import {
   allWindows, contextFor, createWindow, openFolderDialog, recentFolders, send, setRoot, type WindowContext
@@ -57,6 +58,8 @@ export function registerIpc(): void {
   })
   handle('settings:writeRaw', (_ctx, text: string) => writeFileSync(settingsFile(), text))
   watchSettings(settingsFile(), (s) => allWindows().forEach((ctx) => send(ctx, 'settings:change', s)))
+
+  handle('search:files', (ctx) => listFiles(rootOf(ctx)))
 
   handle('fs:read', (ctx, rel: string) => files.readFile(inside(ctx, rel)))
   handle('fs:write', (ctx, rel: string, text: string, eol: Eol, bom: boolean) =>
