@@ -1,5 +1,5 @@
 import { posix } from 'node:path'
-import type { GitFileStatus, GitStatus, StatusCode } from '../shared/api'
+import type { BlameLine, GitFileStatus, GitStatus, StatusCode } from '../shared/api'
 
 /** Parses `git status --porcelain=v2 -z --branch`. `prefix` is the opened folder inside the repo, like `app/`. */
 export function parseStatusV2(z: string, prefix = ''): GitStatus {
@@ -33,4 +33,31 @@ export function parseStatusV2(z: string, prefix = ''): GitStatus {
     }
   }
   return status
+}
+
+export function parseBlamePorcelain(out: string): BlameLine[] {
+  const commits = new Map<string, Omit<BlameLine, 'line'>>()
+  const lines: BlameLine[] = []
+  let commit: Omit<BlameLine, 'line'> | undefined
+  let line = 0
+  for (const row of out.split('\n')) {
+    // Content rows start with a tab, so a line of code can never look like a header.
+    if (row.startsWith('\t')) {
+      if (commit) lines.push({ line, ...commit })
+      continue
+    }
+    const header = /^([0-9a-f]{40,64}) \d+ (\d+)/.exec(row)
+    if (header) {
+      const sha = header[1]!
+      line = Number(header[2])
+      commit = commits.get(sha)
+      if (!commit) commits.set(sha, (commit = { sha, author: '', authorTime: 0, summary: '' }))
+    } else if (commit) {
+      const value = row.slice(row.indexOf(' ') + 1)
+      if (row.startsWith('author ')) commit.author = value
+      if (row.startsWith('author-time ')) commit.authorTime = Number(value)
+      if (row.startsWith('summary ')) commit.summary = value
+    }
+  }
+  return lines
 }

@@ -15,7 +15,8 @@ test('missing file gives the defaults', () => {
     'editor.fontSize': 14,
     'editor.tabSize': 4,
     'editor.wordWrap': 'off',
-    'terminal.shell': null
+    'terminal.shell': null,
+    'git.blame.inline': true
   })
 })
 
@@ -31,7 +32,8 @@ test.each([
   '{"editor.fontSize": "big"}',
   '{"editor.fontSize": -1}',
   '{"editor.wordWrap": "sideways"}',
-  '{"terminal.shell": 5}'
+  '{"terminal.shell": 5}',
+  '{"git.blame.inline": "yes"}'
 ])('wrongly typed %s falls back to the default', (text) => {
   expect(loadSettings(file(text))).toEqual(DEFAULT_SETTINGS)
 })

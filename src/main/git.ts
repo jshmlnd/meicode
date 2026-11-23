@@ -1,5 +1,5 @@
-import type { GitResult, GitStatus } from '../shared/api'
-import { parseStatusV2 } from './git-parse'
+import type { BlameLine, GitResult, GitStatus } from '../shared/api'
+import { parseBlamePorcelain, parseStatusV2 } from './git-parse'
 import { execHost, type ExecResult } from './spawn'
 
 const ENV = {
@@ -83,6 +83,12 @@ export class Git {
     const hash = ['hash-object', '-w', '--no-filters', '--stdin']
     const sha = (await this.must(this.change(hash, bom + text.replaceAll('\n', eol)))).trim()
     await this.must(this.change(['update-index', '--cacheinfo', `${mode},${sha},${path}`]))
+  }
+
+  /** Empty for a file git does not track. */
+  async blame(rel: string): Promise<BlameLine[]> {
+    const { code, stdout } = await this.read(['blame', '--porcelain', '--', rel])
+    return code === 0 ? parseBlamePorcelain(stdout) : []
   }
 
   // Literal, so [id].tsx is a name and not a pattern. Not set globally: it breaks `git stash -u`.

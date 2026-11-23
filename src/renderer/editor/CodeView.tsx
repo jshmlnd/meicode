@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { monaco, setupMonaco } from '../monaco/setup'
 import { errorText } from '../errors'
 import { useStore } from '../store'
+import { useScmDecorations } from '../scm/useScmDecorations'
 import { getModel } from './models'
 
 export function editorOptions(): editor.IEditorOptions & editor.IGlobalEditorOptions {
@@ -72,6 +73,8 @@ export function CodeView({ groupId, doc }: { groupId: string; doc: string }) {
       if (ed.getModel()) states.set(doc, ed.saveViewState())
     }
   }, [ed, doc])
+
+  useScmDecorations(ed, shown === doc ? doc : undefined)
 
   useEffect(() => {
     if (!ed || shown !== doc || !focused) return

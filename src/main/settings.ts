@@ -5,7 +5,8 @@ export const DEFAULT_SETTINGS: Settings = {
   'editor.fontSize': 14,
   'editor.tabSize': 4,
   'editor.wordWrap': 'off',
-  'terminal.shell': null
+  'terminal.shell': null,
+  'git.blame.inline': true
 }
 
 const positive = (v: unknown) => typeof v === 'number' && v > 0
@@ -13,7 +14,8 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   'editor.fontSize': positive,
   'editor.tabSize': positive,
   'editor.wordWrap': (v) => v === 'on' || v === 'off',
-  'terminal.shell': (v) => v === null || typeof v === 'string'
+  'terminal.shell': (v) => v === null || typeof v === 'string',
+  'git.blame.inline': (v) => typeof v === 'boolean'
 }
 
 export function loadSettings(file: string): Settings {

@@ -80,6 +80,7 @@ export function registerIpc(): void {
 
   handle('git:status', (ctx) => gitOf(ctx).status())
   handle('git:show', (ctx, ref: 'HEAD' | 'INDEX', rel: string) => gitOf(ctx).show(ref, rel))
+  handle('git:blame', (ctx, rel: string) => gitOf(ctx).blame(rel))
   handle('git:writeIndex', (ctx, rel: string, expected: string, text: string) =>
     gitOf(ctx).writeIndex(rel, expected, text)
   )

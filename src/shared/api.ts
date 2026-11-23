@@ -10,6 +10,7 @@ export interface Settings {
   'editor.fontSize': number      // default 14
   'editor.tabSize': number       // default 4
   'editor.wordWrap': 'off' | 'on' // default 'off'
+  'git.blame.inline': boolean    // default true
   'terminal.shell': string | null // null = pwsh.exe if on PATH, else powershell.exe
 }
 export interface SearchMatch { path: string; line: number; column: number; preview: string } // 1-based

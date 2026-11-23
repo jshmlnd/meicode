@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parseStatusV2 } from './git-parse'
+import { parseBlamePorcelain, parseStatusV2 } from './git-parse'
 
 const z = (...lines: string[]) => lines.join('\0') + '\0'
 
@@ -53,4 +53,16 @@ test('an upstream that was deleted has no counts', () => {
 test('paths are relative to the opened folder', () => {
   const status = parseStatusV2(z('# branch.head x', '? app/a.ts', '? root.txt'), 'app/')
   expect(status.files.map((f) => f.path)).toEqual(['a.ts', '../root.txt'])
+})
+
+test('blame, where a repeated commit leaves out its headers', () => {
+  const sha = 'a'.repeat(40)
+  const TAB = String.fromCharCode(9)
+  const out = [
+    `${sha} 1 1 2`, 'author Ana Cruz', 'author-mail <a@example.com>', 'author-time 1700000000', 'author-tz +0800',
+    'committer X', 'summary fix: the thing', 'filename a.txt', `${TAB}author of nothing`,
+    `${sha} 2 2`, `${TAB}summary second line`
+  ].join(String.fromCharCode(10))
+  const common = { sha, author: 'Ana Cruz', authorTime: 1700000000, summary: 'fix: the thing' }
+  expect(parseBlamePorcelain(out)).toEqual([{ line: 1, ...common }, { line: 2, ...common }])
 })

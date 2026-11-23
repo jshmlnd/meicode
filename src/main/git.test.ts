@@ -219,3 +219,14 @@ test('an executable keeps its mode', async () => {
   await git.writeIndex('run.sh', 'a\n', 'b\n')
   expect(gitIn(dir, 'ls-files', '-s')).toMatch(/^100755/)
 })
+
+test('blame names the commit of each line, and the uncommitted ones', async () => {
+  const dir = tempRepo({ 'my file.txt': ['a', 'b', ''].join(String.fromCharCode(10)) })
+  put(dir, { 'my file.txt': ['a', 'B', ''].join(String.fromCharCode(10)) })
+  const git = open(dir)
+  const lines = await git.blame('my file.txt')
+  expect(lines.map((l) => [l.line, l.summary === 'init', /^0+$/.test(l.sha)])).toEqual([[1, true, false], [2, false, true]])
+  expect(lines[0]!.author).toBe('Test')
+  put(dir, { 'untracked.txt': 'x' })
+  expect(await git.blame('untracked.txt')).toEqual([])
+})
