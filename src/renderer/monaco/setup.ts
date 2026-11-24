@@ -7,6 +7,7 @@ import { shikiToMonaco } from '@shikijs/monaco'
 import darkPlus from '@shikijs/themes/dark-plus'
 import { createHighlighterCore, type LanguageInput } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
+import { registerCompletions } from '../agent/completions'
 import { cssColor } from '../cssColor'
 import { LANGUAGE_IDS } from '../../shared/languages'
 
@@ -88,6 +89,7 @@ async function setup(): Promise<typeof monaco> {
   for (const [id, rules] of Object.entries(MISSING_RULES)) monaco.languages.setLanguageConfiguration(id, rules)
   shikiToMonaco(highlighter, monaco)
   monaco.editor.setTheme(THEME)
+  registerCompletions(monaco.languages)
   return monaco
 }
 

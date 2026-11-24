@@ -5,6 +5,9 @@ import { toast } from 'zjkm-ui/toaster'
 import { provider, type ProviderId } from '../../shared/ai'
 import type { Skill } from '../../shared/api'
 import { errorText } from '../errors'
+import { toggleCompletions } from './completions'
+import { ModelPicker } from './ModelPicker'
+import { useChoice } from './models'
 
 export function Settings() {
   const [providers, setProviders] = useState<{ id: ProviderId; ready: boolean }[]>([])
@@ -22,9 +25,27 @@ export function Settings() {
         <h3>Keys</h3>
         {providers.filter(({ id }) => provider(id).keyHeader).map((p) => <Key key={p.id} {...p} />)}
         <p className="empty">Keys are encrypted on this computer. Ollama needs none; its address is in settings.json.</p>
+        <Completions />
         <Skills />
       </div>
     </ThinScrollbar>
+  )
+}
+
+function Completions() {
+  const model = useChoice((s) => s.completions)
+  const on = useChoice((s) => s.completionsOn)
+  return (
+    <>
+      <h3>Inline completions</h3>
+      <p className="empty">The text around the cursor is sent while you type. A small, fast model fits best.</p>
+      <div className="ai-skill">
+        <AnimatedCheckbox color="var(--accent)" disabled={!model} checked={on} onChange={() => toggleCompletions()}>
+          Complete while typing
+        </AnimatedCheckbox>
+        <ModelPicker label="Completion model" value={model} onPick={(completions) => useChoice.setState({ completions })} />
+      </div>
+    </>
   )
 }
 

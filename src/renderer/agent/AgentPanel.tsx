@@ -1,13 +1,13 @@
-import { useState } from 'react'
 import { TooltipProvider } from 'zjkm-ui-ai-elements/ui/tooltip'
 import { Chat } from './Chat'
 import { ModelPicker } from './ModelPicker'
 import { useChoice } from './models'
 import { newChat } from './run'
 import { Settings } from './Settings'
+import { useAgent } from './state'
 
 export default function AgentPanel() {
-  const [settings, setSettings] = useState(false)
+  const settings = useAgent((s) => s.settings)
   const model = useChoice((s) => s.agent)
   return (
     <TooltipProvider>
@@ -17,7 +17,7 @@ export default function AgentPanel() {
           <button className="push" aria-label="New chat" onClick={newChat}>
             New
           </button>
-          <button aria-pressed={settings} aria-label="AI settings" onClick={() => setSettings(!settings)}>
+          <button aria-pressed={settings} aria-label="AI settings" onClick={() => useAgent.setState({ settings: !settings })}>
             Settings
           </button>
         </header>

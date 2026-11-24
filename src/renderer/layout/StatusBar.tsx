@@ -1,3 +1,5 @@
+import { toggleCompletions } from '../agent/completions'
+import { useChoice } from '../agent/models'
 import { pickBranch } from '../scm/git'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
@@ -5,6 +7,7 @@ import { Icon } from '../ui/Icon'
 export function StatusBar() {
   const git = useStore((s) => s.git)
   const cursor = useStore((s) => s.cursor)
+  const completions = useChoice((s) => s.completionsOn)
   return (
     <footer className="status-bar">
       {git && (
@@ -14,11 +17,10 @@ export function StatusBar() {
           {git.behind > 0 && ` ↓${git.behind}`}
         </button>
       )}
-      {cursor && (
-        <span className="push">
-          Ln {cursor.line}, Col {cursor.column}
-        </span>
-      )}
+      <span className="push">{cursor && `Ln ${cursor.line}, Col ${cursor.column}`}</span>
+      <button title="Toggle AI Completions" aria-pressed={completions} onClick={toggleCompletions}>
+        Completions {completions ? 'on' : 'off'}
+      </button>
     </footer>
   )
 }

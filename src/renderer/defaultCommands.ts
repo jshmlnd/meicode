@@ -1,3 +1,4 @@
+import { toggleCompletions } from './agent/completions'
 import { forgetCommand, pickCheckpoint } from './agent/restore'
 import { registerCommand } from './commands'
 import { closeActive, cycle, open, saveActive, split, togglePreview } from './editor/actions'
@@ -43,6 +44,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'workflow.finish', title: 'Workflow: Finish Branch', run: () => void finishBranch() },
     { id: 'agent.restore', title: 'AI: Restore Checkpoint…', run: () => void pickCheckpoint() },
     { id: 'agent.forget', title: 'AI: Forget Allowed Command…', run: () => void forgetCommand() },
+    { id: 'agent.completions', title: 'AI: Toggle Inline Completions', run: toggleCompletions },
     { id: 'explorer.reveal', title: 'File: Reveal Active File in Explorer', run: revealActive },
     { id: 'workspace.open', title: 'File: Open Folder…', run: () => void window.meicode.workspace.openFolder() },
     { id: 'workspace.newWindow', title: 'File: New Window', run: () => void window.meicode.workspace.newWindow() },
