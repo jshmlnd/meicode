@@ -4,6 +4,7 @@ import { app, dialog, ipcMain, shell } from 'electron'
 import type { Eol, Settings } from '../shared/api'
 import * as files from './fs'
 import { Git } from './git'
+import { registerNotesIpc } from './notes'
 import { log } from './output'
 import { createPty, registerPtyEvents } from './pty'
 import { canonicalRel, resolveInWorkspace } from './paths'
@@ -17,7 +18,7 @@ const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 export const currentSettings = (): Settings => loadSettings(settingsFile())
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function handle(channel: string, fn: (ctx: WindowContext, ...args: any[]) => unknown): void {
+export function handle(channel: string, fn: (ctx: WindowContext, ...args: any[]) => unknown): void {
   ipcMain.handle(channel, (event, ...args) => fn(contextFor(event.sender), ...args))
 }
 
@@ -36,7 +37,7 @@ function insideNotRoot(ctx: WindowContext, rel: string): string {
 }
 
 const gits = new WeakMap<WindowContext, { root: string; git: Git }>()
-function gitOf(ctx: WindowContext): Git {
+export function gitOf(ctx: WindowContext): Git {
   const root = rootOf(ctx)
   let entry = gits.get(ctx)
   if (entry?.root !== root) {
@@ -93,6 +94,8 @@ export function registerIpc(): void {
   handle('git:pull', (ctx) => gitOf(ctx).pull())
   handle('git:push', (ctx, setUpstream: boolean) => gitOf(ctx).push(setUpstream))
   handle('git:stash', (ctx, action: 'push' | 'pop') => gitOf(ctx).stash(action))
+
+  registerNotesIpc()
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)

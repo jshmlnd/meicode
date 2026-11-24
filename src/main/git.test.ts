@@ -1,9 +1,9 @@
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer } from 'node:net'
 import { expect, test } from 'vitest'
 import { hunksBetween, stageHunk } from '../renderer/scm/hunks'
-import { Git } from './git'
+import { Git, originId } from './git'
 import { gitIn, put, tempFolder, tempRepo } from './testing'
 
 const open = (dir: string) => {
@@ -272,4 +272,22 @@ test('hunk staging never stages converted text', async () => {
   const dir = tempRepo({ 'a.txt': 'x', '.gitattributes': '*.txt diff=up' })
   gitIn(dir, 'config', 'diff.up.textconv', 'echo CONVERTED; cat')
   expect(await open(dir).show('INDEX', 'a.txt')).toBe('x')
+})
+
+test('an origin is compared without sign-in details, protocol or case', () => {
+  for (const url of [
+    'https://github.com/Me/App.git', 'https://user:to@ken@github.com/me/app', 'git@github.com:me/app.git',
+    'ssh://git@github.com/me/app/'
+  ]) expect(originId(url)).toBe('github.com/me/app')
+  expect(originId('')).toBe(null)
+})
+
+test('identity is the top of the repo, or the folder itself', async () => {
+  const dir = tempRepo({ 'sub/a.txt': 'x' })
+  const top = realpathSync.native(dir)
+  expect(await open(join(dir, 'sub')).identity()).toEqual({ root: top, originId: null })
+  gitIn(dir, 'remote', 'add', 'origin', 'https://token@github.com/me/app.git')
+  expect(await open(dir).identity()).toEqual({ root: top, originId: 'github.com/me/app' })
+  const plain = tempFolder()
+  expect(await open(plain).identity()).toEqual({ root: realpathSync.native(plain), originId: null })
 })

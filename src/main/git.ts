@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import type { BlameLine, GitResult, GitStatus } from '../shared/api'
 import { parseBlamePorcelain, parseStatusV2 } from './git-parse'
 import type { ChildProcess } from 'node:child_process'
@@ -11,6 +12,20 @@ const ENV = {
 }
 
 const editorText = (raw: string) => raw.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n')
+
+/** One name for a remote, however it is written, without any sign-in details. */
+export function originId(url: string): string | null {
+  return (
+    url
+      .trim()
+      .toLowerCase()
+      .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
+      .replace(/^[^/]*@/, '')
+      .replace(':', '/')
+      .replace(/\/$/, '')
+      .replace(/\.git$/, '') || null
+  )
+}
 
 export class Git {
   private queue: Promise<unknown> = Promise.resolve()
@@ -54,6 +69,15 @@ export class Git {
     const output = (stdout + stderr).trim()
     if (code === 0) return { ok: true, output }
     return { ok: false, code: /has no upstream branch|no tracking information/.test(output) ? 'noUpstream' : 'failed', output }
+  }
+
+  /** Which repo this is. A folder outside git is its own. */
+  async identity(): Promise<{ root: string; originId: string | null }> {
+    const [top, origin] = await Promise.all([
+      this.read(['rev-parse', '--show-toplevel']),
+      this.read(['config', '--get', 'remote.origin.url'])
+    ])
+    return { root: realpathSync.native(top.stdout.trim() || this.root), originId: originId(origin.stdout) }
   }
 
   async status(): Promise<GitStatus | null> {

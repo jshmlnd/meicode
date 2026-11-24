@@ -51,6 +51,19 @@ const api: MeicodeApi = {
     stash: call('git:stash'),
     blame: call('git:blame')
   },
+  notes: {
+    list: call('notes:list'),
+    add: call('notes:add'),
+    setText: call('notes:setText'),
+    setDone: call('notes:setDone'),
+    move: call('notes:move'),
+    remove: call('notes:remove'),
+    clearDone: call('notes:clearDone'),
+    read: call('notes:read'),
+    write: call('notes:write'),
+    openRepo: call('notes:openRepo'),
+    onChange: on('notes:change')
+  },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),

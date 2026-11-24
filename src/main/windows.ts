@@ -95,8 +95,12 @@ export function contextFor(sender: WebContents): WindowContext {
   return ctx
 }
 
-export function setRoot(ctx: WindowContext, folder: string): void {
+export function requireFolder(folder: string): void {
   if (!existsSync(folder) || !statSync(folder).isDirectory()) throw new Error(`Folder not found: ${folder}`)
+}
+
+export function setRoot(ctx: WindowContext, folder: string): void {
+  requireFolder(folder)
   pendingRoots.set(ctx, folder)
   rememberFolder(folder)
   ctx.win.webContents.reload()

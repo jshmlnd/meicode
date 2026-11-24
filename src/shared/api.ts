@@ -56,6 +56,19 @@ export interface MeicodeApi {
     stash(action: 'push' | 'pop'): Promise<GitResult>
     blame(rel: string): Promise<BlameLine[]>
   }
+  notes: {
+    list(): Promise<NotesList>
+    add(kind: Item['kind'], text: string): Promise<number> // under the window's repo
+    setText(id: number, text: string): Promise<void>
+    setDone(id: number, done: boolean): Promise<void>
+    move(id: number, repoId: number | null): Promise<void>
+    remove(id: number): Promise<void>
+    clearDone(repoId: number | null): Promise<void>
+    read(id: number): Promise<FileContent>
+    write(id: number, text: string, expectedStamp?: string): Promise<WriteResult>
+    openRepo(repoId: number): Promise<void>
+    onChange(cb: () => void): Unsubscribe // any window changed anything
+  }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }
   output: { onAppend(cb: (channel: string, text: string) => void): Unsubscribe }
