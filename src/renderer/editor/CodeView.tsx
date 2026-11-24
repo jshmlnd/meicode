@@ -21,7 +21,7 @@ const MESSAGES = {
 }
 
 /** One Monaco editor per group; tabs swap its model. */
-export function CodeView({ groupId, doc }: { groupId: string; doc: string }) {
+export function CodeView({ groupId, doc, hidden }: { groupId: string; doc: string; hidden: boolean }) {
   const host = useRef<HTMLDivElement>(null)
   const [ed, setEd] = useState<editor.IStandaloneCodeEditor>()
   const [message, setMessage] = useState<string>()
@@ -77,7 +77,7 @@ export function CodeView({ groupId, doc }: { groupId: string; doc: string }) {
   useScmDecorations(ed, shown === doc ? doc : undefined)
 
   useEffect(() => {
-    if (!ed || shown !== doc || !focused) return
+    if (!ed || shown !== doc || !focused || hidden) return
     if (reveal?.doc === doc) {
       const position = { lineNumber: reveal.line, column: reveal.column }
       ed.setPosition(position)
@@ -86,10 +86,10 @@ export function CodeView({ groupId, doc }: { groupId: string; doc: string }) {
     }
     // Browsing the tree keeps focus there, so F2 and Delete still mean the file.
     if (!document.activeElement?.closest('[role=tree]')) ed.focus()
-  }, [ed, shown, doc, focused, reveal])
+  }, [ed, shown, doc, focused, hidden, reveal])
 
   return (
-    <div className="code-view">
+    <div className="code-view" hidden={hidden}>
       <div ref={host} className="code-host" hidden={!!message} />
       {message && <p className="empty centered">{message}</p>}
     </div>

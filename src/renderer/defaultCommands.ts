@@ -1,5 +1,5 @@
 import { registerCommand } from './commands'
-import { closeActive, cycle, open, saveActive, split } from './editor/actions'
+import { closeActive, cycle, open, saveActive, split, togglePreview } from './editor/actions'
 import { revealActive } from './explorer/Explorer'
 import { quickOpen, showCommands } from './palette/Palette'
 import { pickBranch, popStash, publish, pull, push, stash } from './scm/git'
@@ -28,6 +28,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'view.right', title: 'View: Toggle Notes & TODO', keybinding: 'Ctrl+Alt+B', run: () => state().toggleRight() },
     { id: 'view.notes', title: 'View: Show Notes', run: () => state().showRight('notes') },
     { id: 'view.todo', title: 'View: Show TODO', run: () => state().showRight('todo') },
+    { id: 'view.preview', title: 'View: Toggle Markdown Preview', run: togglePreview },
     { id: 'git.branch', title: 'Git: Switch or Create Branch…', run: () => void pickBranch() },
     { id: 'git.pull', title: 'Git: Pull', run: () => void pull() },
     { id: 'git.push', title: 'Git: Push', run: () => void push() },

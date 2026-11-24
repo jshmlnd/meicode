@@ -1,6 +1,6 @@
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
-import { baseName, close, docName, open, split } from './actions'
+import { baseName, close, docName, open, split, togglePreview } from './actions'
 import { docKey, type Group, noteDoc, type Tab, tabKey } from './tabs'
 
 function title(t: Tab): string {
@@ -40,6 +40,16 @@ export function TabBar({ group }: { group: Group }) {
           )
         })}
       </div>
+      {group.active?.startsWith('note:') && (
+        <button
+          title="Toggle Markdown Preview"
+          aria-label="Toggle Markdown preview"
+          aria-pressed={!!group.preview}
+          onClick={togglePreview}
+        >
+          <Icon name="preview" />
+        </button>
+      )}
       {group.active && (
         <button title="Split Editor Right (Ctrl+\)" aria-label="Split editor right" onClick={split}>
           <Icon name="split" />

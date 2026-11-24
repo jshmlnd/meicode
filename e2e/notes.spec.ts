@@ -164,3 +164,36 @@ test('deleting a note closes its clean tabs; unsaved edits in another window sta
   await app.evaluate(({ dialog }) => void (dialog.showMessageBoxSync = () => 0)) // close anyway
   await app.close()
 })
+
+test('a note previews as Markdown; its links open in the browser', async () => {
+  const { app, page } = await launch(tempRepo({ 'a.txt': 'x' }))
+  await app.evaluate(({ shell }) => {
+    shell.openExternal = async (url) => void ((globalThis as { opened?: string }).opened = url)
+  })
+  await addNote(page, 'Links')
+  await page.locator('.monaco-editor').first().click()
+  await page.keyboard.type('# Title\n\n[site](https://example.com/x) and [local](file:///C:/x)')
+  await page.getByRole('button', { name: 'Toggle Markdown preview' }).click()
+  const preview = page.locator('.note-preview')
+  await expect(preview.getByRole('heading', { name: 'Title' })).toBeVisible()
+  await expect(page.locator('.monaco-editor').first()).toBeHidden()
+  await preview.getByRole('link', { name: 'site' }).click()
+  const opened = () => app.evaluate(() => (globalThis as { opened?: string }).opened)
+  await expect.poll(opened).toBe('https://example.com/x')
+  // The sanitizer drops file links, and the main process refuses them too.
+  await expect(preview.getByRole('link', { name: 'local' })).toHaveCount(0)
+  await page.evaluate(() => void window.open('file:///C:/x'))
+  expect(await opened()).toBe('https://example.com/x')
+  expect(await page.title()).toContain('meicode')
+
+  // Beside its text, the preview follows the typing.
+  await page.getByRole('button', { name: 'Toggle Markdown preview' }).click()
+  await page.getByRole('button', { name: 'Split editor right' }).click()
+  await page.getByRole('button', { name: 'Toggle Markdown preview' }).last().click()
+  await page.locator('.monaco-editor').first().click()
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.type('# New heading\n\n')
+  await expect(preview.getByRole('heading', { name: 'New heading' })).toBeVisible()
+  await app.evaluate(({ dialog }) => void (dialog.showMessageBoxSync = () => 0))
+  await app.close()
+})

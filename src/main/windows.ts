@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { app, BrowserWindow, dialog, type WebContents } from 'electron'
+import { app, BrowserWindow, dialog, shell, type WebContents } from 'electron'
 import { addRecent } from './recent'
 import { watchFolder } from './watch'
 
@@ -58,7 +58,10 @@ export function createWindow(folder: string | null): WindowContext {
   })
   // The page is an app, not a browser: a dropped file or stray link must not replace it.
   win.webContents.on('will-navigate', (e) => e.preventDefault())
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
   win.on('page-title-updated', (e) => e.preventDefault())
   win.on('closed', () => {
     dispose(ctx)

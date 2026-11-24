@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { closeTab, cycleTab, docKey, type EditorState, isDocOpen, noteId, openTab, renamePath, SETTINGS_DOC, splitRight, type Tab, tabKey } from './tabs'
+import { closeTab, cycleTab, docKey, type EditorState, isDocOpen, noteId, openTab, renamePath, SETTINGS_DOC, splitRight, type Tab, tabKey, togglePreview } from './tabs'
 
 const file = (path: string): Tab => ({ kind: 'file', path })
 const k = (path: string) => tabKey(file(path))
@@ -94,4 +94,10 @@ test('a note tab has its own document', () => {
   const tab = { kind: 'note', id: 3 } as const
   expect([tabKey(tab), docKey(tab)]).toEqual(['note:3', ':note/3'])
   expect([noteId(':note/3'), noteId(':settings'), noteId('note/3')]).toEqual([3, null, null])
+})
+
+test('preview is toggled per group', () => {
+  const s = splitRight(openTab(start, 'g1', { kind: 'note', id: 1 }), 'g1')
+  expect(togglePreview(s).groups.map((g) => !!g.preview)).toEqual([false, true])
+  expect(togglePreview(togglePreview(s)).groups.map((g) => !!g.preview)).toEqual([false, false])
 })

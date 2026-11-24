@@ -62,6 +62,9 @@ export function closeActive(): void {
 }
 
 export const split = (): void => setEditor(tabs.splitRight(state().editor, state().editor.activeGroup))
+export function togglePreview(): void {
+  if (tabs.activeTab(state().editor)?.kind === 'note') setEditor(tabs.togglePreview(state().editor))
+}
 export const cycle = (step: 1 | -1): void => setEditor(tabs.cycleTab(state().editor, step))
 
 export function focusGroup(id: string): void {

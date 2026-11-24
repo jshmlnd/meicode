@@ -7,6 +7,8 @@ export interface Group {
   id: string
   tabs: Tab[]
   active: string | null
+  /** Notes in this group show as Markdown. */
+  preview?: boolean
 }
 export interface EditorState {
   groups: Group[]
@@ -78,6 +80,9 @@ export function splitRight(s: EditorState, groupId: string): EditorState {
   const id = `g${Math.max(...s.groups.map((g) => Number(g.id.slice(1)))) + 1}`
   return { groups: s.groups.toSpliced(at + 1, 0, { id, tabs: [tab], active: tabKey(tab) }), activeGroup: id }
 }
+
+export const togglePreview = (s: EditorState): EditorState =>
+  updateGroup(s, s.activeGroup, (g) => ({ ...g, preview: !g.preview }))
 
 export function cycleTab(s: EditorState, step: 1 | -1): EditorState {
   const group = s.groups.find((g) => g.id === s.activeGroup)
