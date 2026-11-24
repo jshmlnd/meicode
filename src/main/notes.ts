@@ -6,12 +6,12 @@ import { Store } from './store'
 import { allWindows, createWindow, requireFolder, send, type WindowContext } from './windows'
 
 let opened: Store | undefined
-const store = (): Store => (opened ??= new Store(join(app.getPath('userData'), 'meicode.db')))
+export const store = (): Store => (opened ??= new Store(join(app.getPath('userData'), 'meicode.db')))
 
 const repos = new WeakMap<WindowContext, { root: string; id: Promise<number> }>()
 
 /** The window's repo, or null without a folder. */
-async function repoOf(ctx: WindowContext): Promise<number | null> {
+export async function repoOf(ctx: WindowContext): Promise<number | null> {
   const { root } = ctx
   if (!root) return null
   let entry = repos.get(ctx)

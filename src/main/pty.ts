@@ -3,19 +3,30 @@ import { ipcMain, type IpcMainEvent } from 'electron'
 import { defaultShell, isOnPath, spawnPty } from './spawn'
 import { contextFor, send, type WindowContext } from './windows'
 
-const ptys = new Map<number, { pty: IPty; ctx: WindowContext }>()
+type Handle = Pick<IPty, 'write' | 'resize' | 'kill'>
+const ptys = new Map<number, { pty: Handle; ctx: WindowContext }>()
 let nextId = 1
 
 export function createPty(ctx: WindowContext, shell: string | null, cols: number, rows: number): number {
   const pty = spawnPty(ctx, { shell: defaultShell(shell, isOnPath), cols, rows })
+  const { id, print, end } = openTerminal(ctx, pty)
+  pty.onData(print)
+  pty.onExit(({ exitCode }) => end(exitCode))
+  return id
+}
+
+/** A terminal in the window; whoever opens it feeds it and gets what is typed. */
+export function openTerminal(ctx: WindowContext, pty: Handle) {
   const id = nextId++
   ptys.set(id, { pty, ctx })
-  pty.onData((data) => send(ctx, 'pty:data', id, data))
-  pty.onExit(({ exitCode }) => {
-    ptys.delete(id)
-    send(ctx, 'pty:exit', id, exitCode)
-  })
-  return id
+  return {
+    id,
+    print: (data: string) => send(ctx, 'pty:data', id, data),
+    end: (exitCode = 0) => {
+      ptys.delete(id)
+      send(ctx, 'pty:exit', id, exitCode)
+    }
+  }
 }
 
 export function registerPtyEvents(): void {

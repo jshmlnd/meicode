@@ -9,11 +9,12 @@ import { log } from './output'
 import { createPty, registerPtyEvents } from './pty'
 import { canonicalRel, resolveInWorkspace } from './paths'
 import { listFiles, searchText } from './search'
+import { cancelSteps } from './steps'
 import { DEFAULT_SETTINGS, loadSettings, watchSettings } from './settings'
 import {
   allWindows, contextFor, createWindow, openFolderDialog, recentFolders, send, setRoot, type WindowContext
 } from './windows'
-import { ask, commit, registerWorkflowIpc } from './workflow'
+import { ask, commit, push, registerWorkflowIpc } from './workflow'
 
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 export const currentSettings = (): Settings => loadSettings(settingsFile())
@@ -86,11 +87,14 @@ export function registerIpc(): void {
   handle('git:stage', (ctx, paths: string[]) => gitOf(ctx).stage(paths))
   handle('git:unstage', (ctx, paths: string[]) => gitOf(ctx).unstage(paths))
   handle('git:commit', (ctx, message: string) => commit(ctx, message))
-  handle('git:cancel', (ctx) => gitOf(ctx).cancel())
+  handle('git:cancel', (ctx) => {
+    cancelSteps(ctx)
+    gitOf(ctx).cancel()
+  })
   handle('git:branches', (ctx) => gitOf(ctx).branches())
   handle('git:checkout', (ctx, name: string, create: boolean) => gitOf(ctx).checkout(name, create))
   handle('git:pull', (ctx) => gitOf(ctx).pull())
-  handle('git:push', (ctx, setUpstream: boolean) => gitOf(ctx).push(setUpstream))
+  handle('git:push', (ctx, setUpstream: boolean) => push(ctx, setUpstream))
   handle('git:stash', (ctx, action: 'push' | 'pop') => gitOf(ctx).stash(action))
 
   registerNotesIpc()

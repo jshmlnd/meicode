@@ -119,3 +119,26 @@ test('a file with one bad page is reported and left alone', () => {
   expect(() => new Store(f)).toThrow('meicode.db is damaged')
   expect(readFileSync(f)).toEqual(bytes)
 })
+
+test('a step is approved per repo and exact command', () => {
+  const f = file()
+  const s = new Store(f)
+  const [a, b] = [s.repoId('E:\\a', null), s.repoId('E:\\b', null)]
+  expect(s.unapproved(a, ['npm test', 'npm run lint'])).toEqual(['npm test', 'npm run lint'])
+  s.approve(a, ['npm test'])
+  s.approve(a, ['npm test'])
+  expect(s.unapproved(a, ['npm test', 'npm test ', 'NPM test'])).toEqual(['npm test ', 'NPM test'])
+  expect(s.unapproved(b, ['npm test'])).toEqual(['npm test'])
+  s.close()
+  expect(new Store(f).unapproved(a, ['npm test'])).toEqual([])
+})
+
+test('a folder that takes over an old entry does not take over its approvals', () => {
+  const s = new Store(file())
+  const [before, after] = [tempFolder(), tempFolder()]
+  const id = s.repoId(before, 'o')
+  s.approve(id, ['npm test'])
+  rmSync(before, { recursive: true })
+  expect(s.repoId(after, 'o')).toBe(id)
+  expect(s.unapproved(id, ['npm test'])).toEqual(['npm test'])
+})

@@ -21,7 +21,9 @@ export function ScmView() {
   const changed = git.files.filter(isChanged)
   const canCommit = staged.length > 0 && message.trim() !== '' && !busy
   const commit = async () => {
-    if (canCommit && (await report('Commit', () => window.meicode.git.commit(message)))) setMessage('')
+    if (!canCommit || !(await report('Commit', () => window.meicode.git.commit(message)))) return
+    // Steps can take a while; the next message may already be there.
+    setMessage((now) => (now === message ? '' : now))
   }
 
   return (
@@ -65,7 +67,7 @@ export function ScmView() {
         <button className="primary" disabled={!canCommit} onClick={() => void commit()}>
           {busy ? `${busy}…` : 'Commit'}
         </button>
-        {['Pull', 'Push', 'Publish'].includes(busy ?? '') && <button onClick={cancel}>Cancel {busy}</button>}
+        {['Pull', 'Push', 'Publish', 'Commit', 'Finish'].includes(busy ?? '') && <button onClick={cancel}>Cancel {busy}</button>}
       </div>
       <ThinScrollbar label="Changes" className="fill">
         {conflicts.length > 0 && (

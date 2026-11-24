@@ -53,7 +53,7 @@ export interface MeicodeApi {
     stage(paths: string[]): Promise<void>; unstage(paths: string[]): Promise<void>
     writeIndex(rel: string, expected: string, text: string): Promise<void>
     commit(message: string): Promise<GitResult>
-    cancel(): Promise<void> // stops a running pull or push
+    cancel(): Promise<void> // stops a running pull or push, and workflow steps
     branches(): Promise<{ name: string; current: boolean }[]>
     checkout(name: string, create: boolean): Promise<GitResult>
     pull(): Promise<GitResult>; push(setUpstream: boolean): Promise<GitResult>
@@ -78,6 +78,7 @@ export interface MeicodeApi {
     load(): Promise<{ flow: Flow | null; editable: boolean }>
     start(branch: string, base: string): Promise<GitResult>
     finish(target: string): Promise<GitResult>
+    onRun(cb: (id: number) => void): Unsubscribe // steps started; they show in terminal `id`
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

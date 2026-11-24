@@ -28,11 +28,14 @@ function listen(): void {
   })
 }
 
-let nextKey = 1
+/** The terminal that shows workflow steps. */
+const WORKFLOW = 0
+let nextKey = WORKFLOW + 1
 
 export function TerminalView({ visible }: { visible: boolean }) {
   const [keys, setKeys] = useState<number[]>([])
   const [active, setActive] = useState<number>()
+  const [run, setRun] = useState<number>()
   const wasVisible = useRef(false)
 
   const add = () => {
@@ -48,6 +51,16 @@ export function TerminalView({ visible }: { visible: boolean }) {
   }
 
   useEffect(() => {
+    listen()
+    return window.meicode.workflow.onRun((id) => {
+      setRun(id)
+      setKeys((k) => (k.includes(WORKFLOW) ? k : [...k, WORKFLOW]))
+      setActive(WORKFLOW)
+      useStore.getState().showPanel('terminal')
+    })
+  }, [])
+
+  useEffect(() => {
     if (visible && !wasVisible.current && keys.length === 0) add()
     wasVisible.current = visible
   }, [visible, keys.length])
@@ -56,7 +69,13 @@ export function TerminalView({ visible }: { visible: boolean }) {
     <div className="terminals" hidden={!visible}>
       <div className="terminal-hosts">
         {keys.map((key) => (
-          <TerminalHost key={key} active={key === active} visible={visible && key === active} onExit={() => remove(key)} />
+          <TerminalHost
+            key={key === WORKFLOW ? `run${run}` : key}
+            attach={key === WORKFLOW ? run : undefined}
+            active={key === active}
+            visible={visible && key === active}
+            onExit={() => remove(key)}
+          />
         ))}
       </div>
       <div className="terminal-list" role="tablist" aria-label="Terminals" aria-orientation="vertical">
@@ -66,9 +85,9 @@ export function TerminalView({ visible }: { visible: boolean }) {
         {keys.map((key) => (
           <span key={key} className="terminal-item">
             <button role="tab" aria-selected={key === active} onClick={() => setActive(key)}>
-              Terminal {key}
+              {key === WORKFLOW ? 'Workflow' : `Terminal ${key}`}
             </button>
-            <button aria-label={`Kill terminal ${key}`} title="Kill Terminal" onClick={() => remove(key)}>
+            <button aria-label={key === WORKFLOW ? 'Kill Workflow terminal' : `Kill terminal ${key}`} title="Kill Terminal" onClick={() => remove(key)}>
               <Icon name="close" />
             </button>
           </span>
@@ -78,7 +97,9 @@ export function TerminalView({ visible }: { visible: boolean }) {
   )
 }
 
-function TerminalHost({ active, visible, onExit }: { active: boolean; visible: boolean; onExit: () => void }) {
+/** Starts a shell, or shows the running terminal `attach`, which then stays when it ends. */
+function TerminalHost(props: { attach?: number; active: boolean; visible: boolean; onExit: () => void }) {
+  const { attach, active, visible, onExit } = props
   const host = useRef<HTMLDivElement>(null)
   const term = useRef<Terminal>(null)
   const exit = useRef(onExit)
@@ -90,6 +111,8 @@ function TerminalHost({ active, visible, onExit }: { active: boolean; visible: b
       fontFamily: 'Cascadia Mono, Consolas, monospace',
       fontSize: 13,
       cursorBlink: true,
+      // Each step starts by clearing the screen; the one before it stays above.
+      scrollOnEraseInDisplay: attach !== undefined,
       theme: { background: cssColor('--bg'), foreground: '#cccccc', cursor: cssColor('--accent') },
       windowsPty: { backend: 'conpty' }
     })
@@ -113,8 +136,8 @@ function TerminalHost({ active, visible, onExit }: { active: boolean; visible: b
     let id: number | undefined
     let gone = false
     const { pty } = window.meicode
-    const stopExit = pty.onExit((exited) => exited === id && exit.current())
-    pty.create(t.cols, t.rows).then(
+    const stopExit = pty.onExit((exited) => exited === id && attach === undefined && exit.current())
+    ;(attach === undefined ? pty.create(t.cols, t.rows) : Promise.resolve(attach)).then(
       (created) => {
         if (gone) return pty.kill(created)
         id = created
@@ -145,7 +168,8 @@ function TerminalHost({ active, visible, onExit }: { active: boolean; visible: b
   useEffect(() => {
     if (!visible) return
     const focus = () => term.current?.focus()
-    focus()
+    // A commit must not pull the keyboard into the terminal.
+    if (attach === undefined) focus()
     window.addEventListener(FOCUS, focus)
     return () => window.removeEventListener(FOCUS, focus)
   }, [visible])

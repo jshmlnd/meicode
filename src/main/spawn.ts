@@ -56,16 +56,16 @@ export const defaultShell = (setting: string | null, onPath: (exe: string) => bo
 
 export function spawnPty(
   ctx: Pick<WindowContext, 'root' | 'disposers'>,
-  opts: { shell: string; cols: number; rows: number }
+  opts: { shell: string; args?: string; cwd?: string; env?: Record<string, string>; cols: number; rows: number }
 ): IPty {
   // The user's own shell keeps Windows' normal behavior.
   const { NoDefaultCurrentDirectoryInExePath: _, ...env } = process.env as Record<string, string>
-  const pty = spawn(opts.shell, [], {
+  const pty = spawn(opts.shell, opts.args ?? [], {
     name: 'xterm-256color',
-    cwd: ctx.root ?? homedir(),
+    cwd: opts.cwd ?? ctx.root ?? homedir(),
     cols: opts.cols,
     rows: opts.rows,
-    env
+    env: { ...env, ...opts.env }
   })
   let alive = true
   pty.onExit(() => (alive = false))

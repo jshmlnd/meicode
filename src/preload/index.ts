@@ -64,7 +64,12 @@ const api: MeicodeApi = {
     openRepo: call('notes:openRepo'),
     onChange: on('notes:change')
   },
-  workflow: { load: call('workflow:load'), start: call('workflow:start'), finish: call('workflow:finish') },
+  workflow: {
+    load: call('workflow:load'),
+    start: call('workflow:start'),
+    finish: call('workflow:finish'),
+    onRun: on('workflow:run')
+  },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),

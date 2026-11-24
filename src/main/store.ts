@@ -18,6 +18,12 @@ CREATE TABLE IF NOT EXISTS items (
   done INTEGER NOT NULL DEFAULT 0,
   body TEXT NOT NULL DEFAULT '',
   rev INTEGER NOT NULL DEFAULT 0
+);
+-- Workflow commands the owner let this repo run.
+CREATE TABLE IF NOT EXISTS steps (
+  repo_id INTEGER NOT NULL REFERENCES repos (id),
+  command TEXT NOT NULL,
+  PRIMARY KEY (repo_id, command)
 );`
 
 /** The database of notes and TODOs, shared by every window. */
@@ -55,6 +61,8 @@ export class Store {
     ).find((r) => !existsSync(r.path))
     if (moved) {
       this.rows('UPDATE repos SET path = ? WHERE id = ?', path, moved.id)
+      // Any folder can claim an origin, so trust does not move with it.
+      this.rows('DELETE FROM steps WHERE repo_id = ?', moved.id)
       return moved.id
     }
     return this.rows<{ id: number }>('INSERT INTO repos (path, origin) VALUES (?, ?) RETURNING id', path, originId)[0]!.id
@@ -115,6 +123,14 @@ export class Store {
     const [repo] = this.rows<{ path: string }>('SELECT path FROM repos WHERE id = ?', id)
     if (!repo) throw new Error('This repository is not known.')
     return repo.path
+  }
+
+  unapproved(repoId: number, commands: string[]): string[] {
+    return commands.filter((c) => this.rows('SELECT 1 FROM steps WHERE repo_id = ? AND command = ?', repoId, c).length === 0)
+  }
+
+  approve(repoId: number, commands: string[]): void {
+    for (const c of commands) this.rows('INSERT OR IGNORE INTO steps VALUES (?, ?)', repoId, c)
   }
 
   close(): void {
