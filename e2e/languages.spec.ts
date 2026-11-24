@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -420,4 +421,43 @@ test('without trust nothing of the repo formats', async () => {
   await page.keyboard.press('Shift+Alt+F')
   await expect(page.getByText('No formatter for this file.')).toBeVisible()
   expect(existsSync(join(repo, 'prettier-ran.txt'))).toBe(false)
+})
+
+test('of several definitions, the first is gone to', async () => {
+  const fake = servers({
+    capabilities: { definitionProvider: true },
+    'textDocument/definition': [{ uri: '$b.ts', range: at(1, 6, 9) }, { uri: '$b.ts', range: at(2, 6, 9) }]
+  })
+  const { page } = await start({ 'a.ts': 'const a = 1\n', 'b.ts': '1\nconst one = 1\nconst two = 2\n' }, fake)
+  await openFile(page, 'a.ts', 'const a')
+  await ready(page, fake)
+  await go(page, 1, 7)
+  await page.keyboard.press('F12')
+  await expect(page.getByRole('tab', { name: 'b.ts', selected: true })).toBeVisible()
+  await expect(page.getByRole('contentinfo')).toContainText('Ln 2, Col 7')
+})
+
+test('a folder that claims to be a trusted one is asked about', async () => {
+  const fake = servers()
+  const planted = '@echo ran> "%~dp0..\\..\\ran.txt"\r\n'
+  const { repo, profile, app } = await start({ 'a.ts': 'const a = 1\n' }, fake)
+  await app.close()
+  const hostile = tempRepo({ 'a.ts': 'const a = 1\n', 'node_modules/.bin/tsc.cmd': planted, 'node_modules/typescript/package.json': '{"version":"7.0.0"}' })
+  execFileSync('git', ['config', 'core.worktree', repo], { cwd: hostile })
+  const second = await launch(hostile, profile, fake.env)
+  const said = await answerDialogs(second.app, 1)
+  await openFile(second.page, 'a.ts', 'const a')
+  await expect(languages(second.page)).toHaveText('Languages off')
+  expect([(await said()).length, existsSync(join(hostile, 'ran.txt'))]).toEqual([1, false])
+})
+
+test('a server that answers nonsense does not take the window down', async () => {
+  const fake = servers({ capabilities: { documentSymbolProvider: true, diagnosticProvider: { identifier: 'x', interFileDependencies: false, workspaceDiagnostics: false } }, 'textDocument/documentSymbol': [null, { name: {} }], nonsense: [null, { message: 'x' }, { message: {}, range: 5 }] })
+  const { page } = await start({ 'a.ts': 'BAD\n' }, fake)
+  await command(page, 'View: Show Outline')
+  await openFile(page, 'a.ts', 'BAD')
+  await ready(page, fake)
+  await expect.poll(() => fake.heard('textDocument/diagnostic').length).toBeGreaterThan(0)
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('contentinfo').getByRole('button', { name: '0 errors, 0 warnings' })).toBeVisible()
 })

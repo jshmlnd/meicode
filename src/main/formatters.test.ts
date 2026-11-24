@@ -41,6 +41,12 @@ let text = ''
 process.stdin.on('data', (d) => (text += d)).on('end', () => {
   writeFileSync('given.json', JSON.stringify({ args: process.argv.slice(2), text, pid: process.pid }))
   if (text.includes('HANG')) return setInterval(() => {}, 1000)
+  if (text.includes('LEAVE')) {
+    // Its parent is gone when the tree is ended, so it is not found.
+    const run = (js) => require('node:child_process').spawn(process.execPath, ['-e', js], { stdio: 'inherit' })
+    run('require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 12000)"], { stdio: "inherit", detached: true }).unref()')
+    return setTimeout(() => process.exit(), 800)
+  }
   if (text.includes('FAIL')) { console.error('\\x1b[31merror\\x1b[39m] wrong at (2:1)'); process.exit(2) }
   if (text.includes('EMPTY')) return
   process.stdout.write(text.replaceAll('  ', ' ').replaceAll('\\n', '\\r\\n'))
@@ -95,4 +101,11 @@ test('a file outside the folder is not formatted', async () => {
   const { dir } = repo()
   await expect(format(dir, '../a.ts', 'x')).rejects.toThrow('outside workspace')
   expect(existsSync(join(dir, 'given.json'))).toBe(false)
+})
+
+test('one that leaves something holding its output is not waited for', async () => {
+  const { dir } = repo()
+  const start = Date.now()
+  await expect(format(dir, 'a.ts', 'LEAVE', '', 1500)).rejects.toThrow('prettier: It took too long.')
+  expect(Date.now() - start).toBeLessThan(6000)
 })

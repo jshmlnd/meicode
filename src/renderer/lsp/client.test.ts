@@ -228,3 +228,32 @@ test('tells about files changed outside', async () => {
   ])
   expect(sent.filter((m) => m.method === 'workspace/didChangeWatchedFiles').length).toBe(1)
 })
+
+test('problems that are none do not get in', async () => {
+  make()
+  await ready()
+  const m = await text('a.ts')
+  const push = (diagnostics: unknown) => client.receive({ jsonrpc: '2.0', method: 'textDocument/publishDiagnostics', params: { uri: 'file:///E:/r/a.ts', diagnostics } })
+  const at = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } }
+  for (const bad of ['x', null, undefined, 5, {}, [null], [5], [{ message: 'x' }], [{ range: {}, message: 'x' }], [{ range: at }], [{ range: at, message: 5 }], [{ range: { ...at, end: { line: 'a', character: 0 } }, message: 'x' }]]) {
+    push(bad)
+    expect(allProblems()).toEqual([])
+  }
+  push([null, { range: at, message: 'good', severity: 'high', source: {}, code: {} }])
+  expect(markers(m)).toEqual(['1:1 good'])
+  expect(allProblems()[0]!.diagnostic).toEqual({ range: at, message: 'good' })
+})
+
+test('only files of the folder are read for a schema', async () => {
+  make('json')
+  await ready()
+  files['s.json'] = '{"type":"object"}'
+  const ask = async (uri: string) => {
+    client.receive({ jsonrpc: '2.0', id: 'c', method: 'vscode/content', params: [uri] })
+    await vi.advanceTimersByTimeAsync(0)
+    return sent.at(-1).result
+  }
+  expect(await ask('file:///E:/r/s.json')).toBe('{"type":"object"}')
+  // Without a word about it, and without a look.
+  for (const uri of ['file://127.0.0.1/C$/x.json', 'https://x.test/s.json', 'file:///C:/x.json']) expect(await ask(uri)).toBe('{}')
+})

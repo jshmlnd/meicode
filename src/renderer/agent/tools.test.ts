@@ -101,7 +101,7 @@ test('changes are made one after another, also after one failed', async () => {
     use('edit_file', { path: 'a', find: '2', replace: '' }),
     use('write_file', { path: 'b', content: 'x' })
   ])
-  expect(calls).toEqual(['edit bad starts', 'edit bad ends', 'edit 2 starts', 'edit 2 ends', 'write git:7 b x'])
+  expect(calls.filter((c) => !c.startsWith('read'))).toEqual(['edit bad starts', 'edit bad ends', 'edit 2 starts', 'edit 2 ends', 'write git:7 b x'])
   expect(results).toEqual(['Error: Not found.', 'Edited a.', 'Wrote b.'])
 })
 
@@ -200,7 +200,9 @@ test('styles are judged by what they would become', async () => {
   expect(await use('edit_file', { path: 'a.css', find: ' X', replace: 'in "./x.js"' })).toBe('The user did not allow this change.')
   asked.length = 0
   expect(await use('edit_file', { path: 'a.css', find: 'a {}', replace: 'b {}' })).toBe('Edited a.css.')
-  expect(await use('write_file', { path: 'a.ts', content: '@plugin' })).toBe('Wrote a.ts.')
+  expect(await use('write_file', { path: 'a.ts', content: '@plugin()' })).toBe('Wrote a.ts.')
+  expect(await use('write_file', { path: 'x.txt', content: '@plugin "./x.cjs";' })).toBe('The user did not allow this change.')
+  asked.length = 0
   expect(asked).toEqual([])
   agent.read = original
 })

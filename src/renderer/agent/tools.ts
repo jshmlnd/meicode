@@ -116,8 +116,7 @@ export function agentTools(checkpoint: string, ask: Ask): ToolSet {
   /** Language tools read some files as code; changing one is running it, which needs the owner's yes. */
   async function mayChange(path: string, text: () => Promise<string>, detail: string, o: Options): Promise<boolean> {
     const real = await agent.resolve(path)
-    // The text matters only where one could load code.
-    if (!runsCode(real, '') && !(runsCode(real, '@plugin') && runsCode(real, await text()))) return true
+    if (!runsCode(real, '') && !runsCode(real, await text())) return true
     return (await ask(o.toolCallId, { kind: 'change', path: real, detail }, o.abortSignal ?? never)) === 'run'
   }
   const REFUSED = 'The user did not allow this change.'

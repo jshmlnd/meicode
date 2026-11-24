@@ -156,3 +156,19 @@ test('renaming asks first whether it can', async () => {
   answers = {}
   expect(await p.rename!.provideRenameEdits(model, pos(1, 8), 'y', token)).toEqual({ edits: [], rejectReason: 'This cannot be renamed.' })
 })
+
+test('renaming says what it replaces, and a command is judged by when its fix was made', async () => {
+  const p = providersOf(client({ renameProvider: true }), applyEdit as never)
+  answers = { 'textDocument/rename': { changes: {} } }
+  await p.rename!.provideRenameEdits(model, pos(1, 8), 'y', token)
+  expect(applyEdit.mock.lastCall![2 as never]).toBe('x')
+
+  const { versionsFor } = await import('./edits')
+  const versions = new Map([['a.ts', 1]])
+  const c = client({ executeCommandProvider: { commands: ['go'] } })
+  let during: unknown
+  c.request = async () => void (during = versionsFor())
+  await runAction(c, { title: 'x', command: { title: '', command: 'go' } }, versions, applyEdit as never)
+  expect(during).toBe(versions)
+  expect(versionsFor()).toEqual(new Map([['a.ts', model.getVersionId()]]))
+})

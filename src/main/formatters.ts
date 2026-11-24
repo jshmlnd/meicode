@@ -47,14 +47,16 @@ export async function format(
   if (!program) return { missing: INSTALL[name] }
   const args = name === 'prettier' ? ['--stdin-filepath', abs] : ['format', '--stdin-filename', abs, '-']
   let child: ChildProcess | undefined
-  let late = false
-  const timer = setTimeout(() => {
-    late = true
-    if (child) killTree(child)
-  }, ms)
-  const result = await execProgram(program, args, root, { input: text, onStart: (c) => (child = c) })
-  clearTimeout(timer)
-  if (late) throw new Error(`${name}: It took too long.`)
+  let timer: NodeJS.Timeout | undefined
+  // Not by its end: something it started may hold on to its output.
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      if (child) killTree(child)
+      reject(new Error(`${name}: It took too long.`))
+    }, ms)
+  })
+  const running = execProgram(program, args, root, { input: text, onStart: (c) => (child = c) })
+  const result = await Promise.race([running, late]).finally(() => clearTimeout(timer))
   if (result.code !== 0) {
     // eslint-disable-next-line no-control-regex
     const said = (result.stderr || result.stdout).replace(/\x1b\[[0-9;]*m/g, '').trim()

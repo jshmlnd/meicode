@@ -39,7 +39,7 @@ export const SERVERS: readonly ServerInfo[] = [
   {
     id: 'json', name: 'JSON', languages: ['json', 'jsonc'], commands: ['vscode-json-language-server'], ...web,
     // Nothing is fetched because a file names an address.
-    initializationOptions: { provideFormatter: true, handledSchemaProtocols: ['file'] },
+    initializationOptions: { provideFormatter: true, handledSchemaProtocols: [] },
     settings: { json: { validate: { enable: true } } }
   },
   {
@@ -66,10 +66,17 @@ export const serversFor = (language: string): ServerInfo[] => SERVERS.filter((s)
 const LSP_NAMES: Record<string, string> = { jsx: 'javascriptreact', tsx: 'typescriptreact' }
 export const lspLanguage = (language: string): string => LSP_NAMES[language] ?? language
 
-const RUN_NAMES =
-  /^((eslint|tailwind|postcss|prettier)\.config\.[^.]+|\.(eslintrc|postcssrc|prettierrc|yarnrc|pnpmfile|pnp)(\.[^.]+)?|package\.json|pyproject\.toml|pyrightconfig\.json|\.npmrc)$/i
+// The names these tools look for: ESLint, Prettier's config searcher, Tailwind's glob, PostCSS, Babel, package managers, Pyright.
+const RUN_NAMES = [
+  /^(eslint|postcss|prettier|babel)\.config\.[^.]+$/i,
+  /^tailwind(\.[^.]+)*\.[cm]?[jt]s$/i,
+  /^\.(eslintrc|postcssrc|prettierrc|babelrc|yarnrc|pnpmfile)(\.[^.]+)?$/i,
+  /^\.pnp\../i,
+  /^(package\.(json|yaml)|pyproject\.toml|pyrightconfig\.json|\.npmrc)$/i
+]
 const RUN_FOLDERS = /^(node_modules|\.?venv|\.yarn)$/i
-const STYLE = /\.(css|pcss|postcss|scss|sass|less)$/i
+/** Tailwind's way to load code from a style sheet, which can be imported under any name. */
+const LOADS = /@(plugin|config)\b\s*(\/\*.*?\*\/\s*)*["']/is
 
 /**
  * Whether changing this file can make a language tool run other code. What such a file imports is not known here, and is
@@ -79,6 +86,6 @@ export function runsCode(path: string, text: string): boolean {
   // Windows ignores dots and spaces at the end of a name.
   const parts = path.split(/[\\/]/).map((p) => p.replace(/[. ]+$/, ''))
   const name = parts.at(-1)!
-  if (RUN_NAMES.test(name) || parts.slice(0, -1).some((p) => RUN_FOLDERS.test(p))) return true
-  return STYLE.test(name) && /@(plugin|config)\b/i.test(text)
+  if (RUN_NAMES.some((r) => r.test(name)) || parts.slice(0, -1).some((p) => RUN_FOLDERS.test(p))) return true
+  return LOADS.test(text)
 }

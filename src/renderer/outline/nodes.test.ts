@@ -35,3 +35,10 @@ test('a huge file is quick', () => {
   toNodes(Array.from({ length: 5000 }, (_, i) => flat(`s${i}`, i, i + 1, i % 10 ? `s${i - (i % 10)}` : undefined)))
   expect(performance.now() - start).toBeLessThan(100)
 })
+
+test('what is no symbol is left out', () => {
+  const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } }
+  const good = { name: 'a', kind: 1, range, selectionRange: range }
+  expect(toNodes([null, 5, { name: 'x' }, { ...good, name: {} }, { ...good, children: [null, good] }] as never).map((n) => [n.name, n.children?.length])).toEqual([['a', 1]])
+  expect(toNodes('x' as never)).toEqual([])
+})

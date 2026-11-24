@@ -87,7 +87,7 @@ test('nothing changes after more typing', async () => {
   const versions = versionsNow()
   a.pushEditOperations([], [{ range: new monaco.Range(1, 1, 1, 1), text: 'typed ' }], () => null)
   expect(await applyWorkspaceEdit({ changes: { [u('b.ts')]: [edit(0, 0, 3, 'x')], [u('a.ts')]: [edit(0, 0, 3, 'x')] } }, versions)).toBe(false)
-  expect(await applyWorkspaceEdit({ documentChanges: [{ textDocument: { uri: u('a.ts'), version: a.getVersionId() - 1 }, edits: [edit(0, 0, 3, 'x')] }] }, new Map())).toBe(false)
+  expect(await applyWorkspaceEdit({ documentChanges: [{ textDocument: { uri: u('a.ts'), version: a.getVersionId() - 1 }, edits: [edit(0, 0, 3, 'x')] }] }, versionsNow())).toBe(false)
   expect([a.getValue(1), written]).toEqual(['typed one\n', []])
   expect(toasts).toEqual(['The file changed meanwhile. Try again.', 'The file changed meanwhile. Try again.'])
 })
@@ -123,4 +123,39 @@ test.each([
 test('nothing to change is fine', async () => {
   expect(await applyWorkspaceEdit({}, new Map())).toBe(true)
   expect(toasts).toEqual([])
+})
+
+test('a closed file is not changed at places that do not fit it', async () => {
+  // Past the end of the line: the server knows another text.
+  expect(await applyWorkspaceEdit({ changes: { [u('b.ts')]: [edit(0, 2, 9, 'x')] } }, versionsNow())).toBe(false)
+  expect(toasts).toEqual(['The change could not be made. An edit is outside the text.'])
+  // What would be renamed is not there.
+  toasts.length = 0
+  disk['b.ts'] = { text: '// new line\nuse(foo)\n', stamp: '1' }
+  disk['c.ts'] = { text: 'foo("a", { foo })\n', stamp: '1' }
+  const stale = { changes: { [u('c.ts')]: [edit(0, 0, 3, 'bar')], [u('b.ts')]: [edit(0, 4, 7, 'bar')] } }
+  expect(await applyWorkspaceEdit(stale, versionsNow(), 'foo')).toBe(false)
+  expect([written, toasts]).toEqual([[], ['b.ts is not what the language server knows. Try again, or restart the servers.']])
+  const right = { changes: { [u('c.ts')]: [edit(0, 0, 3, 'bar'), edit(0, 11, 11, 'foo: '), edit(0, 11, 14, 'bar')], [u('b.ts')]: [edit(1, 4, 7, 'bar')] } }
+  expect(await applyWorkspaceEdit(right, versionsNow(), 'foo')).toBe(true)
+  expect([disk['b.ts'].text, disk['c.ts'].text]).toEqual(['// new line\nuse(bar)\n', 'bar("a", { foo: bar })\n'])
+})
+
+test('typing while closed files are written does not leave a change half done', async () => {
+  const a = await open('a.ts')
+  const write = window.meicode.fs.write
+  window.meicode.fs.write = (async (...args: Parameters<typeof write>) => {
+    a.pushEditOperations([], [{ range: new monaco.Range(2, 1, 2, 1), text: 'typed' }], () => null)
+    return write(...args)
+  }) as never
+  expect(await applyWorkspaceEdit({ changes: { [u('a.ts')]: [edit(0, 0, 3, 'x')], [u('b.ts')]: [edit(0, 0, 3, 'x')] } }, versionsNow())).toBe(true)
+  expect([a.getValue(1), disk['b.ts']!.text]).toEqual(['x\ntyped', 'x\n'])
+})
+
+test('a file opened since is left alone', async () => {
+  const versions = versionsNow()
+  const b = await open('b.ts')
+  b.pushEditOperations([], [{ range: new monaco.Range(1, 1, 1, 1), text: 'mine ' }], () => null)
+  expect(await applyWorkspaceEdit({ changes: { [u('b.ts')]: [edit(0, 0, 3, 'x')] } }, versions)).toBe(false)
+  expect([b.getValue(1), toasts]).toEqual(['mine two\n', ['The file changed meanwhile. Try again.']])
 })

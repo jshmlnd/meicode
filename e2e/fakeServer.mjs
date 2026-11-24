@@ -40,7 +40,7 @@ function on(m) {
   if (id === undefined || method === undefined) return
   const s = script()
   if (method === 'initialize') return write({ id, result: { capabilities: { textDocumentSync: 1, ...s.capabilities } } })
-  if (method === 'textDocument/diagnostic') return write({ id, result: { kind: 'full', items: found(params.textDocument.uri) } })
+  if (method === 'textDocument/diagnostic') return write({ id, result: { kind: 'full', items: s.nonsense ?? found(params.textDocument.uri) } })
   if (method === 'workspace/executeCommand') write({ id: 'apply', method: 'workspace/applyEdit', params: { edit: s.applyEdit } })
   setTimeout(() => write({ id, result: s[method] ?? null }), s.delay ?? 0)
 }

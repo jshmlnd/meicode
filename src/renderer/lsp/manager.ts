@@ -12,6 +12,7 @@ import { docAt } from './docAt'
 
 const RESTARTS = 3
 const WITHIN = 3 * 60_000
+const SETTLE = 2000
 
 /** `seen`: a document with language features was opened. `trusted`: null until the owner was asked. `ready` goes up with every server that is. */
 export const useLanguages = create<{ seen: boolean; trusted: boolean | null; ready: number }>()(() => ({
@@ -25,6 +26,7 @@ const deaths = new Map<ServerId, number[]>()
 const told = new Set<string>()
 let root = ''
 let asking: Promise<void> | undefined
+let missed: ReturnType<typeof setTimeout> | undefined
 
 interface LspHooks {
   applyEdit(edit: WorkspaceEdit): Promise<boolean>
@@ -148,7 +150,13 @@ export function connectLanguages(): () => void {
       if (trusted) ensureAll()
       else [...clients.keys()].forEach(drop)
     }),
-    fs.onEvent((events) => clients.forEach((c) => c.filesChanged(events)))
+    fs.onEvent((events) => {
+      clients.forEach((c) => c.filesChanged(events))
+      // Changes were missed, and servers would go on with what was there before.
+      if (!events.some((e) => e.path === '')) return
+      clearTimeout(missed)
+      missed = setTimeout(() => void restartServers(), SETTLE)
+    })
   ]
   return () => stops.forEach((stop) => stop())
 }

@@ -55,7 +55,8 @@ test('start a feature, finish it', async () => {
   await page.getByRole('button', { name: 'Finish', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Branch main' })).toBeVisible()
   expect((await asked(app))[1]!.message).toContain('feature/login-page into main')
-  expect(git(dir, 'show', 'main:a.txt')).toBe('work')
+  // The branch is switched before it is merged into.
+  await expect.poll(() => git(dir, 'show', 'main:a.txt')).toBe('work')
   await app.close()
 })
 

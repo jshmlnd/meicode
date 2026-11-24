@@ -42,6 +42,8 @@ async function formatted(doc: string, model: editor.ITextModel): Promise<string 
   const server = clientsFor(doc).find((c) => c.capabilities!.documentFormattingProvider)
   const program = await window.meicode.format.with(doc, text, !!server)
   if (program && 'text' in program) return program.text
+  // The repo chose it; the server would format differently.
+  if (program) throw new Missing(`It needs a program. Install it with: ${program.missing}`)
   if (server) {
     const { tabSize, insertSpaces } = model.getOptions()
     const late = new Promise<null>((r) => setTimeout(() => r(null), LIMIT))
@@ -50,7 +52,6 @@ async function formatted(doc: string, model: editor.ITextModel): Promise<string 
     ])
     return edits ? applyEdits(text, edits) : text
   }
-  if (program) throw new Missing(`It needs a program. Install it with: ${program.missing}`)
   return null
 }
 

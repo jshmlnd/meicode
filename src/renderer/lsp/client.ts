@@ -8,6 +8,7 @@ import { lspLanguage, type ServerInfo } from '../../shared/servers'
 import { type DocEvent, onDocEvent, openDocs } from '../editor/models'
 import { fromRange } from './convert'
 import { clearProblems, setProblems, showMarkers, useProblems } from './problems'
+import { isRange } from './ranges'
 import { Rpc } from './rpc'
 import { docAt } from './docAt'
 import { toUri } from './uri'
@@ -129,7 +130,7 @@ export class Client {
     })
     // Typed meanwhile: it has been asked again.
     if (!report || !model || this.model(doc) !== model || model.getVersionId() !== version) return
-    if (report.kind === 'full') setProblems(this.info.id, doc, report.items)
+    if (report.kind === 'full') setProblems(this.info.id, doc, sound(report.items))
     for (const [uri, related] of Object.entries(report.relatedDocuments ?? {})) {
       if (related.kind === 'full') this.found(uri, related.items)
     }
@@ -137,14 +138,14 @@ export class Client {
 
   private model = (doc: string): editor.ITextModel | undefined => openDocs().find((d) => d.doc === doc)?.model
 
-  private found(uri: string, diagnostics: Diagnostic[]): void {
+  private found(uri: string, diagnostics: unknown): void {
     const path = this.path(uri)
-    if (path) setProblems(this.info.id, path, diagnostics)
+    if (path) setProblems(this.info.id, path, sound(diagnostics))
   }
 
   private hear(method: string, params: unknown): void {
     if (method === 'textDocument/publishDiagnostics') {
-      const { uri, diagnostics } = params as { uri: string; diagnostics: Diagnostic[] }
+      const { uri, diagnostics } = params as { uri: string; diagnostics: unknown }
       this.found(uri, diagnostics)
     } else if (method === 'window/showMessage' || method === 'window/logMessage') {
       const { type, message } = params as { type: number; message: string }
@@ -161,6 +162,12 @@ export class Client {
         return [this.folder]
       case 'workspace/applyEdit':
         return { applied: await this.hooks.applyEdit((params as { edit: WorkspaceEdit }).edit) }
+      case 'vscode/content': {
+        // A schema. Only from the folder: an address in a file must not make meicode call anyone.
+        const path = this.path(String([params].flat()[0]))
+        const content = path ? await window.meicode.fs.read(path).catch(() => null) : null
+        return content?.kind === 'text' ? content.text : '{}'
+      }
       case 'workspace/diagnostic/refresh':
         this.pullAll()
         return null
@@ -207,6 +214,21 @@ export class Client {
     this.rpc.close('The language server ended.')
     clearProblems(this.info.id)
   }
+}
+
+/** Only what can be shown; a server that answers nonsense must not break the window. */
+function sound(diagnostics: unknown): Diagnostic[] {
+  if (!Array.isArray(diagnostics)) return []
+  return diagnostics.flatMap((d: Record<string, unknown> | null) => {
+    if (!isRange(d?.['range']) || typeof d?.['message'] !== 'string') return []
+    const clean: Record<string, unknown> = { ...d }
+    const isText = (x: unknown) => typeof x === 'string'
+    if (![1, 2, 3, 4].includes(clean['severity'] as number)) delete clean['severity']
+    if (!isText(clean['source'])) delete clean['source']
+    if (!isText(clean['code']) && typeof clean['code'] !== 'number') delete clean['code']
+    if (!Array.isArray(clean['tags'])) delete clean['tags']
+    return [clean as unknown as Diagnostic]
+  })
 }
 
 const KINDS = (n: number) => ({ valueSet: Array.from({ length: n }, (_, i) => i + 1) })

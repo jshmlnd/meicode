@@ -11,6 +11,8 @@ export function editorOptions(): editor.IEditorOptions & editor.IGlobalEditorOpt
   return {
     automaticLayout: true,
     fixedOverflowWidgets: true,
+    // Its list of places can show only files that are open.
+    gotoLocation: { multipleDefinitions: 'goto' },
     ...(s && { fontSize: s['editor.fontSize'], tabSize: s['editor.tabSize'], wordWrap: s['editor.wordWrap'] })
   }
 }

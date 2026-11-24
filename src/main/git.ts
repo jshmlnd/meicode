@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, resolve } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import type { BlameLine, GitResult, GitStatus } from '../shared/api'
 import { parseBlamePorcelain, parseStatusV2 } from './git-parse'
 import type { ChildProcess } from 'node:child_process'
@@ -31,6 +31,11 @@ const ENV = {
 const QUIET = { ...ENV, ...config({ ...SAFE, 'core.hooksPath': '/dev/null' }) }
 
 const editorText = (raw: string) => raw.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n')
+
+const isWithin = (outer: string, inner: string) => {
+  const path = relative(outer, inner)
+  return path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path)
+}
 
 /** One name for a remote, however it is written, without any sign-in details. */
 export function originId(url: string): string | null {
@@ -96,7 +101,10 @@ export class Git {
       this.read(['rev-parse', '--show-toplevel']),
       this.read(['config', '--get', 'remote.origin.url'])
     ])
-    return { root: realpathSync.native(top.stdout.trim() || this.root), originId: originId(origin.stdout) }
+    const folder = realpathSync.native(this.root)
+    const root = top.stdout.trim() ? realpathSync.native(top.stdout.trim()) : folder
+    // A folder's settings can name any other as its work tree, and so borrow the trust in that one.
+    return { root: isWithin(root, folder) ? root : folder, originId: originId(origin.stdout) }
   }
 
   /** Null outside a repo. `prefix` leads from its top to this folder. */
@@ -104,7 +112,8 @@ export class Git {
     const { code, stdout, stderr } = await this.read(['rev-parse', '--show-toplevel', '--absolute-git-dir', '--show-prefix'])
     if (stderr.includes('dubious ownership')) throw new Error(stderr.trim())
     const [top, gitDir, prefix] = stdout.split(/\r?\n/)
-    return code === 0 && top && gitDir ? { top, gitDir, prefix: prefix ?? '' } : null
+    if (code !== 0 || !top || !gitDir || !isWithin(realpathSync.native(top), realpathSync.native(this.root))) return null
+    return { top, gitDir, prefix: prefix ?? '' }
   }
 
   /** Where git finds programs or settings besides its own folder: its hooks, and files its settings include. */

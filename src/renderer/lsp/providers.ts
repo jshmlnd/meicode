@@ -7,7 +7,7 @@ import { monaco } from '../monaco/setup'
 import { useStore } from '../store'
 import type { Client } from './client'
 import { fromRange, toCompletion, toHover, toRange, toSignatureHelp } from './convert'
-import { applyWorkspaceEdit, versionsNow } from './edits'
+import { applyWorkspaceEdit, duringCommand, versionsNow } from './edits'
 import { useProblems } from './problems'
 
 const PATIENCE = 3000
@@ -43,13 +43,14 @@ export async function runAction(
   if (isCommand(action)) {
     const edit = cssEdit(action)
     if (edit) await apply(edit, versions)
-    else await runCommand(client, action)
+    else await duringCommand(versions, () => runCommand(client, action))
     return
   }
   const resolves = options(client.capabilities?.codeActionProvider).resolveProvider
   const full = !action.edit && resolves ? ((await client.request<CodeAction>('codeAction/resolve', action)) ?? action) : action
   if (full.edit && !(await apply(full.edit, versions))) return
-  if (full.command) await runCommand(client, full.command)
+  const { command } = full
+  if (command) await duringCommand(full.edit ? versionsNow() : versions, () => runCommand(client, command))
 }
 
 /** What Monaco asks this server for. */
@@ -171,7 +172,7 @@ export function providersOf(client: Client, apply = applyWorkspaceEdit) {
           const edit = doc && (await client.request<WorkspaceEdit>('textDocument/rename', { textDocument: { uri: client.uri(doc) }, ...at(position), newName }, token))
           if (!edit) return { edits: [], rejectReason: CANNOT }
           // Done here: Monaco knows only the open files.
-          await apply(edit, versions)
+          await apply(edit, versions, model.getWordAtPosition(position)?.word)
           return { edits: [] }
         },
         resolveRenameLocation: options(c.renameProvider).prepareProvider

@@ -143,3 +143,11 @@ test('off, saving formats nothing', async () => {
   await saveDoc('a.ts')
   expect(asked).toEqual([])
 })
+
+test('a formatter the repo chose is not replaced by the server', async () => {
+  const m = await model()
+  clients = [server([EDIT])]
+  program = async () => ({ missing: 'npm install -D prettier' })
+  await expect(formatDoc('a.ts')).rejects.toThrow('Install it with: npm install -D prettier')
+  expect(m.getValue(1)).toBe('a  = 1\nb = 2\n')
+})

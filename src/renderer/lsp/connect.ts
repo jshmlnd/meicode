@@ -8,7 +8,7 @@ import { docFor, openDocs } from '../editor/models'
 import { errorText } from '../errors'
 import { monaco, setupMonaco } from '../monaco/setup'
 import { showMatches } from '../search/SearchView'
-import { applyWorkspaceEdit } from './edits'
+import { applyWorkspaceEdit, versionsFor } from './edits'
 import { clientsFor, connectLanguages, setLspHooks, toWorkspacePath } from './manager'
 import { registerFor, registerLspCommands } from './providers'
 
@@ -77,7 +77,7 @@ function extendMonaco(): void {
 let extended = false
 
 export function connectLsp(): () => void {
-  setLspHooks({ applyEdit: (edit) => applyWorkspaceEdit(edit, new Map()), register: registerFor })
+  setLspHooks({ applyEdit: (edit) => applyWorkspaceEdit(edit, versionsFor()), register: registerFor })
   if (!extended) void setupMonaco().then(extendMonaco)
   extended = true
   return connectLanguages()

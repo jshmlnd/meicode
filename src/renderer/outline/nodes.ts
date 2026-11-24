@@ -1,4 +1,5 @@
 import type { DocumentSymbol, Range, SymbolInformation } from 'vscode-languageserver-protocol'
+import { isRange } from '../lsp/ranges'
 import type { TreeNode } from '../ui/tree'
 
 export interface OutlineNode extends TreeNode {
@@ -27,10 +28,17 @@ function nest(list: SymbolInformation[]): DocumentSymbol[] {
   return top
 }
 
+const isSymbol = (s: unknown): boolean => {
+  const { name, location, selectionRange } = (s ?? {}) as Partial<DocumentSymbol & SymbolInformation>
+  return typeof name === 'string' && (isRange(selectionRange) || isRange(location?.range))
+}
+const sound = <T>(list: T[] | undefined): T[] => (Array.isArray(list) ? list.filter(isSymbol) : [])
+
 export function toNodes(symbols: DocumentSymbol[] | SymbolInformation[]): OutlineNode[] {
-  const list = symbols.length > 0 && 'location' in symbols[0]! ? nest(symbols as SymbolInformation[]) : (symbols as DocumentSymbol[])
+  const all = sound<DocumentSymbol | SymbolInformation>(symbols)
+  const list = all.length > 0 && 'location' in all[0]! ? nest(all as SymbolInformation[]) : (all as DocumentSymbol[])
   const walk = (some: DocumentSymbol[], parent: string): OutlineNode[] =>
-    some.map(({ name, kind, selectionRange, children }, i) => {
+    sound(some).map(({ name, kind, selectionRange, children }, i) => {
       const id = parent + i
       return { id, name, kind, at: place(selectionRange), ...(children?.length && { children: walk(children, `${id}/`) }) }
     })

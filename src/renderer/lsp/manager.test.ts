@@ -5,6 +5,8 @@ vi.mock('../monaco/setup', async () => {
   const monaco = await import('monaco-editor/editor/editor.api')
   return { monaco, setupMonaco: async () => monaco }
 })
+// Monaco is loaded anew for each test.
+vi.setConfig({ hookTimeout: 60_000 })
 const toasts: string[] = []
 vi.mock('zjkm-ui/toaster', () => ({ toast: (t: string) => void toasts.push(t) }))
 
@@ -29,7 +31,7 @@ beforeEach(async () => {
   status = {}
   window.meicode = {
     workspace: { ask: async (q: string) => (questions.push(q), answerWith) },
-    fs: { read: async () => ({ kind: 'text', text: 'x', eol: '\n', bom: false, stamp: '1' }), onEvent: () => () => {} },
+    fs: { read: async () => ({ kind: 'text', text: 'x', eol: '\n', bom: false, stamp: '1' }), onEvent: (cb: never) => ((on['fs'] = cb), () => {}) },
     notes: { read: async () => ({ kind: 'text', text: 'x', eol: '\n', bom: false, stamp: '1' }) },
     lsp: {
       root: async () => 'E:\\repo',
@@ -142,4 +144,15 @@ test('restarting ends all of them first', async () => {
   expect(stopped).toEqual(['python'])
   expect(started).toEqual(['python', 'python'])
   expect(ids('a.py')).toEqual(['python'])
+})
+
+test('servers that missed changes start anew', async () => {
+  await open('a.py')
+  on['fs']!([{ type: 'change', path: 'x.py' }])
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(stopped).toEqual([])
+  on['fs']!([{ type: 'change', path: '' }])
+  on['fs']!([{ type: 'change', path: '' }])
+  await vi.advanceTimersByTimeAsync(5000)
+  expect([stopped, started]).toEqual([['python'], ['python', 'python']])
 })
