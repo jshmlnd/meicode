@@ -127,6 +127,7 @@ export interface MeicodeApi {
     file(name: string, path: string): Promise<string>
   }
   lsp: {
+    root(): Promise<string> // the folder's real path, as servers spell it
     /** Whether the repo's code may run. Null: not asked yet. */
     trusted(): Promise<boolean | null>; trust(on: boolean): Promise<void>; onTrust(cb: (on: boolean) => void): Unsubscribe
     start(id: ServerId): Promise<'running' | 'missing' | 'untrusted' | 'unneeded'>

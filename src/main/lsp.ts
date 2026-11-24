@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { ipcMain } from 'electron'
 import { SERVERS, type ServerId, type ServerInfo } from '../shared/servers'
@@ -171,12 +171,14 @@ export class ServerHost {
   }
 }
 
+const realRoot = (ctx: WindowContext) => realpathSync.native(rootOf(ctx))
+
 const hosts = new WeakMap<WindowContext, ServerHost>()
 
 function hostOf(ctx: WindowContext): ServerHost {
   let host = hosts.get(ctx)
   if (!host) {
-    const made = new ServerHost(rootOf(ctx), process.env['PATH'] ?? '', {
+    const made = new ServerHost(realRoot(ctx), process.env['PATH'] ?? '', {
       message: (id, m) => send(ctx, 'lsp:message', id, m),
       exit: (id, code) => send(ctx, 'lsp:exit', id, code),
       log: (text) => log(ctx, 'Languages', text)
@@ -198,6 +200,7 @@ export async function isTrusted(ctx: WindowContext): Promise<boolean | null> {
 }
 
 export function registerLspIpc(): void {
+  handle('lsp:root', realRoot)
   handle('lsp:trusted', isTrusted)
   handle('lsp:trust', async (ctx, on: boolean) => {
     const id = (await repoOf(ctx))!

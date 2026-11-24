@@ -103,6 +103,7 @@ const api: MeicodeApi = {
     file: call('skills:file')
   },
   lsp: {
+    root: call('lsp:root'),
     trusted: call('lsp:trusted'),
     trust: call('lsp:trust'),
     onTrust: on('lsp:trust'),

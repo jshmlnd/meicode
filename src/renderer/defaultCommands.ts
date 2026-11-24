@@ -3,6 +3,7 @@ import { forgetCommand, pickCheckpoint } from './agent/restore'
 import { registerCommand } from './commands'
 import { closeActive, cycle, open, saveActive, split, togglePreview } from './editor/actions'
 import { revealActive } from './explorer/Explorer'
+import { restartServers } from './lsp/manager'
 import { quickOpen, showCommands } from './palette/Palette'
 import { pickBranch, popStash, publish, pull, push, stash } from './scm/git'
 import { showSearch } from './search/SearchView'
@@ -45,6 +46,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'agent.restore', title: 'AI: Restore Checkpoint…', run: () => void pickCheckpoint() },
     { id: 'agent.forget', title: 'AI: Forget Allowed Command…', run: () => void forgetCommand() },
     { id: 'agent.completions', title: 'AI: Toggle Inline Completions', run: toggleCompletions },
+    { id: 'languages.restart', title: 'Languages: Restart Servers', run: () => void restartServers() },
     { id: 'explorer.reveal', title: 'File: Reveal Active File in Explorer', run: revealActive },
     { id: 'workspace.open', title: 'File: Open Folder…', run: () => void window.meicode.workspace.openFolder() },
     { id: 'workspace.newWindow', title: 'File: New Window', run: () => void window.meicode.workspace.newWindow() },

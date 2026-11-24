@@ -4,6 +4,7 @@ import { matchKeybinding } from './commands'
 import { registerDefaultCommands } from './defaultCommands'
 import { reconcile } from './editor/actions'
 import { dirtyKeys, hasDirty, onDirtyChange } from './editor/models'
+import { connectLanguages } from './lsp/manager'
 import { Workbench } from './layout/Workbench'
 import { refreshNotes } from './notes/notes'
 import { Palette } from './palette/Palette'
@@ -42,6 +43,7 @@ function connect(): () => void {
   window.addEventListener('focus', onFocus)
   const stops = [
     registerDefaultCommands(),
+    connectLanguages(),
     api.output.onAppend((channel, text) => useStore.getState().appendOutput(channel, text)),
     api.settings.onChange((settings) => useStore.setState({ settings })),
     api.notes.onChange(() => void refreshNotes()),
