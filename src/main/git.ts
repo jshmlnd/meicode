@@ -185,13 +185,17 @@ export class Git {
     if (problem) return { ok: false, code: 'failed', output: problem }
     const branch = await this.currentBranch()
     const switched = await this.report(this.change(['switch', target]))
-    if (!switched.ok) return switched
-    const merged = await this.report(this.change(['merge', '--no-ff', `refs/heads/${branch}`]))
+    if (!switched.ok) {
+      // A failing hook reports an error after the switch was made.
+      if ((await this.currentBranch()) !== branch) await this.change(['switch', branch])
+      return switched
+    }
+    const merged = await this.report(this.change(['merge', '--no-ff', '-m', `Merge branch '${branch}' into ${target}`, `refs/heads/${branch}`]))
     if (merged.ok) return merged
     const conflicts = (await this.read(['diff', '--name-only', '--diff-filter=U', '-z'])).stdout.split('\0').filter(Boolean)
     await this.change(['merge', '--abort'])
     const back = await this.report(this.change(['switch', branch]))
-    if (!back.ok) return { ...back, output: `${merged.output}\nYou are now on ${target}: ${back.output}` }
+    if (!back.ok && (await this.currentBranch()) !== branch) return { ...back, output: `${merged.output}\nYou are now on ${target}: ${back.output}` }
     if (conflicts.length === 0) return merged
     const output = `Merging ${branch} into ${target} conflicts in: ${conflicts.join(', ')}. Nothing was changed. Merge ${target} into ${branch} first.`
     return { ok: false, code: 'failed', output }

@@ -49,6 +49,12 @@ export async function attempt(what: string, run: () => Promise<unknown>): Promis
 
 /** Runs a command that reports its outcome. Returns whether it worked. */
 export async function report(what: string, run: () => Promise<GitResult>): Promise<boolean> {
+  // Two at once would commit or merge a branch nobody meant.
+  const busy = useStore.getState().gitBusy
+  if (busy) {
+    toast(`${busy} is still running.`)
+    return false
+  }
   let ok = false
   useStore.setState({ gitBusy: what })
   try {

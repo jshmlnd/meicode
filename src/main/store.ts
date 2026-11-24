@@ -51,8 +51,10 @@ export class Store {
 
   /** The repo at `path`; a re-cloned repo takes over the entry of its old folder. */
   repoId(path: string, originId: string | null): number {
-    const [known] = this.rows<{ id: number }>('SELECT id FROM repos WHERE path = ?', path)
+    const [known] = this.rows<{ id: number; origin: string | null }>('SELECT id, origin FROM repos WHERE path = ?', path)
     if (known) {
+      // Maybe another repo in the same folder: its commands need their own approval.
+      if (known.origin !== originId) this.rows('DELETE FROM steps WHERE repo_id = ?', known.id)
       if (originId) this.rows('UPDATE repos SET origin = ? WHERE id = ?', originId, known.id)
       return known.id
     }

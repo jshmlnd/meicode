@@ -142,3 +142,13 @@ test('a folder that takes over an old entry does not take over its approvals', (
   expect(s.repoId(after, 'o')).toBe(id)
   expect(s.unapproved(id, ['npm test'])).toEqual(['npm test'])
 })
+
+test('another repo at the same path does not keep the approvals', () => {
+  const s = new Store(file())
+  const id = s.repoId('E:\\a', 'mine')
+  s.approve(id, ['npm test'])
+  expect(s.unapproved(s.repoId('E:\\a', 'mine'), ['npm test'])).toEqual([])
+  expect(s.unapproved(s.repoId('E:\\a', 'theirs'), ['npm test'])).toEqual(['npm test'])
+  s.approve(id, ['npm test'])
+  expect(s.unapproved(s.repoId('E:\\a', null), ['npm test'])).toEqual(['npm test'])
+})

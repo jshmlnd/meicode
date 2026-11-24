@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { dialog } from 'electron'
-import type { GitResult, GitStatus } from '../shared/api'
+import type { GitResult } from '../shared/api'
 import { branchOf, type Flow, parseFlow, type Step, stepsFor, WORKFLOW_FILE } from '../shared/workflow'
 import * as files from './fs'
 import { gitOf, handle, rootOf } from './ipc'
@@ -12,9 +12,10 @@ import type { WindowContext } from './windows'
 const CANCELLED: GitResult = { ok: false, code: 'cancelled', output: '' }
 
 /** Returns the index of the chosen button; the last one is Cancel. */
-export async function ask(ctx: WindowContext, message: string, buttons: string[], detail?: string): Promise<number> {
+export async function ask(ctx: WindowContext, message: string, buttons: string[], detail?: string, defaultId = 0): Promise<number> {
   const cancelId = buttons.length - 1
-  return (await dialog.showMessageBox(ctx.win, { type: 'warning', message, detail, buttons, cancelId, noLink: true })).response
+  const options = { type: 'warning', message, detail, buttons, cancelId, defaultId, noLink: true } as const
+  return (await dialog.showMessageBox(ctx.win, options)).response
 }
 
 async function flowIn(top: string): Promise<Flow | null> {
@@ -55,26 +56,52 @@ async function unapproved(ctx: WindowContext, commands: string[]): Promise<{ lis
   }
 }
 
-/** Runs the steps of a git action. `stop` ends the action; `before` is the status from before they ran. */
+/** What the editor saved while steps run: that is the owner's typing, not a formatter's work. */
+const savedSets = new Set<Set<string>>()
+export const noteSave = (abs: string): void => savedSets.forEach((saved) => saved.add(abs.toLowerCase()))
+
+/** Runs the steps of a git action. `stop` ends the action. With `stage`, what steps changed in staged files is staged. */
 async function passSteps(
   ctx: WindowContext,
-  steps: Step[]
-): Promise<{ stop: GitResult } | { stop?: undefined; warnings: string[]; before?: GitStatus | null }> {
-  if (steps.length === 0) return { warnings: [] }
+  steps: Step[],
+  stage = false
+): Promise<{ stop?: GitResult; warnings?: string[] }> {
+  if (steps.length === 0) return {}
+  const git = gitOf(ctx)
+  const { root } = await git.identity()
+  // cmd cannot work in such a folder: it would run the commands in C:\Windows.
+  if (root.startsWith('\\\\')) {
+    const answer = await ask(ctx, 'Workflow steps cannot run in a network folder.', ['Continue Without Steps', 'Cancel'])
+    return answer === 0 ? {} : { stop: CANCELLED }
+  }
   const { list, approve } = await unapproved(ctx, [...new Set(steps.map((s) => s.run))])
   if (list.length > 0) {
     const buttons = ['Run', 'Continue Without Steps', 'Cancel']
-    const answer = await ask(ctx, "This repository's workflow wants to run commands.", buttons, list.join('\n'))
-    if (answer === 1) return { warnings: [] }
+    const answer = await ask(ctx, "This repository's workflow wants to run commands.", buttons, list.join('\n'), 2)
+    if (answer === 1) return {}
     if (answer !== 0) return { stop: CANCELLED }
     approve()
   }
-  const git = gitOf(ctx)
-  const before = await git.status()
-  const { outcome, warnings } = await runInTerminal(ctx, (await git.identity()).root, steps)
+  const before = (await git.status())?.files ?? []
+  const saved = new Set<string>()
+  savedSets.add(saved)
+  const afterStep = async () => {
+    if (!stage) return
+    const changed = restage(before, (await git.status())?.files ?? [])
+    const own = changed.filter((path) => !saved.has(resolve(rootOf(ctx), path).toLowerCase()))
+    if (own.length > 0) await git.stage(own)
+  }
+  const { outcome, warnings } = await runInTerminal(ctx, root, steps, afterStep).finally(() => savedSets.delete(saved))
   if (outcome === 'cancelled') return { stop: CANCELLED }
   if (outcome !== 'ok') return { stop: { ok: false, code: 'failed', output: `Required step failed: ${outcome.failed}` } }
-  return { warnings: warnings.map((w) => `Step failed: ${w}`), before }
+  return { warnings: warnings.map((w) => `Step failed: ${w}`) }
+}
+
+/** Questions and steps take time; by then another branch may be checked out. */
+async function switchedFrom(ctx: WindowContext, branch: string | null | undefined): Promise<GitResult | null> {
+  const now = (await gitOf(ctx).status())?.branch
+  if (now === branch) return null
+  return { ok: false, code: 'failed', output: `You switched to ${now ?? 'another commit'} meanwhile. Try again.` }
 }
 
 export async function commit(ctx: WindowContext, message: string): Promise<GitResult> {
@@ -86,16 +113,12 @@ export async function commit(ctx: WindowContext, message: string): Promise<GitRe
     if ((await ask(ctx, question, ['Commit Anyway', 'Cancel'])) !== 0) return CANCELLED
   }
   const git = gitOf(ctx)
-  const passed = await passSteps(ctx, flow ? stepsFor(flow, 'commit') : [])
-  if (passed.stop) return passed.stop
-  if (passed.before) {
-    const changed = restage(passed.before.files, (await git.status())!.files)
-    if (changed.length > 0) await git.stage(changed)
-  }
-  return withWarnings(await git.commit(message), passed.warnings)
+  const passed = await passSteps(ctx, flow ? stepsFor(flow, 'commit') : [], true)
+  const stop = passed.stop ?? (await switchedFrom(ctx, status?.branch))
+  return stop ?? withWarnings(await git.commit(message), passed.warnings)
 }
 
-const withWarnings = (result: GitResult, warnings: string[]): GitResult => (result.ok ? { ...result, warnings } : result)
+const withWarnings = (result: GitResult, warnings: string[] = []): GitResult => (result.ok ? { ...result, warnings } : result)
 
 export async function push(ctx: WindowContext, setUpstream: boolean): Promise<GitResult> {
   const flow = await flowOrAsk(ctx)
@@ -115,7 +138,8 @@ async function finish(ctx: WindowContext, target: string): Promise<GitResult> {
   )
   if (answer !== 0) return CANCELLED
   const passed = await passSteps(ctx, flow ? stepsFor(flow, 'merge', target) : [])
-  if (passed.stop) return passed.stop
+  const stop = passed.stop ?? (await switchedFrom(ctx, branch))
+  if (stop) return stop
   if (!(await git.isClean())) return { ok: false, code: 'failed', output: 'The steps changed files. Commit them, then finish again.' }
   return withWarnings(await git.finish(target), passed.warnings)
 }

@@ -320,6 +320,7 @@ test('finish merges and leaves you on the target', async () => {
   expect(await open(dir).finish('main')).toMatchObject({ ok: true })
   expect(gitIn(dir, 'branch', '--show-current').trim()).toBe('main')
   expect(gitIn(dir, 'log', '-1', '--format=%P').trim().split(' ')).toHaveLength(2)
+  expect(gitIn(dir, 'log', '-1', '--format=%s').trim()).toBe("Merge branch 'feature/x' into main")
   expect(gitIn(dir, 'branch', '--list', 'feature/x')).toContain('feature/x')
 })
 
@@ -353,4 +354,12 @@ test('finish refuses with uncommitted work, off a branch, into itself or into no
   gitIn(dir, 'checkout', '--', 'a.txt')
   gitIn(dir, 'switch', '--detach')
   expect((await git.finish('main')).output).toContain('not on a branch')
+})
+
+test('a failing post-checkout hook does not strand you on the target', async () => {
+  const dir = tempRepo({ 'a.txt': 'x' })
+  gitIn(dir, 'switch', '-c', 'feature/x')
+  put(dir, { '.git/hooks/post-checkout': '#!/bin/sh\nexit 1\n' })
+  expect(await open(dir).finish('main')).toMatchObject({ ok: false })
+  expect(gitIn(dir, 'branch', '--show-current').trim()).toBe('feature/x')
 })

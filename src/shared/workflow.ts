@@ -54,6 +54,7 @@ export function parseFlow(text: string): Flow {
     const { on, run } = s
     if (on !== 'commit' && on !== 'push' && on !== 'merge') throw new Error(`A step cannot run on "${String(on)}"`)
     if (typeof run !== 'string') throw new Error('A step needs a "run" command')
+    if (on !== 'merge' && s['into'] !== undefined) throw new Error('Only a merge step can have "into"')
     if (run.search(HIDDEN) >= 0) throw new Error('A command has hidden characters or line breaks')
     if (run.length > MAX_COMMAND) throw new Error(`A command is longer than ${MAX_COMMAND} characters`)
     return { ...s, on, run, required: flag(s, 'required'), ...(on === 'merge' && { into: known(s['into']) }) }

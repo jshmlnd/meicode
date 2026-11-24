@@ -40,7 +40,9 @@ test.each([
   ['{"branches":[],"edges":[{"from":"x","to":"y"}]}', /"x"/],
   ['{"branches":[],"steps":[{"on":"deploy","run":"x"}]}', /"deploy"/],
   ['{"branches":[],"steps":[{"on":"merge","into":"x","run":"y"}]}', /"x"/],
-  ['{"branches":[],"steps":[{"on":"commit","run":5}]}', /run/]
+  ['{"branches":[],"steps":[{"on":"commit","run":5}]}', /run/],
+  // It would split the steps that are counted from the steps that run.
+  ['{"branches":[{"name":"a"}],"steps":[{"on":"commit","into":"a","run":"x"}]}', /into/]
 ])('a broken flow says what is wrong: %s', (text, message) => {
   expect(() => parseFlow(text)).toThrow(message)
 })

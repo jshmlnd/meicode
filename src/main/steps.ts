@@ -31,18 +31,21 @@ export function restage(before: GitFileStatus[], after: GitFileStatus[]): string
   return after.filter((f) => f.worktree === 'M' && staged.has(f.path)).map((f) => f.path)
 }
 
-/** What Windows reports for a program stopped with Ctrl+C. */
-const CTRL_C = -1073741510
-
 const running = new Map<WindowContext, () => void>()
 export const cancelSteps = (ctx: WindowContext): void => running.get(ctx)?.()
 
-/** Runs steps one after another in a terminal of their own. */
-export async function runInTerminal(ctx: WindowContext, cwd: string, steps: Step[]): Promise<StepsResult> {
+/** Runs steps one after another in a terminal of their own; `afterStep` runs after each one that was not cancelled. */
+export async function runInTerminal(
+  ctx: WindowContext,
+  cwd: string,
+  steps: Step[],
+  afterStep: () => Promise<void>
+): Promise<StepsResult> {
   if (running.has(ctx)) throw new Error('Steps are already running.')
   let pty: IPty | undefined
   let size = { cols: 80, rows: 24 }
   let cancelled = false
+  let interrupted = false
   const cancel = () => {
     if (cancelled) return
     cancelled = true
@@ -53,7 +56,11 @@ export async function runInTerminal(ctx: WindowContext, cwd: string, steps: Step
   running.set(ctx, cancel)
   ctx.disposers.push(onWindowGone)
   const terminal = openTerminal(ctx, {
-    write: (data) => pty?.write(data),
+    write: (data) => {
+      // Ctrl+C: programs end with all kinds of codes after it, 0 included.
+      if (data.includes('\x03')) interrupted = true
+      pty?.write(data)
+    },
     resize: (cols, rows) => {
       size = { cols, rows }
       pty?.resize(cols, rows)
@@ -61,20 +68,22 @@ export async function runInTerminal(ctx: WindowContext, cwd: string, steps: Step
     kill: cancel
   })
   const run = (command: string) =>
-    new Promise<number | 'cancelled'>((done) => {
+    new Promise<number | 'cancelled'>((done, fail) => {
       if (cancelled) return done('cancelled')
       const shell = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'cmd.exe')
       // Windows clears the screen for a new program, so the program itself must print the command. Delayed
       // expansion (!) keeps the command's quotes and & from being read by the outer cmd.
       const args = `/d /v:on /s /c "echo ^> !MEICODE_STEP!&"${shell}" /d /v:off /s /c "!MEICODE_STEP!""`
-      const child = spawnPty(ctx, { shell, args, cwd, env: { MEICODE_STEP: command }, ...size })
+      // Without the second one, a node.bat in the repo would run as the approved "node".
+      const env = { MEICODE_STEP: command, NoDefaultCurrentDirectoryInExePath: '1' }
+      const child = spawnPty(ctx, { shell, args, cwd, env, ...size })
       pty = child
       child.onData((data) => terminal.print(data))
       child.onExit(({ exitCode }) => {
         pty = undefined
-        if (cancelled || exitCode === CTRL_C) return done('cancelled')
+        if (cancelled || interrupted) return done('cancelled')
         terminal.print(`\r\n\x1b[2mexit code ${exitCode}\x1b[0m\r\n`)
-        done(exitCode)
+        afterStep().then(() => done(exitCode), fail)
       })
     })
   try {

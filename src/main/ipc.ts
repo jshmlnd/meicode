@@ -14,7 +14,7 @@ import { DEFAULT_SETTINGS, loadSettings, watchSettings } from './settings'
 import {
   allWindows, contextFor, createWindow, openFolderDialog, recentFolders, send, setRoot, type WindowContext
 } from './windows'
-import { ask, commit, push, registerWorkflowIpc } from './workflow'
+import { ask, commit, noteSave, push, registerWorkflowIpc } from './workflow'
 
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 export const currentSettings = (): Settings => loadSettings(settingsFile())
@@ -106,9 +106,11 @@ export function registerIpc(): void {
   handle('search:files', (ctx) => listFiles(rootOf(ctx)))
 
   handle('fs:read', (ctx, rel: string) => files.readFile(inside(ctx, rel)))
-  handle('fs:write', (ctx, rel: string, text: string, eol: Eol, bom: boolean, expectedStamp?: string) =>
-    files.writeFile(inside(ctx, rel), text, eol, bom, expectedStamp)
-  )
+  handle('fs:write', (ctx, rel: string, text: string, eol: Eol, bom: boolean, expectedStamp?: string) => {
+    const abs = inside(ctx, rel)
+    noteSave(abs)
+    return files.writeFile(abs, text, eol, bom, expectedStamp)
+  })
   handle('fs:readDir', (ctx, rel: string) => files.readDir(inside(ctx, rel), rel))
   const named = async (ctx: WindowContext, rel: string, make: (abs: string) => Promise<void>) => {
     const abs = insideNotRoot(ctx, rel)
