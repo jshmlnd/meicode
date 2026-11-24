@@ -7,10 +7,13 @@ type Parts = any[]
 let turns: (Parts | Error | 'hang')[] = []
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const prompts: any[] = []
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const options: any[] = []
 const log: string[] = []
 const model = new MockLanguageModelV3({
-  doStream: async ({ prompt, abortSignal }) => {
+  doStream: async ({ prompt, abortSignal, providerOptions }) => {
     prompts.push(prompt)
+    options.push(providerOptions)
     log.push('request')
     const turn = turns.shift() ?? say('Done.')
     if (turn instanceof Error) throw turn
@@ -234,4 +237,47 @@ test('attachments: text goes in as text, pictures as files, the rest is refused'
     await expect(send('look', [bad])).rejects.toThrow(bad.filename)
     expect(s().running).toBe(false)
   }
+})
+
+test('a call that was cut off goes back to the model as a valid one', async () => {
+  turns = [
+    [{ type: 'tool-call', toolCallId: 'cut', toolName: 'edit_file', input: '{"path": "a' }, finish('tool-calls')], say('sorry'), say('fine')
+  ]
+  await send('go', [])
+  await done()
+  expect(text()).toBe('sorry')
+  await send('more', [])
+  await done()
+  expect(prompts.length).toBe(3)
+  for (const prompt of prompts.slice(1)) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const call = prompt.flatMap((m: any) => (Array.isArray(m.content) ? m.content : [])).find((c: any) => c.type === 'tool-call')
+    expect(call.input).toEqual({})
+  }
+  complete()
+})
+
+test('OpenAI keeps nothing, so no later request can refer to what it does not have', async () => {
+  await send('go', [])
+  await done()
+  expect(options.at(-1).openai).toEqual({ store: false })
+})
+
+test('a thought that was cut off is not sent again', async () => {
+  turns = [tool('edit_file', { path: 'a.txt', find: 'a', replace: 'b' }), [{ type: 'reasoning-start', id: 'r', providerMetadata: { openai: { itemId: 'rs_1' } } }, { type: 'reasoning-delta', id: 'r', delta: 'hm' },
+    { type: 'error', error: new Error('connection lost') }, finish('error')]]
+  await send('go', [])
+  await done()
+  await send('again', [])
+  await done()
+  expect(JSON.stringify(prompts.at(-1))).not.toContain('rs_1')
+})
+
+test('a thought that ended is sent again', async () => {
+  turns = [[{ type: 'reasoning-start', id: 'r' }, { type: 'reasoning-delta', id: 'r', delta: 'hm' }, { type: 'reasoning-end', id: 'r' }, ...say('ok')]]
+  await send('go', [])
+  await done()
+  await send('again', [])
+  await done()
+  expect(JSON.stringify(prompts.at(-1))).toContain('"hm"')
 })

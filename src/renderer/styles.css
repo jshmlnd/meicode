@@ -188,8 +188,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .agent-tool > div > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent [data-slot='collapsible'] { width: 100%; margin: 0; }
 .agent pre { margin: 0; padding: 6px 8px; max-height: 320px; overflow: auto; font: 12px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-/* What is approved must be seen whole. */
-.agent pre.agent-command { max-height: none; overflow: visible; background: var(--bg); border-radius: 4px; color: var(--fg-strong); }
+.agent pre.agent-command { max-height: 260px; background: var(--bg); border-radius: 4px; color: var(--fg-strong); }
 .agent-tasks { margin: 0 8px 8px; }
 .agent-input { flex: none; padding: 0 8px 8px; }
 .agent-tool svg { flex: none; }

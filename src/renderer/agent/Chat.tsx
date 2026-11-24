@@ -1,4 +1,5 @@
-import { Fragment } from 'react'
+import { code } from '@streamdown/code'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { getToolName, isToolUIPart, type ToolUIPart } from 'ai'
 import { Attachment, AttachmentInfo, AttachmentPreview, AttachmentRemove, Attachments } from 'zjkm-ui-ai-elements/attachments'
 import { Checkpoint, CheckpointIcon, CheckpointTrigger } from 'zjkm-ui-ai-elements/checkpoint'
@@ -95,10 +96,12 @@ function Sent({ message }: { message: AgentMessage }) {
   )
 }
 
+/** Pictures, and diagrams with pictures, would be loaded from wherever the answer says. */
+const PLAIN = { plugins: { code }, components: { img: () => null } }
+
 function Answer({ message }: { message: AgentMessage }) {
   return message.parts.map((p, i) => {
-    // Pictures in an answer would be loaded from wherever it says.
-    if (p.type === 'text') return <MessageResponse key={i} components={{ img: () => null }}>{p.text}</MessageResponse>
+    if (p.type === 'text') return <MessageResponse key={i} {...PLAIN}>{p.text}</MessageResponse>
     if (!isToolUIPart(p)) return null
     return getToolName(p) === 'todo' ? null : <Call key={p.toolCallId} part={p as ToolUIPart} />
   })
@@ -162,18 +165,40 @@ function Asking({ id, asked }: { id: string; asked: Asked }) {
       </Question>
     )
   }
+  return <Command id={id} command={asked.command} />
+}
+
+/** Nothing can be allowed before all of it could be seen. */
+function Command({ id, command }: { id: string; command: string }) {
+  const pre = useRef<HTMLPreElement>(null)
+  const [seen, setSeen] = useState(false)
+  const look = () => {
+    const { scrollTop, clientHeight, scrollHeight } = pre.current!
+    if (scrollTop + clientHeight >= scrollHeight - 2) setSeen(true)
+  }
+  useEffect(look, [])
   return (
     <Confirmation approval={{ id }} state="approval-requested">
       <ConfirmationTitle>The agent wants to run this in PowerShell:</ConfirmationTitle>
-      <pre className="agent-command">{asked.command}</pre>
+      <pre ref={pre} className="agent-command" tabIndex={0} aria-label="Command" onScroll={look}>
+        {command}
+      </pre>
+      {!seen && <p className="agent-status">Scroll to the end of the command first.</p>}
       <ConfirmationActions>
         <ConfirmationAction variant="outline" onClick={() => answer(id, 'no')}>
           Don't run
         </ConfirmationAction>
-        <ConfirmationAction variant="outline" title="Never ask again for exactly this command in this repository" onClick={() => answer(id, 'always')}>
+        <ConfirmationAction
+          variant="outline"
+          disabled={!seen}
+          title="Never ask again for exactly this command in this repository"
+          onClick={() => answer(id, 'always')}
+        >
           Always allow
         </ConfirmationAction>
-        <ConfirmationAction onClick={() => answer(id, 'run')}>Run</ConfirmationAction>
+        <ConfirmationAction disabled={!seen} onClick={() => answer(id, 'run')}>
+          Run
+        </ConfirmationAction>
       </ConfirmationActions>
     </Confirmation>
   )

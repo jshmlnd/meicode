@@ -2,6 +2,7 @@ import { open } from '../editor/actions'
 import { useAgent } from './state'
 import { revert } from './restore'
 
+const SHOWN = 200
 const LETTERS = { added: 'A', modified: 'M', deleted: 'D' }
 
 /** What the latest run left different. */
@@ -13,7 +14,7 @@ export function Changes() {
     <section className="agent-changes" aria-label="Changed files">
       <strong>{files.length === 1 ? '1 file changed' : `${files.length} files changed`}</strong>
       <ul>
-        {files.map(({ path, status }) => (
+        {files.slice(0, SHOWN).map(({ path, status }) => (
           <li key={path} className="scm-row">
             <button
               className="scm-file"
@@ -32,6 +33,7 @@ export function Changes() {
           </li>
         ))}
       </ul>
+      {files.length > SHOWN && <p className="empty">and {files.length - SHOWN} more</p>}
     </section>
   )
 }

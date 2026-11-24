@@ -1,5 +1,5 @@
 import { mkdir, stat, unlink } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, sep } from 'node:path'
 import { ipcMain } from 'electron'
 import type { FileContent } from '../shared/api'
 import { HIDDEN } from '../shared/workflow'
@@ -26,6 +26,14 @@ export function commandProblem(command: string): string | null {
   if (!command.trim()) return 'The command is empty.'
   if (command.length > MAX_COMMAND) return `The command is longer than ${MAX_COMMAND} characters.`
   return command.replace(/\r?\n|\t/g, '').search(HIDDEN) >= 0 ? 'The command has hidden characters.' : null
+}
+
+/** What the agent writes there would run without a yes. */
+export function requireOpen(abs: string, closed: string[]): void {
+  const path = abs.toLowerCase()
+  if (closed.some((c) => path === c.toLowerCase() || path.startsWith(c.toLowerCase() + sep))) {
+    throw new Error(`${abs} is off limits: git runs commands from it.`)
+  }
 }
 
 export function cut(output: string, max = 30_000): string {
@@ -121,11 +129,16 @@ export function registerAgentIpc(): void {
     if (!content) throw new Error(`${path} does not exist.`)
     return content
   })
-  handle('agent:write', async (ctx, id: string, path: string, text: string) => writeFile(rootOf(ctx), await at(ctx, id), path, text))
+  /** The checkpoint to change `path` under. */
+  const changing = async (ctx: WindowContext, id: string, path: string) => {
+    requireOpen(agentPath(rootOf(ctx), path), await gitOf(ctx).closed())
+    return at(ctx, id)
+  }
+  handle('agent:write', async (ctx, id: string, path: string, text: string) => writeFile(rootOf(ctx), await changing(ctx, id, path), path, text))
   handle('agent:edit', async (ctx, id: string, path: string, find: string, replace: string) =>
-    editFile(rootOf(ctx), await at(ctx, id), path, find, replace)
+    editFile(rootOf(ctx), await changing(ctx, id, path), path, find, replace)
   )
-  handle('agent:remove', async (ctx, id: string, path: string) => removeFile(rootOf(ctx), await at(ctx, id), path))
+  handle('agent:remove', async (ctx, id: string, path: string) => removeFile(rootOf(ctx), await changing(ctx, id, path), path))
 
   handle('agent:command', async (ctx, command: string) => {
     const problem = commandProblem(command)

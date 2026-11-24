@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { app, BrowserWindow, dialog, Menu } from 'electron'
 import { registerIpc } from './ipc'
-import { contextFor, createWindow, onRecentChanged, openFolderDialog, recentFolders, setRoot } from './windows'
+import { contextFor, createWindow, onlyOwnFiles, onRecentChanged, openFolderDialog, recentFolders, setRoot } from './windows'
 
 function folderArg(): string | null {
   const i = process.argv.indexOf('--folder')
@@ -41,6 +41,7 @@ function buildMenu(): void {
 }
 
 void app.whenReady().then(() => {
+  onlyOwnFiles()
   registerIpc()
   buildMenu()
   onRecentChanged(buildMenu)

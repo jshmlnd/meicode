@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { commandProblem, cut, editFile, removeFile, replaceOnce, writeFile } from './agent'
+import { commandProblem, cut, editFile, removeFile, replaceOnce, requireOpen, writeFile } from './agent'
 import type { Checkpoint } from './checkpoints'
 import { tempFolder } from './testing'
 
@@ -75,4 +75,22 @@ test('remove takes files only', async () => {
   await expect(removeFile(dir, checkpoint, 'a.txt')).rejects.toThrow('a.txt does not exist.')
   await expect(removeFile(dir, checkpoint, '.git/x')).rejects.toThrow('off limits')
   expect(touched).toEqual(['a'])
+})
+
+test('what git runs or reads settings from is closed', () => {
+  const closed = ['C:\\r\\.husky\\_', 'C:\\r\\x.cfg']
+  for (const bad of ['C:\\r\\.husky\\_', 'C:\\r\\.HUSKY\\_\\pre-commit', 'C:\\r\\X.cfg']) {
+    expect(() => requireOpen(bad, closed)).toThrow('git runs commands from it')
+  }
+  for (const fine of ['C:\\r\\.husky\\pre-commit', 'C:\\r\\x.cfg2', 'C:\\r\\.husky\\_x']) requireOpen(fine, closed)
+})
+
+test('a write waits for the checkpoint to agree', async () => {
+  const { dir } = setup({ 'a.txt': 'a' })
+  const checkpoint = { touch: () => Promise.reject(new Error('it cannot be undone')) } as unknown as Checkpoint
+  await expect(writeFile(dir, checkpoint, 'a.txt', 'x')).rejects.toThrow('cannot be undone')
+  await expect(writeFile(dir, checkpoint, 'new/b.txt', 'x')).rejects.toThrow('cannot be undone')
+  await expect(editFile(dir, checkpoint, 'a.txt', 'a', 'x')).rejects.toThrow('cannot be undone')
+  await expect(removeFile(dir, checkpoint, 'a.txt')).rejects.toThrow('cannot be undone')
+  expect([text(dir, 'a.txt'), existsSync(join(dir, 'new'))]).toEqual(['a', false])
 })

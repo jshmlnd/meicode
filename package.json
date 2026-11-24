@@ -25,6 +25,7 @@
     "@shikijs/langs": "^4.6.0",
     "@shikijs/monaco": "^4.6.0",
     "@shikijs/themes": "^4.6.0",
+    "@streamdown/code": "1.1.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

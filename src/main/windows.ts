@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
-import { app, BrowserWindow, dialog, shell, type WebContents } from 'electron'
+import { basename, join, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { app, BrowserWindow, dialog, session, shell, type WebContents } from 'electron'
 import { addRecent } from './recent'
 import { watchFolder } from './watch'
 
@@ -81,10 +82,25 @@ export function createWindow(folder: string | null): WindowContext {
   return ctx
 }
 
+const page = join(import.meta.dirname, '../renderer')
+
+/** To the content rules every file is the page's own, network folders included; only those of the app are. */
+export function onlyOwnFiles(): void {
+  session.defaultSession.webRequest.onBeforeRequest({ urls: ['file:///*', 'file://*/*'] }, ({ url }, done) => {
+    let own = false
+    try {
+      own = fileURLToPath(url).startsWith(page + sep)
+    } catch {
+      // Not a path.
+    }
+    done({ cancel: !own })
+  })
+}
+
 function load(win: BrowserWindow): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   if (devUrl) void win.loadURL(devUrl)
-  else void win.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+  else void win.loadFile(join(page, 'index.html'))
 }
 
 function dispose(ctx: WindowContext): void {

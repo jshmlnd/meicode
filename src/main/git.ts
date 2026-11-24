@@ -1,19 +1,34 @@
-import { realpathSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, resolve } from 'node:path'
 import type { BlameLine, GitResult, GitStatus } from '../shared/api'
 import { parseBlamePorcelain, parseStatusV2 } from './git-parse'
 import type { ChildProcess } from 'node:child_process'
 import { execHost, type ExecResult, killTree } from './spawn'
+
+/** Settings that win over the repo's, as environment variables. */
+const config = (settings: Record<string, string>): Record<string, string> =>
+  Object.fromEntries([
+    ['GIT_CONFIG_COUNT', String(Object.keys(settings).length)],
+    ...Object.entries(settings).flatMap(([key, value], i) => [[`GIT_CONFIG_KEY_${i}`, key], [`GIT_CONFIG_VALUE_${i}`, value]])
+  ])
+
+const SAFE = {
+  // A folder that only looks like a repo could bring settings that run commands.
+  'safe.bareRepository': 'explicit',
+  // A program of the repo's choice, run by every look at it.
+  'core.fsmonitor': 'false'
+}
 
 const ENV = {
   // Messages are matched below, so they must not be translated.
   LC_ALL: 'C.UTF-8',
   // Nobody can see an editor git opens; take its default message instead.
   GIT_EDITOR: 'true',
-  // A folder that only looks like a repo could bring settings that run commands.
-  GIT_CONFIG_COUNT: '1',
-  GIT_CONFIG_KEY_0: 'safe.bareRepository',
-  GIT_CONFIG_VALUE_0: 'explicit'
+  ...config(SAFE)
 }
+/** For what the owner did not ask for: no hook runs. */
+const QUIET = { ...ENV, ...config({ ...SAFE, 'core.hooksPath': '/dev/null' }) }
 
 const editorText = (raw: string) => raw.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n')
 
@@ -41,7 +56,7 @@ export class Git {
   ) {}
 
   private read(args: string[]): Promise<ExecResult> {
-    return execHost('git', ['--no-optional-locks', ...args], { cwd: this.root, env: ENV })
+    return execHost('git', ['--no-optional-locks', ...args], { cwd: this.root, env: QUIET })
   }
 
   /** Commands that change the repo run one at a time, or they fight over git's index lock. */
@@ -86,14 +101,33 @@ export class Git {
 
   /** Null outside a repo. `prefix` leads from its top to this folder. */
   async topLevel(): Promise<{ top: string; gitDir: string; prefix: string } | null> {
-    const { code, stdout } = await this.read(['rev-parse', '--show-toplevel', '--absolute-git-dir', '--show-prefix'])
+    const { code, stdout, stderr } = await this.read(['rev-parse', '--show-toplevel', '--absolute-git-dir', '--show-prefix'])
+    if (stderr.includes('dubious ownership')) throw new Error(stderr.trim())
     const [top, gitDir, prefix] = stdout.split(/\r?\n/)
     return code === 0 && top && gitDir ? { top, gitDir, prefix: prefix ?? '' } : null
   }
 
+  /** Where git finds programs or settings besides its own folder: its hooks, and files its settings include. */
+  async closed(): Promise<string[]> {
+    const [hooks, includes] = await Promise.all([
+      execHost('git', ['rev-parse', '--git-path', 'hooks'], { cwd: this.root, env: ENV }),
+      this.read(['config', '--show-origin', '-z', '--get-regexp', '^include(if\\..*)?\\.path$'])
+    ])
+    const root = realpathSync.native(this.root)
+    const parts = includes.stdout.split('\0')
+    const included: string[] = []
+    for (let i = 0; i + 1 < parts.length; i += 2) {
+      const file = resolve(root, parts[i]!.replace(/^file:/, ''))
+      const path = parts[i + 1]!.slice(parts[i + 1]!.indexOf('\n') + 1).replace(/^~(?=[\\/])/, homedir())
+      included.push(resolve(dirname(file), path))
+    }
+    const real = (path: string) => (existsSync(path) ? realpathSync.native(path) : path)
+    return [resolve(root, hooks.stdout.trim() || '.git/hooks'), ...included].map(real)
+  }
+
   /** Output as bytes; throws on failure. */
   async raw(args: string[], opts: { cwd: string; env?: Record<string, string>; input?: string }): Promise<Buffer> {
-    const result = await execHost('git', args, { ...opts, env: { ...ENV, ...opts.env }, encoding: 'latin1' })
+    const result = await execHost('git', args, { ...opts, env: { ...QUIET, ...opts.env }, encoding: 'latin1' })
     const bytes = (text: string) => Buffer.from(text, 'latin1')
     if (result.code !== 0) throw new Error(bytes(result.stderr || result.stdout).toString().trim())
     return bytes(result.stdout)
