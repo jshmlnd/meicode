@@ -123,7 +123,7 @@ test('a request stays with its provider', async () => {
 const input = (page: Page) => bar(page).getByRole('textbox', { name: 'Message' })
 async function say(page: Page, text: string) {
   await input(page).fill(text)
-  await page.keyboard.press('Enter')
+  await input(page).press('Enter')
 }
 const idle = (page: Page) => expect(bar(page).getByRole('button', { name: 'Submit' })).toBeVisible({ timeout: 15_000 })
 async function start(repo: string, ...turns: Turn[]) {
@@ -143,6 +143,9 @@ test('the agent writes a file, and answers in Markdown without loading pictures'
     { text: 'All **done**. ![x](https://evil.test/x.png) ![y](//server/y.png) ![z](a.png)' }
   )
   await page.getByRole('treeitem', { name: 'a.txt' }).dblclick()
+  // Showing a file takes the focus.
+  await expect(page.locator('.view-lines')).toContainText('old')
+  await page.waitForTimeout(300)
   await say(page, 'change it')
   await expect(bar(page).locator('[data-streamdown=strong], strong').getByText('done')).toBeVisible()
   expect(readFileSync(join(repo, 'a.txt'), 'utf8')).toBe('new\n')
