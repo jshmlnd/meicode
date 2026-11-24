@@ -231,6 +231,9 @@ These are calls made during design that the owner hasn't explicitly confirmed:
 - Workflow local steps fire only from meicode's own git actions, not from `git commit` typed in a terminal.
 - The command allow-list is per repo and exact-match.
 - The language server and formatter table in M5.
+- M4: the agent cannot read or write `.git`, and refuses to change a file with unsaved edits in the editor. Commands run in PowerShell without a window. Chats are not saved; checkpoints are (the newest 50 per repo).
+- M4: one completion model, apart from the agent's, picked from the same list. Completions start off and never see notes or `.env` files.
+- M4: the elements' own `styles.css` is not used; their colors are meicode's. `ToolInput` and `ToolOutput` are not used, because the content rules block the WebAssembly they need.
 - Debug launch configs reuse `.vscode/launch.json`.
 - Local History retention is 30 days or 1 GB.
 - The LiveShare host approves each joiner.
