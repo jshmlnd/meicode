@@ -22,6 +22,10 @@ export interface GitFileStatus { path: string; index: StatusCode; worktree: Stat
 export interface GitStatus { head: string | null; branch: string | null; upstream: string | null; ahead: number; behind: number; files: GitFileStatus[] }
 export interface BlameLine { line: number; sha: string; author: string; authorTime: number; summary: string } // line 1-based
 export type GitResult = { ok: true; output: string } | { ok: false; code: 'noUpstream' | 'failed'; output: string }
+/** Where an item was written. `name` is the folder's name. */
+export interface Repo { id: number; name: string; path: string }
+export interface Item { id: number; kind: 'todo' | 'note'; repoId: number | null; text: string; done: boolean } // text: a note's title
+export interface NotesList { repos: Repo[]; current: number | null; items: Item[] } // current: the window's repo
 
 export interface MeicodeApi {
   workspace: { root(): Promise<string | null>; openFolder(): Promise<void>; newWindow(): Promise<void>; recent(): Promise<string[]>; open(path: string): Promise<void>
