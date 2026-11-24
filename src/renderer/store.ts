@@ -1,9 +1,10 @@
 import { create } from 'zustand'
-import type { GitStatus, Settings } from '../shared/api'
+import type { GitStatus, NotesList, Settings } from '../shared/api'
 import type { PaletteState } from './palette/Palette'
 import type { EditorState } from './editor/tabs'
 
 export type SideView = 'explorer' | 'search' | 'scm'
+export type RightTab = 'notes' | 'todo'
 export type PanelTab = 'problems' | 'output' | 'debug' | 'terminal'
 
 export interface State {
@@ -28,12 +29,19 @@ export interface State {
   /** Goes up whenever git state was re-read, so diffs and blame know to refresh. */
   gitVersion: number
   needsPublish: boolean
+  notes: NotesList | null
+  notesError: string | null
+  rightOpen: boolean
+  rightTab: RightTab
   toggleSideView(v: SideView): void
   showSideView(v: SideView): void
   toggleSideBar(): void
   togglePanel(): void
   setPanelOpen(open: boolean): void
   showPanel(tab: PanelTab): void
+  toggleRight(): void
+  setRightOpen(open: boolean): void
+  showRight(tab: RightTab): void
   appendOutput(channel: string, text: string): void
 }
 
@@ -57,6 +65,10 @@ export const useStore = create<State>()((set, get) => ({
   gitBusy: null,
   gitVersion: 0,
   needsPublish: false,
+  notes: null,
+  notesError: null,
+  rightOpen: true,
+  rightTab: 'todo',
 
   toggleSideView: (v) => (get().sideView === v ? set({ sideView: null }) : get().showSideView(v)),
   showSideView: (v) => set({ sideView: v, lastSideView: v }),
@@ -64,6 +76,9 @@ export const useStore = create<State>()((set, get) => ({
   togglePanel: () => set((s) => ({ panelOpen: !s.panelOpen })),
   setPanelOpen: (panelOpen) => set({ panelOpen }),
   showPanel: (panelTab) => set({ panelOpen: true, panelTab }),
+  toggleRight: () => set((s) => ({ rightOpen: !s.rightOpen })),
+  setRightOpen: (rightOpen) => set({ rightOpen }),
+  showRight: (rightTab) => set({ rightOpen: true, rightTab }),
   appendOutput: (channel, text) =>
     set((s) => ({
       output: {

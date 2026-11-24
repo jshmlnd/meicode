@@ -6,6 +6,7 @@ import { registerDefaultCommands } from './defaultCommands'
 import { baseName } from './editor/actions'
 import { affectedBy, dirtyKeys, diskChanged, hasDirty, onDirtyChange } from './editor/models'
 import { Workbench } from './layout/Workbench'
+import { refreshNotes } from './notes/notes'
 import { Palette } from './palette/Palette'
 import { refreshGit, refreshGitSoon } from './scm/git'
 import { useStore } from './store'
@@ -24,6 +25,7 @@ function connect(): () => void {
     useStore.setState({ root })
     if (root) void refreshGit()
   })
+  void refreshNotes()
   void api.settings.get().then((settings) => useStore.setState({ settings }))
   const onKey = (e: KeyboardEvent) => {
     const command = matchKeybinding(e)
@@ -40,6 +42,7 @@ function connect(): () => void {
   window.addEventListener('keydown', onKey, true)
   window.addEventListener('beforeunload', onUnload)
   const onFocus = () => {
+    void refreshNotes()
     if (!useStore.getState().root) return
     refreshGitSoon()
     // Changes made while another window had focus may have been missed.
@@ -50,6 +53,7 @@ function connect(): () => void {
     registerDefaultCommands(),
     api.output.onAppend((channel, text) => useStore.getState().appendOutput(channel, text)),
     api.settings.onChange((settings) => useStore.setState({ settings })),
+    api.notes.onChange(() => void refreshNotes()),
     onDirtyChange(() => {
       const dirty = dirtyKeys()
       if (dirty.join('\n') !== useStore.getState().dirty.join('\n')) useStore.setState({ dirty })

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Group, Panel, type PanelImperativeHandle, Separator, useDefaultLayout } from 'react-resizable-panels'
 import { EditorArea } from '../editor/EditorArea'
 import { Explorer } from '../explorer/Explorer'
+import { RightBar } from '../notes/RightBar'
 import { BottomPanel } from '../panel/Panel'
 import { SearchView } from '../search/SearchView'
 import { ScmView } from '../scm/ScmView'
@@ -17,8 +18,10 @@ export function Workbench() {
   const sideView = useStore((s) => s.sideView)
   const panelOpen = useStore((s) => s.panelOpen)
   const side = useCollapse(sideView !== null)
+  const rightOpen = useStore((s) => s.rightOpen)
   const bottom = useCollapse(panelOpen)
-  const columns = useDefaultLayout({ id: 'columns', onlySaveAfterUserInteractions: true })
+  const right = useCollapse(rightOpen)
+  const columns = useDefaultLayout({ id: 'columns-2', onlySaveAfterUserInteractions: true })
   const rows = useDefaultLayout({ id: 'rows', onlySaveAfterUserInteractions: true })
 
   return (
@@ -78,6 +81,18 @@ export function Workbench() {
                 <BottomPanel />
               </Panel>
             </Group>
+          </Panel>
+          <Separator className="sash" />
+          <Panel
+            id="right"
+            panelRef={right}
+            collapsible
+            defaultSize="280px"
+            minSize="200px"
+            groupResizeBehavior="preserve-pixel-size"
+            onResize={({ inPixels }) => useStore.getState().setRightOpen(inPixels > 0)}
+          >
+            <RightBar />
           </Panel>
         </Group>
       </div>

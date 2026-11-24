@@ -9,6 +9,7 @@ import { errorText } from '../errors'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
 import { ContextMenu } from '../ui/ContextMenu'
+import { NameInput } from '../ui/NameInput'
 import { Tree, type TreeNode } from '../ui/tree'
 import { fileIcon, folderIcon, iconUrl } from './icons'
 import { dirsToRefresh, parentDir, sortEntries } from './tree'
@@ -228,32 +229,5 @@ export function Explorer() {
         onCancel={() => setDeleting(undefined)}
       />
     </div>
-  )
-}
-
-function NameInput({ initial, onDone }: { initial: string; onDone: (name: string) => void }) {
-  const done = useRef(false)
-  const finish = (name: string) => {
-    // Enter unmounts the input, which fires blur again.
-    if (!done.current) onDone(name.trim())
-    done.current = true
-  }
-  return (
-    <input
-      autoFocus
-      aria-label="Name"
-      className="name-input"
-      defaultValue={initial}
-      draggable
-      onDragStart={(e) => e.stopPropagation()}
-      onFocus={(e) => e.target.setSelectionRange(0, initial.lastIndexOf('.') > 0 ? initial.lastIndexOf('.') : initial.length)}
-      onClick={(e) => e.stopPropagation()}
-      onBlur={(e) => finish(e.target.value)}
-      onKeyDown={(e) => {
-        e.stopPropagation()
-        if (e.key === 'Enter') finish(e.currentTarget.value)
-        if (e.key === 'Escape') finish('')
-      }}
-    />
   )
 }

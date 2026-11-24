@@ -1,8 +1,19 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { basename, join } from 'node:path'
+import { expect, type Page, test } from '@playwright/test'
 import { launch, tempRepo } from './fixtures'
+
+const bar = (page: Page) => page.getByRole('complementary', { name: 'Notes and TODO' })
+const menu = async (page: Page, row: string, item: string) => {
+  await bar(page).getByText(row, { exact: true }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: item }).click()
+}
+const addTodo = async (page: Page, text: string) => {
+  await page.getByRole('textbox', { name: 'New TODO' }).fill(text)
+  await page.keyboard.press('Enter')
+  await expect(bar(page).getByText(text, { exact: true })).toBeVisible()
+}
 
 test('items belong to the repo they were added in, and every window sees them', async () => {
   const profile = mkdtempSync(join(tmpdir(), 'meicode-profile-'))
@@ -28,4 +39,77 @@ test('items belong to the repo they were added in, and every window sees them', 
   await told
   expect((await list()).items[1]).toMatchObject({ text: 'no folder here', repoId: null })
   await app.close()
+})
+
+test('TODO: add, tick, rename, clear done, delete', async () => {
+  const dir = tempRepo({ 'a.txt': 'x' })
+  const { app, page } = await launch(dir)
+  await addTodo(page, 'write tests')
+  await addTodo(page, 'ship v1.2 today')
+  const head = bar(page).locator('summary')
+  await expect(head).toContainText(`${basename(dir)} 2`)
+  await bar(page).getByRole('checkbox', { name: 'write tests' }).check()
+  await expect(bar(page).getByText('write tests')).toHaveCSS('text-decoration-line', 'line-through')
+
+  await menu(page, 'ship v1.2 today', 'Rename')
+  const input = bar(page).getByRole('textbox', { name: 'Name' })
+  await expect(input).toBeFocused()
+  await page.keyboard.type('ship it') // the whole text is selected
+  await page.keyboard.press('Enter')
+  await expect(bar(page).getByText('ship it', { exact: true })).toBeVisible()
+
+  await menu(page, 'ship it', 'Rename')
+  await page.keyboard.type('no')
+  await page.keyboard.press('Escape')
+  await expect(bar(page).getByText('ship it', { exact: true })).toBeVisible()
+
+  await bar(page).getByRole('button', { name: 'Clear done' }).click()
+  await expect(bar(page).getByText('write tests')).toBeHidden()
+  await expect(bar(page).getByRole('button', { name: 'Clear done' })).toBeHidden()
+  await menu(page, 'ship it', 'Delete')
+  await expect(head).toHaveCount(0)
+  await app.close()
+})
+
+test('TODO: move to General and back, open another repository', async () => {
+  const profile = mkdtempSync(join(tmpdir(), 'meicode-profile-'))
+  const [one, two] = [tempRepo({ 'a.txt': 'x' }), tempRepo({ 'b.txt': 'x' })]
+  const first = await launch(one, profile)
+  await addTodo(first.page, 'mine')
+  await first.app.close()
+  const { app, page } = await launch(two, profile)
+  await addTodo(page, 'roaming')
+  await menu(page, 'roaming', 'Move to repository…')
+  await page.getByRole('option', { name: 'General' }).click()
+  await expect(bar(page).locator('summary').last()).toContainText('General 1')
+  await menu(page, 'roaming', 'Move to repository…')
+  await page.getByRole('option', { name: basename(one) }).click()
+  await expect(bar(page).locator('summary')).toContainText([`${basename(one)} 2`])
+  const opened = app.waitForEvent('window')
+  await menu(page, 'mine', 'Open repository')
+  await expect((await opened).getByRole('treeitem', { name: 'a.txt' })).toBeVisible()
+  await app.close()
+})
+
+test('the right bar toggles', async () => {
+  const { app, page } = await launch(tempRepo({ 'a.txt': 'x' }))
+  await expect(bar(page)).toBeVisible()
+  await page.keyboard.press('Control+Alt+b')
+  await expect(bar(page)).toBeHidden()
+  await page.getByRole('button', { name: 'Notes and TODO' }).click()
+  await expect(bar(page)).toBeVisible()
+  await app.close()
+})
+
+test('a damaged database is reported, left alone, and does not stop the editor', async () => {
+  const profile = mkdtempSync(join(tmpdir(), 'meicode-profile-'))
+  const db = join(profile, 'meicode.db')
+  const text = 'not a database '.repeat(100)
+  writeFileSync(db, text)
+  const { app, page } = await launch(tempRepo({ 'a.txt': 'hello\n' }), profile)
+  await expect(bar(page)).toContainText('file is not a database')
+  await page.getByRole('treeitem', { name: 'a.txt' }).click()
+  await expect(page.locator('.view-lines')).toContainText('hello')
+  await app.close()
+  expect(readFileSync(db, 'utf8')).toBe(text)
 })

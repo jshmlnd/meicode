@@ -10,6 +10,8 @@ const VIEWS: [SideView, string, IconName][] = [
 export function ActivityBar() {
   const active = useStore((s) => s.sideView)
   const toggle = useStore((s) => s.toggleSideView)
+  const rightOpen = useStore((s) => s.rightOpen)
+  const toggleRight = useStore((s) => s.toggleRight)
   return (
     <nav className="activity-bar" aria-label="Views">
       {VIEWS.map(([id, title, icon]) => (
@@ -17,6 +19,15 @@ export function ActivityBar() {
           <Icon name={icon} />
         </button>
       ))}
+      <button
+        className="last"
+        title="Notes and TODO (Ctrl+Alt+B)"
+        aria-label="Notes and TODO"
+        aria-pressed={rightOpen}
+        onClick={toggleRight}
+      >
+        <Icon name="todo" />
+      </button>
     </nav>
   )
 }
