@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, ipcMain, shell } from 'electron'
 import type { Eol, Settings } from '../shared/api'
+import { registerAiIpc } from './ai'
 import * as files from './fs'
 import { Git } from './git'
 import { registerNotesIpc } from './notes'
@@ -99,6 +100,7 @@ export function registerIpc(): void {
 
   registerNotesIpc()
   registerWorkflowIpc()
+  registerAiIpc()
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)

@@ -1,3 +1,4 @@
+import type { ProviderId } from './ai'
 import type { Flow } from './workflow'
 
 export type Unsubscribe = () => void
@@ -17,6 +18,7 @@ export interface Settings {
   'editor.wordWrap': 'off' | 'on' // default 'off'
   'git.blame.inline': boolean    // default true
   'terminal.shell': string | null // null = pwsh.exe if on PATH, else powershell.exe
+  'ai.ollama.url': string        // default 'http://localhost:11434'
 }
 export interface SearchMatch { path: string; line: number; column: number; preview: string } // 1-based
 export type StatusCode = '.' | 'M' | 'A' | 'D' | 'R' | 'C' | 'U' | '?'
@@ -30,6 +32,15 @@ export type GitResult =
 export interface Repo { id: number; name: string; path: string }
 export interface Item { id: number; kind: 'todo' | 'note'; repoId: number | null; text: string; done: boolean } // text: a note's title
 export interface NotesList { repos: Repo[]; current: number | null; items: Item[] } // current: the window's repo
+
+export interface AiRequest {
+  id: string // chosen by the page, so it can listen before it asks
+  provider: ProviderId
+  url: string
+  method: 'GET' | 'POST'
+  headers: Record<string, string>
+  body?: string
+}
 
 export interface MeicodeApi {
   workspace: { root(): Promise<string | null>; openFolder(): Promise<void>; newWindow(): Promise<void>; recent(): Promise<string[]>; open(path: string): Promise<void>
@@ -79,6 +90,14 @@ export interface MeicodeApi {
     start(branch: string, base: string): Promise<GitResult>
     finish(target: string): Promise<GitResult>
     onRun(cb: (id: number) => void): Unsubscribe // steps started; they show in terminal `id`
+  }
+  ai: {
+    providers(): Promise<{ id: ProviderId; ready: boolean }[]> // ready: it has a key, or needs none
+    setKey(id: ProviderId, key: string | null): Promise<void>  // nothing ever returns a key
+    fetch(req: AiRequest): Promise<{ status: number; headers: Record<string, string> }>
+    abort(id: string): void
+    onChunk(cb: (id: string, chunk: Uint8Array | null, error?: string) => void): Unsubscribe // null ends the body
+    onKeysChange(cb: () => void): Unsubscribe
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

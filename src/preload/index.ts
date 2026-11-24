@@ -70,6 +70,14 @@ const api: MeicodeApi = {
     finish: call('workflow:finish'),
     onRun: on('workflow:run')
   },
+  ai: {
+    providers: call('ai:providers'),
+    setKey: call('ai:setKey'),
+    fetch: call('ai:fetch'),
+    abort: (id) => ipcRenderer.send('ai:abort', id),
+    onChunk: on('ai:chunk'),
+    onKeysChange: on('ai:keys')
+  },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),

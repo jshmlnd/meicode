@@ -152,3 +152,55 @@ test('another repo at the same path does not keep the approvals', () => {
   s.approve(id, ['npm test'])
   expect(s.unapproved(s.repoId('E:\\a', null), ['npm test'])).toEqual(['npm test'])
 })
+
+test('a key is kept as bytes until it is removed', () => {
+  const f = file()
+  const s = new Store(f)
+  expect(s.key('openai')).toBeNull()
+  s.setKey('openai', new Uint8Array([0, 255, 1]))
+  s.setKey('openai', new Uint8Array([0, 254]))
+  s.close()
+  const again = new Store(f)
+  expect(again.key('openai')).toEqual(new Uint8Array([0, 254]))
+  again.setKey('openai', null)
+  expect(again.key('openai')).toBeNull()
+})
+
+test('a command is allowed per repo and exact text', () => {
+  const s = new Store(file())
+  const [a, b] = [s.repoId('E:\a', null), s.repoId('E:\b', null)]
+  s.allow(a, 'npm test')
+  s.allow(a, 'npm test')
+  expect(s.allowed(a)).toEqual(['npm test'])
+  expect([s.isAllowed(a, 'npm test'), s.isAllowed(a, 'npm test '), s.isAllowed(b, 'npm test')]).toEqual([true, false, false])
+  // The two lists are apart: approving a workflow step allows the agent nothing.
+  s.approve(a, ['npm run lint'])
+  expect(s.isAllowed(a, 'npm run lint')).toBe(false)
+  s.forget(a, 'npm test')
+  expect(s.allowed(a)).toEqual([])
+})
+
+test('another repo, or a moved one, does not keep the allowed commands', () => {
+  const s = new Store(file())
+  const id = s.repoId('E:\a', 'mine')
+  s.allow(id, 'npm test')
+  s.repoId('E:\a', 'mine')
+  expect(s.allowed(id)).toEqual(['npm test'])
+  s.repoId('E:\a', 'theirs')
+  expect(s.allowed(id)).toEqual([])
+  const [before, after] = [tempFolder(), tempFolder()]
+  const moved = s.repoId(before, 'o')
+  s.allow(moved, 'npm test')
+  rmSync(before, { recursive: true })
+  expect(s.repoId(after, 'o')).toBe(moved)
+  expect(s.allowed(moved)).toEqual([])
+})
+
+test('always-on is unknown until it is set', () => {
+  const s = new Store(file())
+  expect(s.alwaysOn('bundled:x')).toBeNull()
+  s.setAlwaysOn('bundled:x', false)
+  expect(s.alwaysOn('bundled:x')).toBe(false)
+  s.setAlwaysOn('bundled:x', true)
+  expect(s.alwaysOn('bundled:x')).toBe(true)
+})

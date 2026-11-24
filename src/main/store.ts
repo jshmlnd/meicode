@@ -24,6 +24,21 @@ CREATE TABLE IF NOT EXISTS steps (
   repo_id INTEGER NOT NULL REFERENCES repos (id),
   command TEXT NOT NULL,
   PRIMARY KEY (repo_id, command)
+);
+-- Commands the owner lets the agent run in this repo without asking.
+CREATE TABLE IF NOT EXISTS allowed (
+  repo_id INTEGER NOT NULL REFERENCES repos (id),
+  command TEXT NOT NULL,
+  PRIMARY KEY (repo_id, command)
+);
+-- Encrypted before they get here.
+CREATE TABLE IF NOT EXISTS keys (
+  provider TEXT PRIMARY KEY,
+  secret BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS always_on (
+  skill TEXT PRIMARY KEY,
+  value INTEGER NOT NULL
 );`
 
 /** The database of notes and TODOs, shared by every window. */
@@ -45,7 +60,7 @@ export class Store {
     }
   }
 
-  private rows<T>(sql: string, ...args: (string | number | null)[]): T[] {
+  private rows<T>(sql: string, ...args: (string | number | null | Uint8Array)[]): T[] {
     return this.db.prepare(sql).all(...args) as T[]
   }
 
@@ -54,7 +69,7 @@ export class Store {
     const [known] = this.rows<{ id: number; origin: string | null }>('SELECT id, origin FROM repos WHERE path = ?', path)
     if (known) {
       // Maybe another repo in the same folder: its commands need their own approval.
-      if (known.origin !== originId) this.rows('DELETE FROM steps WHERE repo_id = ?', known.id)
+      if (known.origin !== originId) this.distrust(known.id)
       if (originId) this.rows('UPDATE repos SET origin = ? WHERE id = ?', originId, known.id)
       return known.id
     }
@@ -64,10 +79,15 @@ export class Store {
     if (moved) {
       this.rows('UPDATE repos SET path = ? WHERE id = ?', path, moved.id)
       // Any folder can claim an origin, so trust does not move with it.
-      this.rows('DELETE FROM steps WHERE repo_id = ?', moved.id)
+      this.distrust(moved.id)
       return moved.id
     }
     return this.rows<{ id: number }>('INSERT INTO repos (path, origin) VALUES (?, ?) RETURNING id', path, originId)[0]!.id
+  }
+
+  private distrust(repoId: number): void {
+    this.rows('DELETE FROM steps WHERE repo_id = ?', repoId)
+    this.rows('DELETE FROM allowed WHERE repo_id = ?', repoId)
   }
 
   list(): { repos: Repo[]; items: Item[] } {
@@ -133,6 +153,42 @@ export class Store {
 
   approve(repoId: number, commands: string[]): void {
     for (const c of commands) this.rows('INSERT OR IGNORE INTO steps VALUES (?, ?)', repoId, c)
+  }
+
+  isAllowed(repoId: number, command: string): boolean {
+    return this.rows('SELECT 1 FROM allowed WHERE repo_id = ? AND command = ?', repoId, command).length > 0
+  }
+
+  allow(repoId: number, command: string): void {
+    this.rows('INSERT OR IGNORE INTO allowed VALUES (?, ?)', repoId, command)
+  }
+
+  allowed(repoId: number): string[] {
+    const sql = 'SELECT command FROM allowed WHERE repo_id = ? ORDER BY command'
+    return this.rows<{ command: string }>(sql, repoId).map((r) => r.command)
+  }
+
+  forget(repoId: number, command: string): void {
+    this.rows('DELETE FROM allowed WHERE repo_id = ? AND command = ?', repoId, command)
+  }
+
+  key(provider: string): Uint8Array | null {
+    return this.rows<{ secret: Uint8Array }>('SELECT secret FROM keys WHERE provider = ?', provider)[0]?.secret ?? null
+  }
+
+  setKey(provider: string, secret: Uint8Array | null): void {
+    if (secret) this.rows('INSERT OR REPLACE INTO keys VALUES (?, ?)', provider, secret)
+    else this.rows('DELETE FROM keys WHERE provider = ?', provider)
+  }
+
+  /** Null until the owner chose. */
+  alwaysOn(skill: string): boolean | null {
+    const [row] = this.rows<{ value: number }>('SELECT value FROM always_on WHERE skill = ?', skill)
+    return row ? row.value === 1 : null
+  }
+
+  setAlwaysOn(skill: string, on: boolean): void {
+    this.rows('INSERT OR REPLACE INTO always_on VALUES (?, ?)', skill, Number(on))
   }
 
   close(): void {
