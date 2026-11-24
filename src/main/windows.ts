@@ -10,6 +10,9 @@ export interface WindowContext {
   disposers: (() => void)[]
 }
 
+/** Test runs stay off the screen, at full speed. */
+const hidden = !!process.env['MEICODE_E2E']
+
 const contexts = new Map<WebContents, WindowContext>()
 /** Folders waiting for their window's reload; the old page keeps its root until it is really gone. */
 const pendingRoots = new Map<WindowContext, string>()
@@ -24,11 +27,13 @@ export function createWindow(folder: string | null): WindowContext {
     width: 1280,
     height: 800,
     backgroundColor: '#1e1c1e',
+    show: !hidden,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      offscreen: hidden
     }
   })
   const ctx: WindowContext = { win, root: null, disposers: [] }
