@@ -1,23 +1,14 @@
 import { useEffect } from 'react'
-import { toast, Toaster } from 'zjkm-ui/toaster'
-import type { FsEvent } from '../shared/api'
+import { Toaster } from 'zjkm-ui/toaster'
 import { matchKeybinding } from './commands'
 import { registerDefaultCommands } from './defaultCommands'
-import { baseName } from './editor/actions'
-import { affectedBy, dirtyKeys, diskChanged, hasDirty, onDirtyChange } from './editor/models'
+import { reconcile } from './editor/actions'
+import { dirtyKeys, hasDirty, onDirtyChange } from './editor/models'
 import { Workbench } from './layout/Workbench'
 import { refreshNotes } from './notes/notes'
 import { Palette } from './palette/Palette'
 import { refreshGit, refreshGitSoon } from './scm/git'
 import { useStore } from './store'
-
-function reconcile(events: FsEvent[]): void {
-  for (const doc of new Set(events.flatMap(affectedBy))) {
-    void diskChanged(doc).then((action) => {
-      if (action === 'keep-and-warn') toast(`${baseName(doc)} changed on disk. Your unsaved edits were kept.`)
-    })
-  }
-}
 
 function connect(): () => void {
   const api = window.meicode

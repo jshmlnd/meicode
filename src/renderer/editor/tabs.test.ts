@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { closeTab, cycleTab, docKey, type EditorState, isDocOpen, openTab, renamePath, SETTINGS_DOC, splitRight, type Tab, tabKey } from './tabs'
+import { closeTab, cycleTab, docKey, type EditorState, isDocOpen, noteId, openTab, renamePath, SETTINGS_DOC, splitRight, type Tab, tabKey } from './tabs'
 
 const file = (path: string): Tab => ({ kind: 'file', path })
 const k = (path: string) => tabKey(file(path))
@@ -88,4 +88,10 @@ test('renaming a file or a parent folder updates its tabs', () => {
   const moved = renamePath(s, 'src', 'lib')
   expect(paths(moved)).toEqual(['lib/a.ts', 'src2/b.ts'])
   expect(g1(renamePath(openTab(s, 'g1', file('src/a.ts')), 'src', 'lib')).active).toBe(k('lib/a.ts'))
+})
+
+test('a note tab has its own document', () => {
+  const tab = { kind: 'note', id: 3 } as const
+  expect([tabKey(tab), docKey(tab)]).toEqual(['note:3', ':note/3'])
+  expect([noteId(':note/3'), noteId(':settings'), noteId('note/3')]).toEqual([3, null, null])
 })

@@ -2,7 +2,6 @@ import type { editor } from 'monaco-editor/editor/editor.api'
 import { useEffect } from 'react'
 import type { BlameLine } from '../../shared/api'
 import { isDirty, savedVersion } from '../editor/models'
-import { SETTINGS_DOC } from '../editor/tabs'
 import { monaco } from '../monaco/setup'
 import { useStore } from '../store'
 import { blameText, savedLine } from './blame'
@@ -18,7 +17,7 @@ export function useScmDecorations(ed: editor.IStandaloneCodeEditor | undefined, 
 
   useEffect(() => {
     const model = ed?.getModel()
-    if (!ed || !model || !doc || doc === SETTINGS_DOC || !isRepo) return
+    if (!ed || !model || !doc || doc.startsWith(':') || !isRepo) return
     const bars = ed.createDecorationsCollection()
     const note = ed.createDecorationsCollection()
     let stale = false

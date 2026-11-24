@@ -1,5 +1,11 @@
-import { expect, test } from 'vitest'
+// @vitest-environment jsdom
+import { expect, test, vi } from 'vitest'
 import { sections } from './notes'
+
+vi.mock('../monaco/setup', async () => {
+  const monaco = await import('monaco-editor/editor/editor.api')
+  return { monaco, setupMonaco: async () => monaco }
+})
 
 test('sections: the open repo first, then by name, General last, no empty ones', () => {
   const repo = (id: number, name: string) => ({ id, name, path: `E:\\${name}` })

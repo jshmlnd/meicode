@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -13,6 +14,13 @@ const addTodo = async (page: Page, text: string) => {
   await page.getByRole('textbox', { name: 'New TODO' }).fill(text)
   await page.keyboard.press('Enter')
   await expect(bar(page).getByText(text, { exact: true })).toBeVisible()
+}
+
+const addNote = async (page: Page, title: string) => {
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click()
+  await page.getByRole('textbox', { name: 'New note' }).fill(title)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('tab', { name: title, selected: true })).toBeVisible()
 }
 
 test('items belong to the repo they were added in, and every window sees them', async () => {
@@ -112,4 +120,47 @@ test('a damaged database is reported, left alone, and does not stop the editor',
   await expect(page.locator('.view-lines')).toContainText('hello')
   await app.close()
   expect(readFileSync(db, 'utf8')).toBe(text)
+})
+
+test('a note: create, write, rename, reopen', async () => {
+  const profile = mkdtempSync(join(tmpdir(), 'meicode-profile-'))
+  const dir = tempRepo({ 'a.txt': 'x' })
+  const first = await launch(dir, profile)
+  await addNote(first.page, 'Ideas')
+  await first.page.locator('.monaco-editor').first().click()
+  await first.page.keyboard.type('remember the milk')
+  await expect(first.page.getByRole('button', { name: 'Close Ideas (unsaved)' })).toBeVisible()
+  await first.page.keyboard.press('Control+s')
+  await expect(first.page.getByRole('button', { name: 'Close Ideas', exact: true })).toBeVisible()
+  await menu(first.page, 'Ideas', 'Rename')
+  await first.page.keyboard.type('Plans')
+  await first.page.keyboard.press('Enter')
+  await expect(first.page.getByRole('tab', { name: 'Plans' })).toBeVisible()
+  expect(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' })).toBe('')
+  await first.app.close()
+
+  const { app, page } = await launch(dir, profile)
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click()
+  await bar(page).getByRole('button', { name: 'Plans' }).click()
+  await expect(page.locator('.view-lines')).toContainText('remember the milk')
+  await app.close()
+})
+
+test('deleting a note closes its clean tabs; unsaved edits in another window stay and say why they cannot save', async () => {
+  const { app, page } = await launch(tempRepo({ 'a.txt': 'x' }))
+  await addNote(page, 'Doomed')
+  const [other] = await Promise.all([app.waitForEvent('window'), page.evaluate(() => window.meicode.workspace.newWindow())])
+  await other.getByRole('tab', { name: 'Notes', exact: true }).click()
+  await bar(other).getByRole('button', { name: 'Doomed' }).click()
+  await other.locator('.monaco-editor').first().click()
+  await other.keyboard.type('precious')
+  await menu(page, 'Doomed', 'Delete')
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByRole('tab', { name: 'Doomed' })).toBeHidden()
+  await expect(bar(other).getByRole('button', { name: 'Doomed' })).toBeHidden()
+  await expect(other.locator('.view-lines')).toContainText('precious')
+  await other.keyboard.press('Control+s')
+  await expect(other.getByText('This note was deleted.')).toBeVisible()
+  await app.evaluate(({ dialog }) => void (dialog.showMessageBoxSync = () => 0)) // close anyway
+  await app.close()
 })

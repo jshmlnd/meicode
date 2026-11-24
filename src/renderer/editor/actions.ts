@@ -1,13 +1,19 @@
 import { toast } from 'zjkm-ui/toaster'
+import type { FsEvent } from '../../shared/api'
 import { errorText } from '../errors'
 import { useStore } from '../store'
-import { dirtyKeys, isDirty, release, renameDocs, save } from './models'
+import { affectedBy, dirtyKeys, diskChanged, isDirty, release, renameDocs, save } from './models'
 import * as tabs from './tabs'
 
 const state = () => useStore.getState()
 const setEditor = (editor: tabs.EditorState) => useStore.setState({ editor })
 export const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
-const docName = (doc: string) => (doc === tabs.SETTINGS_DOC ? 'settings.json' : baseName(doc))
+export function docName(doc: string): string {
+  if (doc === tabs.SETTINGS_DOC) return 'settings.json'
+  const note = tabs.noteId(doc)
+  return note === null ? baseName(doc) : (state().notes?.items.find((i) => i.id === note)?.text ?? 'Note')
+}
+const changedWhere = (doc: string) => (tabs.noteId(doc) === null ? 'on disk' : 'in another window')
 
 export function open(tab: tabs.Tab, at?: { line: number; column: number }): void {
   const doc = tabs.docKey(tab)
@@ -19,7 +25,7 @@ export async function saveDoc(doc: string): Promise<boolean> {
   try {
     if ((await save(doc)) === 'saved') return true
     const answer = await window.meicode.workspace.ask(
-      `${docName(doc)} changed on disk since you opened it. Overwrite it with your version?`,
+      `${docName(doc)} changed ${changedWhere(doc)} since you opened it. Overwrite it with your version?`,
       ['Overwrite', 'Cancel']
     )
     return answer === 0 && (await save(doc, true)) === 'saved'
@@ -62,9 +68,21 @@ export function focusGroup(id: string): void {
   if (state().editor.activeGroup !== id) setEditor({ ...state().editor, activeGroup: id })
 }
 
+/** Reloads the open documents that changed outside this window. */
+export function reconcile(events: FsEvent[]): void {
+  for (const doc of new Set(events.flatMap(affectedBy))) {
+    void diskChanged(doc).then((action) => {
+      if (action === 'keep-and-warn') toast(`${docName(doc)} changed ${changedWhere(doc)}. Your unsaved edits were kept.`)
+    })
+  }
+}
+
 /** After a file or folder was deleted, its tabs close without asking: the delete was already confirmed. */
-export function pathRemoved(path: string): void {
-  const isGone = (t: tabs.Tab) => 'path' in t && (t.path === path || t.path.startsWith(path + '/'))
+export const pathRemoved = (path: string): void =>
+  closeTabs((t) => 'path' in t && (t.path === path || t.path.startsWith(path + '/')))
+
+/** Closes tabs without asking, unsaved or not. */
+export function closeTabs(isGone: (t: tabs.Tab) => boolean): void {
   for (const g of state().editor.groups) {
     for (const t of g.tabs.filter(isGone)) {
       setEditor(tabs.closeTab(state().editor, g.id, tabs.tabKey(t)))

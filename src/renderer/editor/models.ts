@@ -2,7 +2,7 @@ import type { editor } from 'monaco-editor/editor/editor.api'
 import type { Eol, FileContent, FsEvent } from '../../shared/api'
 import { languageForPath } from '../../shared/languages'
 import { monaco, setupMonaco } from '../monaco/setup'
-import { renamed, SETTINGS_DOC } from './tabs'
+import { noteId, renamed, SETTINGS_DOC } from './tabs'
 
 type Model = editor.ITextModel
 interface Doc {
@@ -26,9 +26,14 @@ export function onDirtyChange(cb: () => void): () => void {
   return () => void listeners.delete(cb)
 }
 
-const language = (key: string) => (key === SETTINGS_DOC ? 'json' : languageForPath(key))
+function language(key: string): string {
+  if (key === SETTINGS_DOC) return 'json'
+  return noteId(key) === null ? languageForPath(key) : 'markdown'
+}
 
 async function read(key: string): Promise<FileContent> {
+  const note = noteId(key)
+  if (note !== null) return window.meicode.notes.read(note)
   if (key !== SETTINGS_DOC) return window.meicode.fs.read(key)
   return { kind: 'text', text: await window.meicode.settings.readRaw(), eol: '\n', bom: false, stamp: '' }
 }
@@ -90,11 +95,16 @@ export function save(key: string, overwrite = false): Promise<'saved' | 'conflic
     // Taken before the write, so typing during it still counts as unsaved.
     const version = doc.model.getAlternativeVersionId()
     const text = doc.model.getValue(LF)
+    const note = noteId(key)
+    const expected = overwrite ? undefined : doc.stamp
     if (key === SETTINGS_DOC) await window.meicode.settings.writeRaw(text)
     else {
       // The path may have changed while this save waited in line.
       const path = [...docs].find(([, d]) => d === doc)?.[0] ?? key
-      const result = await window.meicode.fs.write(path, text, doc.eol, doc.bom, overwrite ? undefined : doc.stamp)
+      const result =
+        note === null
+          ? await window.meicode.fs.write(path, text, doc.eol, doc.bom, expected)
+          : await window.meicode.notes.write(note, text, expected)
       if ('conflict' in result) {
         doc.conflicted = true
         return 'conflict'

@@ -55,6 +55,7 @@ h3 { margin: 12px 0 4px; font-size: 12px; color: var(--fg-muted); }
 .item-row .zjkm-check { flex: 1; min-width: 0; align-items: flex-start; gap: 8px; }
 .item-row .zjkm-check > span { min-width: 0; overflow-wrap: anywhere; }
 .item-row .zjkm-check__tick { stroke: var(--on-accent); }
+.note-link { flex: 1; min-width: 0; padding: 0; text-align: left; overflow-wrap: anywhere; }
 .item-row .done { color: var(--fg-muted); text-decoration: line-through; }
 .side-bar { background: var(--bg-side); overflow: hidden; }
 .sash { background: var(--border); }

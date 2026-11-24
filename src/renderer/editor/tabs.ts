@@ -2,6 +2,7 @@ export type Tab =
   | { kind: 'file'; path: string }
   | { kind: 'diff'; path: string; staged: boolean }
   | { kind: 'settings' }
+  | { kind: 'note'; id: number }
 export interface Group {
   id: string
   tabs: Tab[]
@@ -14,15 +15,19 @@ export interface EditorState {
 
 /** ':' cannot appear in a workspace path, so this never collides with a file. */
 export const SETTINGS_DOC = ':settings'
+export const noteDoc = (id: number): string => `:note/${id}`
+export const noteId = (doc: string): number | null => (doc.startsWith(':note/') ? Number(doc.slice(6)) : null)
 
 export function tabKey(t: Tab): string {
   if (t.kind === 'settings') return 'settings'
+  if (t.kind === 'note') return `note:${t.id}`
   return t.kind === 'file' ? `file:${t.path}` : `diff:${t.staged}:${t.path}`
 }
 
 /** The document a tab can edit; a staged diff is read-only. */
 export function docKey(t: Tab): string | null {
   if (t.kind === 'settings') return SETTINGS_DOC
+  if (t.kind === 'note') return noteDoc(t.id)
   return t.kind === 'diff' && t.staged ? null : t.path
 }
 

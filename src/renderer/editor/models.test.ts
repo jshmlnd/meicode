@@ -12,9 +12,10 @@ type TextFile = Extract<FileContent, { kind: 'text' }>
 let disk: Record<string, FileContent>
 let clock: number
 const write = vi.fn()
+const noteWrite = vi.fn()
 
 beforeEach(() => {
-  ;['a.txt', 'b.ts', 'later.txt'].forEach(m.release)
+  ;['a.txt', 'b.ts', 'later.txt', ':note/3'].forEach(m.release)
   clock = 100
   disk = { 'a.txt': { kind: 'text', text: 'one\ntwo\n', eol: '\r\n', bom: true, stamp: '1' } }
   write.mockReset()
@@ -22,8 +23,14 @@ beforeEach(() => {
     disk[path] = { kind: 'text', text, eol, bom, stamp: String(++clock) }
     return { stamp: String(clock) }
   })
+  noteWrite.mockReset()
+  noteWrite.mockImplementation(async (id: number, text: string) => {
+    disk[`:note/${id}`] = { kind: 'text', text, eol: '\n', bom: false, stamp: String(++clock) }
+    return { stamp: String(clock) }
+  })
   window.meicode = {
     fs: { read: async (p: string) => disk[p] ?? Promise.reject(new Error('ENOENT')), write },
+    notes: { read: async (id: number) => disk[`:note/${id}`] ?? Promise.reject(new Error('deleted')), write: noteWrite },
     settings: { readRaw: async () => '{}', writeRaw: vi.fn(async () => {}) }
   } as never
 })
@@ -177,4 +184,27 @@ test('which open documents an event can concern', async () => {
   expect(m.affectedBy({ type: 'change', path: 'src' })).toEqual([])
   expect(m.affectedBy({ type: 'change', path: '' }).sort()).toEqual(['a.txt', 'src/a.ts'])
   m.release('src/a.ts')
+})
+
+test('a note loads as Markdown, saves with its stamp, and keeps unsaved edits when another window saves it', async () => {
+  // Monaco gives a model of an unknown language as plain text.
+  ;(await import('monaco-editor/editor/editor.api')).languages.register({ id: 'markdown' })
+  disk[':note/3'] = { kind: 'text', text: '# hi\n', eol: '\n', bom: false, stamp: '0' }
+  const model = await openText(':note/3')
+  expect(model.getLanguageId()).toBe('markdown')
+  type(model, 'x')
+  expect(await m.save(':note/3')).toBe('saved')
+  expect(noteWrite).toHaveBeenLastCalledWith(3, 'x# hi\n', '0')
+  expect(m.isDirty(':note/3')).toBe(false)
+
+  disk[':note/3'] = { kind: 'text', text: 'theirs\n', eol: '\n', bom: false, stamp: '8' }
+  expect(await m.diskChanged(':note/3')).toBe('reload')
+  expect(model.getValue()).toBe('theirs\n')
+
+  type(model, 'mine ')
+  disk[':note/3'] = { kind: 'text', text: 'theirs again\n', eol: '\n', bom: false, stamp: '9' }
+  expect(await m.diskChanged(':note/3')).toBe('keep-and-warn')
+  expect(await m.save(':note/3')).toBe('conflict')
+  expect(await m.save(':note/3', true)).toBe('saved')
+  expect(noteWrite).toHaveBeenLastCalledWith(3, 'mine theirs\n', undefined)
 })

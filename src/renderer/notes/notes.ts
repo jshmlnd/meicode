@@ -1,4 +1,7 @@
 import type { Item, NotesList } from '../../shared/api'
+import { closeTabs, reconcile } from '../editor/actions'
+import { isDirty } from '../editor/models'
+import { noteDoc } from '../editor/tabs'
 import { errorText } from '../errors'
 import { useStore } from '../store'
 
@@ -22,9 +25,15 @@ export function sections(list: NotesList, kind: Item['kind']): Section[] {
 }
 
 export async function refreshNotes(): Promise<void> {
+  let notes: NotesList
   try {
-    useStore.setState({ notes: await window.meicode.notes.list(), notesError: null })
+    notes = await window.meicode.notes.list()
   } catch (e) {
-    useStore.setState({ notesError: errorText(e) })
+    return useStore.setState({ notesError: errorText(e) })
   }
+  useStore.setState({ notes, notesError: null })
+  const ids = new Set(notes.items.filter((i) => i.kind === 'note').map((i) => i.id))
+  // A deleted note with unsaved edits stays open, so its text can be copied out.
+  closeTabs((t) => t.kind === 'note' && !ids.has(t.id) && !isDirty(noteDoc(t.id)))
+  reconcile([...ids].map((id) => ({ type: 'change', path: noteDoc(id) })))
 }

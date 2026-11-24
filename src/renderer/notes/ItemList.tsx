@@ -1,8 +1,12 @@
 import { type FormEvent, useState } from 'react'
+import { AlertDialog } from 'zjkm-ui/alert-dialog'
 import { AnimatedCheckbox } from 'zjkm-ui/animated-checkbox'
 import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
 import { toast } from 'zjkm-ui/toaster'
 import type { Item } from '../../shared/api'
+import { closeTabs, open } from '../editor/actions'
+import { isDirty } from '../editor/models'
+import { noteDoc } from '../editor/tabs'
 import { errorText } from '../errors'
 import { pick } from '../palette/Palette'
 import { useStore } from '../store'
@@ -20,6 +24,7 @@ export function ItemList({ kind }: { kind: Item['kind'] }) {
   const [typed, setTyped] = useState('')
   const [menu, setMenu] = useState<{ x: number; y: number; item: Item }>()
   const [editing, setEditing] = useState<number>()
+  const [deleting, setDeleting] = useState<Item>()
   const label = kind === 'todo' ? 'TODO' : 'note'
   const target = list?.repos.find((r) => r.id === list.current)?.name ?? 'General'
   const shown = list ? sections(list, kind) : []
@@ -30,7 +35,8 @@ export function ItemList({ kind }: { kind: Item['kind'] }) {
     if (!text) return
     setTyped('')
     try {
-      await api.add(kind, text)
+      const id = await api.add(kind, text)
+      if (kind === 'note') open({ kind, id })
     } catch (err) {
       setTyped((now) => now || text)
       toast(`Could not add the ${label}`, { description: errorText(err) })
@@ -40,6 +46,14 @@ export function ItemList({ kind }: { kind: Item['kind'] }) {
   const rename = (item: Item, text: string) => {
     setEditing(undefined)
     if (text && text !== item.text) void attempt('rename it', api.setText(item.id, text))
+  }
+
+  const remove = async ({ id }: Item) => {
+    setDeleting(undefined)
+    await attempt(
+      'delete it',
+      api.remove(id).then(() => closeTabs((t) => t.kind === 'note' && t.id === id))
+    )
   }
 
   const move = (item: Item) => {
@@ -60,7 +74,7 @@ export function ItemList({ kind }: { kind: Item['kind'] }) {
       ...(repoId === null
         ? []
         : [{ label: 'Open repository', run: () => void attempt('open the repository', api.openRepo(repoId)) }]),
-      { label: 'Delete', run: () => void attempt('delete it', api.remove(item.id)) }
+      { label: 'Delete', run: () => (kind === 'note' ? setDeleting(item) : void remove(item)) }
     ]
   }
 
@@ -90,6 +104,10 @@ export function ItemList({ kind }: { kind: Item['kind'] }) {
               >
                 {editing === item.id ? (
                   <NameInput initial={item.text} wholeName onDone={(text) => rename(item, text)} />
+                ) : kind === 'note' ? (
+                  <button className="note-link" onClick={() => open({ kind, id: item.id })}>
+                    {item.text}
+                  </button>
                 ) : (
                   <AnimatedCheckbox
                     color="var(--accent)"
@@ -101,7 +119,7 @@ export function ItemList({ kind }: { kind: Item['kind'] }) {
                 )}
               </div>
             ))}
-            {s.items.some((i) => i.done && kind === 'todo') && (
+            {kind === 'todo' && s.items.some((i) => i.done) && (
               <button className="link" onClick={() => void attempt('clear them', api.clearDone(s.repoId))}>
                 Clear done
               </button>
@@ -110,6 +128,15 @@ export function ItemList({ kind }: { kind: Item['kind'] }) {
         ))}
       </ThinScrollbar>
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu)} onClose={() => setMenu(undefined)} />}
+      <AlertDialog
+        open={deleting !== undefined}
+        title={`Delete "${deleting?.text ?? ''}"?`}
+        description={`It cannot be restored.${deleting && isDirty(noteDoc(deleting.id)) ? ' It has unsaved changes, which will be lost.' : ''}`}
+        confirmLabel="Delete"
+        tone="danger"
+        onConfirm={() => void remove(deleting!)}
+        onCancel={() => setDeleting(undefined)}
+      />
     </>
   )
 }

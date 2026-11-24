@@ -1,15 +1,17 @@
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
-import { baseName, close, open, split } from './actions'
-import { docKey, type Group, type Tab, tabKey } from './tabs'
+import { baseName, close, docName, open, split } from './actions'
+import { docKey, type Group, noteDoc, type Tab, tabKey } from './tabs'
 
 function title(t: Tab): string {
   if (t.kind === 'settings') return 'settings.json'
+  if (t.kind === 'note') return docName(noteDoc(t.id))
   return t.kind === 'file' ? baseName(t.path) : `${baseName(t.path)} (${t.staged ? 'Index' : 'Working Tree'})`
 }
 
 export function TabBar({ group }: { group: Group }) {
   const dirty = useStore((s) => s.dirty)
+  useStore((s) => s.notes) // a renamed note renames its tab
   return (
     <div className="tab-bar">
       <div className="tabs" role="tablist" aria-label="Open editors">
