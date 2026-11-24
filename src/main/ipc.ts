@@ -9,6 +9,7 @@ import { Git } from './git'
 import { registerNotesIpc } from './notes'
 import { log } from './output'
 import { createPty, registerPtyEvents } from './pty'
+import { registerSkillsIpc } from './skills'
 import { canonicalRel, resolveInWorkspace } from './paths'
 import { listFiles, searchText } from './search'
 import { cancelSteps } from './steps'
@@ -103,6 +104,7 @@ export function registerIpc(): void {
   registerWorkflowIpc()
   registerAiIpc()
   registerAgentIpc()
+  registerSkillsIpc()
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)

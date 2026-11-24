@@ -35,6 +35,7 @@ export interface NotesList { repos: Repo[]; current: number | null; items: Item[
 
 /** path: workspace-relative */
 export interface Change { path: string; status: 'added' | 'modified' | 'deleted' }
+export interface Skill { name: string; description: string; source: 'bundled' | 'user' | 'repo'; alwaysOn: boolean }
 export interface AiRequest {
   id: string // chosen by the page, so it can listen before it asks
   provider: ProviderId
@@ -117,6 +118,12 @@ export interface MeicodeApi {
     allow(command: string): Promise<void>; allowed(): Promise<string[]>; forget(command: string): Promise<void>
     run(command: string, ms: number): Promise<{ code: number | null; output: string }> // null: it was ended
     stop(): void
+  }
+  skills: {
+    list(): Promise<Skill[]>
+    setAlwaysOn(name: string, on: boolean): Promise<void>
+    load(name: string): Promise<{ text: string; dir: string; files: string[] }> // files: the other files of the skill
+    file(name: string, path: string): Promise<string>
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

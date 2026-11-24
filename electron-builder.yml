@@ -5,8 +5,10 @@ directories:
 files:
   - out/**
   - package.json
+  - resources/**
 # Programs and native modules cannot run from inside the archive.
 asarUnpack:
+  - resources/skills/**
   - node_modules/@vscode/ripgrep*/**
   - node_modules/@lydell/node-pty*/**
 npmRebuild: false

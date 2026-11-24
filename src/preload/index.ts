@@ -96,6 +96,12 @@ const api: MeicodeApi = {
     run: call('agent:run'),
     stop: () => ipcRenderer.send('agent:stop')
   },
+  skills: {
+    list: call('skills:list'),
+    setAlwaysOn: call('skills:setAlwaysOn'),
+    load: call('skills:load'),
+    file: call('skills:file')
+  },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),
