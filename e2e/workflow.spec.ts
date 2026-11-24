@@ -257,6 +257,14 @@ test('a message typed while a commit runs is kept', async () => {
 })
 
 const read = (dir: string): Flow => JSON.parse(readFileSync(join(dir, '.meicode/workflow.json'), 'utf8'))
+/** For polls: undefined while the file is being written. */
+const saved = (dir: string): Flow | undefined => {
+  try {
+    return read(dir)
+  } catch {
+    return undefined
+  }
+}
 const openWorkflow = (page: Page) => page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Workflow' }).click()
 
 test('create a workflow, draw on it, save it', async () => {
@@ -301,7 +309,7 @@ test('create a workflow, draw on it, save it', async () => {
   await expect(page.locator('.react-flow__node')).toHaveCount(4)
   await expect(page.locator('.react-flow__edge')).toHaveCount(4)
   await page.keyboard.press('Control+s')
-  await expect.poll(() => read(dir).edges.length).toBe(4)
+  await expect.poll(() => saved(dir)?.edges.length).toBe(4)
   await page.screenshot({ path: 'test-results/workflow.png' })
   await app.close()
 })
@@ -314,7 +322,7 @@ test('moving a branch with the keyboard is saved', async () => {
   await page.keyboard.press('Enter')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Control+s')
-  await expect.poll(() => read(dir).branches[0]!.y).toBeGreaterThan(0)
+  await expect.poll(() => saved(dir)?.branches[0]!.y).toBeGreaterThan(0)
   await app.close()
 })
 
@@ -329,13 +337,13 @@ test('steps are edited beside the canvas', async () => {
   await page.getByRole('button', { name: 'Add step: Before merging into main' }).click()
   await page.keyboard.type('npm test')
   await page.keyboard.press('Control+s')
-  await expect.poll(() => read(dir).steps).toEqual([
+  await expect.poll(() => saved(dir)?.steps).toEqual([
     { on: 'commit', run: 'npm run lint', required: true },
     { on: 'merge', into: 'main', run: 'npm test', required: false }
   ])
   await page.getByRole('button', { name: 'Remove step npm test' }).click()
   await page.keyboard.press('Control+s')
-  await expect.poll(() => read(dir).steps.length).toBe(1)
+  await expect.poll(() => saved(dir)?.steps.length).toBe(1)
   await app.close()
 })
 
