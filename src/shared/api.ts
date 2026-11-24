@@ -74,8 +74,8 @@ export interface MeicodeApi {
     onChange(cb: () => void): Unsubscribe // any window changed anything
   }
   workflow: {
-    /** flow: null without a file, throws on a broken one. editable: the window shows the repo's top folder. */
-    load(): Promise<{ flow: Flow | null; editable: boolean }>
+    /** flow: null without a file or with a broken one, which `problem` describes. editable: the window shows the repo's top folder. */
+    load(): Promise<{ flow: Flow | null; problem: string | null; editable: boolean }>
     start(branch: string, base: string): Promise<GitResult>
     finish(target: string): Promise<GitResult>
     onRun(cb: (id: number) => void): Unsubscribe // steps started; they show in terminal `id`

@@ -7,8 +7,10 @@ export interface Flow { branches: FlowBranch[]; edges: FlowEdge[]; steps: Step[]
 
 export const WORKFLOW_FILE = '.meicode/workflow.json'
 // So the prompt that approves commands always shows all of them.
-const MAX_STEPS = 10
-const MAX_COMMAND = 500
+export const MAX_STEPS = 10
+export const MAX_COMMAND = 500
+/** Characters that could hide part of a command. */
+export const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu
 
 type Json = Record<string, unknown>
 
@@ -52,7 +54,7 @@ export function parseFlow(text: string): Flow {
     const { on, run } = s
     if (on !== 'commit' && on !== 'push' && on !== 'merge') throw new Error(`A step cannot run on "${String(on)}"`)
     if (typeof run !== 'string') throw new Error('A step needs a "run" command')
-    if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(run)) throw new Error('A command has hidden characters or line breaks')
+    if (run.search(HIDDEN) >= 0) throw new Error('A command has hidden characters or line breaks')
     if (run.length > MAX_COMMAND) throw new Error(`A command is longer than ${MAX_COMMAND} characters`)
     return { ...s, on, run, required: flag(s, 'required'), ...(on === 'merge' && { into: known(s['into']) }) }
   })

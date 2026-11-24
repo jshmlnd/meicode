@@ -52,9 +52,9 @@ h3 { margin: 12px 0 4px; font-size: 12px; color: var(--fg-muted); }
 .item-section > .link { margin: 2px 8px 6px 18px; }
 .item-row { position: relative; display: flex; padding: 2px 12px 2px 24px; }
 .item-row:hover { background: var(--bg-hover); }
-.item-row .zjkm-check { flex: 1; min-width: 0; align-items: flex-start; gap: 8px; }
+:is(.item-row, .flow-side) .zjkm-check { flex: 1; min-width: 0; align-items: flex-start; gap: 8px; }
 .item-row .zjkm-check > span { min-width: 0; overflow-wrap: anywhere; }
-.item-row .zjkm-check__tick { stroke: var(--on-accent); }
+:is(.item-row, .flow-side) .zjkm-check__tick { stroke: var(--on-accent); }
 .note-link { flex: 1; min-width: 0; padding: 0; text-align: left; overflow-wrap: anywhere; }
 .item-row .done { color: var(--fg-muted); text-decoration: line-through; }
 .side-bar { background: var(--bg-side); overflow: hidden; }
@@ -144,3 +144,24 @@ button:disabled { opacity: 0.5; cursor: default; }
 .markdown-preview :is(th, td) { padding: 4px 10px; border: 1px solid var(--border); text-align: left; }
 .markdown-preview hr { border: 0; border-top: 1px solid var(--border); }
 .markdown-preview input { accent-color: var(--accent); }
+.workflow { flex: 1; }
+.flow-row { display: flex; flex: 1; min-height: 0; }
+.flow-canvas { flex: 1; min-width: 0; outline: none; }
+.flow-side { width: 280px; flex: none; background: var(--bg-side); border-left: 1px solid var(--border); }
+.flow-branch { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border-bottom: 1px solid var(--border); }
+.flow-branch input:not([type='checkbox']) { width: 100%; }
+.flow-branch [role='alert'] { margin: 0; color: var(--deleted); overflow-wrap: anywhere; }
+.flow-branch .zjkm-check { position: relative; overflow-wrap: anywhere; }
+.flow-branch .link { padding: 0; }
+.flow-step { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px 12px 8px; }
+.flow-step > input { flex: 1; min-width: 0; font: 12px/1.6 Consolas, monospace; }
+.flow-step .zjkm-check { flex-basis: 100%; }
+.flow-canvas .react-flow { --xy-edge-stroke: var(--fg-muted); --xy-edge-stroke-selected: var(--accent); --xy-connectionline-stroke: var(--accent); --xy-background-pattern-color: var(--border); --xy-controls-button-background-color: var(--bg-raised); --xy-controls-button-background-color-hover: var(--bg-hover); --xy-controls-button-color: var(--fg); --xy-controls-button-border-color: var(--border); --xy-attribution-background-color: transparent; }
+.flow-canvas .react-flow__attribution a { color: var(--fg-muted); }
+.flow-canvas .react-flow__controls-button { width: 26px; height: 26px; padding: 5px; border-radius: 0; }
+.flow-canvas .react-flow__edge.selected .react-flow__edge-path { stroke: var(--accent); stroke-width: 2; }
+.flow-node { display: flex; align-items: center; gap: 6px; min-width: 110px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-raised); color: var(--fg-strong); }
+.react-flow__node.selected .flow-node { border-color: var(--accent); }
+.react-flow__node:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.flow-node .react-flow__handle { width: 10px; height: 10px; border: 1px solid var(--bg); border-radius: 50%; background: var(--fg-muted); }
+.flow-node .react-flow__handle:hover { background: var(--accent); }

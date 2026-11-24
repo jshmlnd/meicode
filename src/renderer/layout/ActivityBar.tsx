@@ -1,4 +1,5 @@
 import { type SideView, useStore } from '../store'
+import { openWorkflow } from '../workflow/actions'
 import { Icon, type IconName } from '../ui/Icon'
 
 const VIEWS: [SideView, string, IconName][] = [
@@ -19,8 +20,10 @@ export function ActivityBar() {
           <Icon name={icon} />
         </button>
       ))}
+      <button className="last" title="Workflow" aria-label="Workflow" onClick={openWorkflow}>
+        <Icon name="workflow" />
+      </button>
       <button
-        className="last"
         title="Notes and TODO (Ctrl+Alt+B)"
         aria-label="Notes and TODO"
         aria-pressed={rightOpen}

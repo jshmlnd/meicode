@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test'
+import type { Flow } from '../src/shared/workflow'
 import { launch, tempRepo } from './fixtures'
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim()
@@ -88,8 +89,10 @@ test('without a workflow, commits are never asked about and Start says what is m
   await page.getByRole('textbox', { name: 'Commit message' }).fill('plain')
   await page.getByRole('button', { name: 'Commit', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Commit message' })).toHaveValue('')
-  await page.getByRole('button', { name: 'Start…' }).click()
-  await expect(page.getByText('This repository has no workflow yet.')).toBeVisible()
+  await page.getByRole('button', { name: 'Start…' }).first().click()
+  // In a notice, and in the tab it opens.
+  await expect(page.getByText('This repository has no workflow yet.').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create Workflow' })).toBeVisible()
   await app.close()
 })
 
@@ -249,5 +252,111 @@ test('a message typed while a commit runs is kept', async () => {
   await expect.poll(() => git(dir, 'log', '-1', '--format=%s')).toBe('first')
   await expect(page.getByRole('button', { name: 'Commit', exact: true })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Commit message' })).toHaveValue('next')
+  await app.close()
+})
+
+const read = (dir: string): Flow => JSON.parse(readFileSync(join(dir, '.meicode/workflow.json'), 'utf8'))
+const openWorkflow = (page: Page) => page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Workflow' }).click()
+
+test('create a workflow, draw on it, save it', async () => {
+  const dir = tempRepo({ 'a.txt': 'x\n' })
+  const { app, page } = await launch(dir)
+  await openWorkflow(page)
+  await expect(page.getByText('This repository has no workflow yet.')).toBeVisible()
+  expect(existsSync(join(dir, '.meicode'))).toBe(false)
+  await page.getByRole('button', { name: 'Create Workflow' }).click()
+  await expect(page.locator('.react-flow__node')).toHaveCount(3)
+  expect(read(dir).edges).toHaveLength(2)
+
+  await page.getByRole('button', { name: 'Add Branch' }).click()
+  const name = page.getByRole('textbox', { name: 'Branch name' })
+  await expect(name).toBeFocused()
+  await name.fill('main') // taken: shown, not applied
+  await expect(page.getByText(/already/)).toBeVisible()
+  await name.fill('dev')
+  await page.getByRole('checkbox', { name: 'Protected' }).check()
+  await page.getByRole('checkbox', { name: 'Merges into main' }).check()
+  await page.keyboard.press('Control+s')
+  await expect(page.getByRole('button', { name: 'Close Workflow', exact: true })).toBeVisible()
+  expect(read(dir).branches).toContainEqual(expect.objectContaining({ name: 'dev', protected: true }))
+  expect(read(dir).edges).toContainEqual({ from: 'dev', to: 'main' })
+
+  // Drag a connection.
+  const at = async (node: string, side: string) => {
+    const box = (await page.locator(`.react-flow__node[data-id="${node}"] .${side}`).boundingBox())!
+    return [box.x + box.width / 2, box.y + box.height / 2] as const
+  }
+  await page.mouse.move(...(await at('feature/*', 'source')))
+  await page.mouse.down()
+  await page.mouse.move(...(await at('dev', 'target')), { steps: 8 })
+  await page.mouse.up()
+  await expect(page.locator('.react-flow__edge')).toHaveCount(4)
+
+  // Delete, then undo.
+  await page.locator('.react-flow__node[data-id="bugfix/*"]').click()
+  await page.keyboard.press('Delete')
+  await expect(page.locator('.react-flow__node')).toHaveCount(3)
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('.react-flow__node')).toHaveCount(4)
+  await expect(page.locator('.react-flow__edge')).toHaveCount(4)
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => read(dir).edges.length).toBe(4)
+  await page.screenshot({ path: 'test-results/workflow.png' })
+  await app.close()
+})
+
+test('moving a branch with the keyboard is saved', async () => {
+  const dir = flowRepo({ branches: [{ name: 'main', protected: true, x: 0, y: 0 }] })
+  const { app, page } = await launch(dir)
+  await openWorkflow(page)
+  await page.locator('.react-flow__node[data-id="main"]').focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => read(dir).branches[0]!.y).toBeGreaterThan(0)
+  await app.close()
+})
+
+test('steps are edited beside the canvas', async () => {
+  const dir = flowRepo(BASIC)
+  const { app, page } = await launch(dir)
+  await openWorkflow(page)
+  await page.getByRole('button', { name: 'Add step: Before commit' }).click()
+  await expect(page.getByRole('textbox', { name: 'Command' })).toBeFocused()
+  await page.keyboard.type('npm run lint')
+  await page.getByRole('checkbox', { name: 'Required' }).check()
+  await page.getByRole('button', { name: 'Add step: Before merging into main' }).click()
+  await page.keyboard.type('npm test')
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => read(dir).steps).toEqual([
+    { on: 'commit', run: 'npm run lint', required: true },
+    { on: 'merge', into: 'main', run: 'npm test', required: false }
+  ])
+  await page.getByRole('button', { name: 'Remove step npm test' }).click()
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => read(dir).steps.length).toBe(1)
+  await app.close()
+})
+
+test('the text and the canvas show the same document; broken text is explained and kept', async () => {
+  const dir = flowRepo({ branches: [{ name: 'main', protected: true, x: 0, y: 0 }], edges: [], steps: [] })
+  const { app, page } = await launch(dir)
+  await openWorkflow(page)
+  await expect(page.locator('.react-flow__node')).toHaveCount(1)
+  writeFileSync(join(dir, '.meicode/workflow.json'), '{ "branches": [{ "name": "a" }, { "name": "b" }] }')
+  await expect(page.locator('.react-flow__node')).toHaveCount(2)
+  writeFileSync(join(dir, '.meicode/workflow.json'), '{ oops')
+  await expect(page.getByText(/not valid JSON/)).toBeVisible()
+  await page.getByRole('button', { name: 'Open as Text' }).click()
+  await expect(page.locator('.view-lines')).toContainText('oops')
+  expect(readFileSync(join(dir, '.meicode/workflow.json'), 'utf8')).toBe('{ oops')
+  await app.close()
+})
+
+test('a subfolder window says where to edit the workflow', async () => {
+  const { app, page } = await launch(join(flowRepo(BASIC, { 'sub/a.txt': 'x' }), 'sub'))
+  await openWorkflow(page)
+  await expect(page.getByText(/Open the repository's top folder/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create Workflow' })).toBeHidden()
   await app.close()
 })

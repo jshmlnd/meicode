@@ -1,15 +1,20 @@
 import { toast } from 'zjkm-ui/toaster'
-import { basesOf, branchOf, type Flow, matches, targetsOf } from '../../shared/workflow'
+import { basesOf, branchOf, type Flow, matches, targetsOf, WORKFLOW_FILE } from '../../shared/workflow'
+import { open } from '../editor/actions'
 import { errorText } from '../errors'
 import { pick } from '../palette/Palette'
 import { report } from '../scm/git'
 import { useStore } from '../store'
 
+export const openWorkflow = (): void => open({ kind: 'workflow', path: WORKFLOW_FILE })
+
 async function load(): Promise<Flow | null> {
   try {
-    const { flow } = await window.meicode.workflow.load()
-    if (!flow) toast('This repository has no workflow yet.')
-    return flow
+    const { flow, problem } = await window.meicode.workflow.load()
+    if (flow) return flow
+    toast(problem ?? 'This repository has no workflow yet.')
+    openWorkflow()
+    return null
   } catch (e) {
     toast(errorText(e))
     return null

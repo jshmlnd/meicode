@@ -108,3 +108,11 @@ test('notes and Markdown files can be previewed', () => {
     false, false, false, false
   ])
 })
+
+test('the workflow tab and a text tab share one document', () => {
+  const tab: Tab = { kind: 'workflow', path: '.meicode/workflow.json' }
+  expect([tabKey(tab), docKey(tab)]).toEqual(['workflow', docKey(file('.meicode/workflow.json'))])
+  const moved = renamePath(openTab(start, 'g1', tab), '.meicode', 'old')
+  expect(g1(moved).tabs[0]).toMatchObject({ path: 'old/workflow.json' })
+  expect(g1(moved).active).toBe('workflow')
+})

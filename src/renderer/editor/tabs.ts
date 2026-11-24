@@ -5,6 +5,7 @@ export type Tab =
   | { kind: 'diff'; path: string; staged: boolean }
   | { kind: 'settings' }
   | { kind: 'note'; id: number }
+  | { kind: 'workflow'; path: string }
 export interface Group {
   id: string
   tabs: Tab[]
@@ -23,7 +24,7 @@ export const noteDoc = (id: number): string => `:note/${id}`
 export const noteId = (doc: string): number | null => (doc.startsWith(':note/') ? Number(doc.slice(6)) : null)
 
 export function tabKey(t: Tab): string {
-  if (t.kind === 'settings') return 'settings'
+  if (t.kind === 'settings' || t.kind === 'workflow') return t.kind
   if (t.kind === 'note') return `note:${t.id}`
   return t.kind === 'file' ? `file:${t.path}` : `diff:${t.staged}:${t.path}`
 }

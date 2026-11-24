@@ -1,6 +1,7 @@
 import { CodeView } from './CodeView'
 import { MarkdownPreview } from '../notes/MarkdownPreview'
 import { DiffView } from '../scm/DiffView'
+import { WorkflowView } from '../workflow/WorkflowView'
 import { focusGroup } from './actions'
 import { TabBar } from './TabBar'
 import { canPreview, docKey, type Group, tabKey } from './tabs'
@@ -17,7 +18,8 @@ export function EditorGroup({ group }: { group: Group }) {
     >
       <TabBar group={group} />
       {tab?.kind === 'diff' && <DiffView key={tabKey(tab)} path={tab.path} staged={tab.staged} />}
-      {tab && tab.kind !== 'diff' && (
+      {tab?.kind === 'workflow' && <WorkflowView path={tab.path} />}
+      {tab && tab.kind !== 'diff' && tab.kind !== 'workflow' && (
         // Hidden, not unmounted, so cursors and scroll positions survive the preview.
         <CodeView groupId={group.id} doc={docKey(tab)!} hidden={preview} />
       )}

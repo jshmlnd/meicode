@@ -6,7 +6,7 @@ import { pickBranch, popStash, publish, pull, push, stash } from './scm/git'
 import { showSearch } from './search/SearchView'
 import { showTerminal } from './panel/TerminalView'
 import { useStore } from './store'
-import { finishBranch, startBranch } from './workflow/actions'
+import { finishBranch, openWorkflow, startBranch } from './workflow/actions'
 
 const state = () => useStore.getState()
 
@@ -36,6 +36,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'git.publish', title: 'Git: Publish Branch', run: () => void publish() },
     { id: 'git.stash', title: 'Git: Stash', run: () => void stash() },
     { id: 'git.popStash', title: 'Git: Pop Stash', run: () => void popStash() },
+    { id: 'workflow.open', title: 'Workflow: Open', run: openWorkflow },
     { id: 'workflow.start', title: 'Workflow: Start Branch…', run: () => void startBranch() },
     { id: 'workflow.finish', title: 'Workflow: Finish Branch', run: () => void finishBranch() },
     { id: 'explorer.reveal', title: 'File: Reveal Active File in Explorer', run: revealActive },

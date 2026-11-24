@@ -123,7 +123,11 @@ async function finish(ctx: WindowContext, target: string): Promise<GitResult> {
 export function registerWorkflowIpc(): void {
   handle('workflow:load', async (ctx) => {
     const { root } = await gitOf(ctx).identity()
-    return { flow: await flowIn(root), editable: root === realpathSync.native(rootOf(ctx)) }
+    const editable = root === realpathSync.native(rootOf(ctx))
+    return flowIn(root).then(
+      (flow) => ({ flow, problem: null, editable }),
+      (e: Error) => ({ flow: null, problem: e.message, editable })
+    )
   })
   handle('workflow:start', (ctx, branch: string, base: string) => gitOf(ctx).start(branch, base))
   handle('workflow:finish', (ctx, target: string) => finish(ctx, target))
