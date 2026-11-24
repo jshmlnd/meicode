@@ -1,7 +1,7 @@
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
 import { baseName, close, docName, open, split, togglePreview } from './actions'
-import { docKey, type Group, noteDoc, type Tab, tabKey } from './tabs'
+import { canPreview, docKey, type Group, noteDoc, type Tab, tabKey } from './tabs'
 
 function title(t: Tab): string {
   if (t.kind === 'settings') return 'settings.json'
@@ -40,7 +40,7 @@ export function TabBar({ group }: { group: Group }) {
           )
         })}
       </div>
-      {group.active?.startsWith('note:') && (
+      {canPreview(group.tabs.find((t) => tabKey(t) === group.active)) && (
         <button
           title="Toggle Markdown Preview"
           aria-label="Toggle Markdown preview"

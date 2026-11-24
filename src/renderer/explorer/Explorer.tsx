@@ -3,7 +3,7 @@ import { AlertDialog } from 'zjkm-ui/alert-dialog'
 import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
 import { toast } from 'zjkm-ui/toaster'
 import type { DirEntry } from '../../shared/api'
-import { baseName, makeRoomFor, open, pathRemoved, pathRenamed } from '../editor/actions'
+import { baseName, makeRoomFor, open, openText, pathRemoved, pathRenamed } from '../editor/actions'
 import { activeTab } from '../editor/tabs'
 import { errorText } from '../errors'
 import { useStore } from '../store'
@@ -105,7 +105,7 @@ export function Explorer() {
     try {
       const path = await (edit.kind === 'file' ? createFile : createDir)(join(edit.parent, name))
       await Promise.all([...new Set([edit.parent, parentDir(path)])].map(load))
-      if (edit.kind === 'file') open({ kind: 'file', path })
+      if (edit.kind === 'file') openText({ kind: 'file', path })
     } catch (e) {
       toast(`Could not create ${name}`, { description: errorText(e) })
     }

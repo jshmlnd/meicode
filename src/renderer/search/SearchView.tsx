@@ -1,7 +1,7 @@
 import { type FormEvent, useMemo, useRef, useState } from 'react'
 import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
 import type { SearchMatch } from '../../shared/api'
-import { open } from '../editor/actions'
+import { openText } from '../editor/actions'
 import { errorText } from '../errors'
 import { useStore } from '../store'
 
@@ -74,7 +74,7 @@ export function SearchView() {
                 key={`${m.line}:${m.column}`}
                 className="search-match"
                 title={`${path}:${m.line}`}
-                onClick={() => open({ kind: 'file', path }, { line: m.line, column: m.column })}
+                onClick={() => openText({ kind: 'file', path }, { line: m.line, column: m.column })}
               >
                 {m.preview.trim()}
               </button>

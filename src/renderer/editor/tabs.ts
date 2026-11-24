@@ -1,3 +1,5 @@
+import { languageForPath } from '../../shared/languages'
+
 export type Tab =
   | { kind: 'file'; path: string }
   | { kind: 'diff'; path: string; staged: boolean }
@@ -7,7 +9,7 @@ export interface Group {
   id: string
   tabs: Tab[]
   active: string | null
-  /** Notes in this group show as Markdown. */
+  /** Notes and Markdown files in this group show as a preview. */
   preview?: boolean
 }
 export interface EditorState {
@@ -80,6 +82,9 @@ export function splitRight(s: EditorState, groupId: string): EditorState {
   const id = `g${Math.max(...s.groups.map((g) => Number(g.id.slice(1)))) + 1}`
   return { groups: s.groups.toSpliced(at + 1, 0, { id, tabs: [tab], active: tabKey(tab) }), activeGroup: id }
 }
+
+export const canPreview = (t: Tab | undefined): boolean =>
+  t?.kind === 'note' || (t?.kind === 'file' && languageForPath(t.path) === 'markdown')
 
 export const togglePreview = (s: EditorState): EditorState =>
   updateGroup(s, s.activeGroup, (g) => ({ ...g, preview: !g.preview }))

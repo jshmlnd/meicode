@@ -152,3 +152,41 @@ test('explorer creates, renames an open file, moves to the recycle bin, and foll
   expect(await app.evaluate(() => (globalThis as unknown as { trashed: string }).trashed)).toBe(join(dir, 'newer.py'))
   await app.close()
 })
+
+test('a Markdown file previews; its links open files here and web pages in the browser', async () => {
+  const { app, page } = await launch(
+    tempRepo({
+      'README.md': '# Title\n\n[guide](docs/Guide.md) [gone](docs/none.md) [web](https://example.com/x) ![pic](a.png)\n',
+      'docs/guide.md': '# The guide\n',
+      'a.ts': 'code\n'
+    })
+  )
+  await app.evaluate(({ shell }) => {
+    shell.openExternal = async (url) => void ((globalThis as { opened?: string }).opened = url)
+  })
+  const toggle = page.getByRole('button', { name: 'Toggle Markdown preview' })
+  const preview = page.locator('.markdown-preview')
+  await page.getByRole('treeitem', { name: 'a.ts' }).click()
+  await expect(page.locator('.view-lines')).toContainText('code')
+  await expect(toggle).toBeHidden()
+  await page.getByRole('treeitem', { name: 'README.md' }).click()
+  await toggle.click()
+  await expect(preview.getByRole('heading', { name: 'Title' })).toBeVisible()
+  await preview.getByRole('link', { name: 'web' }).click()
+  await expect.poll(() => app.evaluate(() => (globalThis as { opened?: string }).opened)).toBe('https://example.com/x')
+  await preview.getByRole('link', { name: 'gone' }).click()
+  await expect(page.getByText('docs/none.md was not found')).toBeVisible()
+  // Spelled the way the disk spells it, so one file never gets two documents.
+  await preview.getByRole('link', { name: 'guide' }).click()
+  await expect(page.getByRole('tab', { name: 'guide.md', selected: true })).toBeVisible()
+  await expect(preview.getByRole('heading', { name: 'The guide' })).toBeVisible()
+
+  // A search result must show its line, not the preview.
+  await page.keyboard.press('Control+Shift+F')
+  await page.getByRole('textbox', { name: 'Search' }).fill('Title')
+  await page.keyboard.press('Enter')
+  await page.locator('.search-match').first().click()
+  await expect(preview).toBeHidden()
+  await expect(page.locator('.view-lines')).toContainText('Title')
+  await app.close()
+})

@@ -21,6 +21,13 @@ export function open(tab: tabs.Tab, at?: { line: number; column: number }): void
   setEditor(tabs.openTab(state().editor, state().editor.activeGroup, tab))
 }
 
+/** Opens it ready to type in, not as a preview. */
+export function openText(tab: tabs.Tab, at?: { line: number; column: number }): void {
+  open(tab, at)
+  const { groups, activeGroup } = state().editor
+  if (groups.find((g) => g.id === activeGroup)?.preview) togglePreview()
+}
+
 export async function saveDoc(doc: string): Promise<boolean> {
   try {
     if ((await save(doc)) === 'saved') return true
@@ -63,7 +70,7 @@ export function closeActive(): void {
 
 export const split = (): void => setEditor(tabs.splitRight(state().editor, state().editor.activeGroup))
 export function togglePreview(): void {
-  if (tabs.activeTab(state().editor)?.kind === 'note') setEditor(tabs.togglePreview(state().editor))
+  if (tabs.canPreview(tabs.activeTab(state().editor))) setEditor(tabs.togglePreview(state().editor))
 }
 export const cycle = (step: 1 | -1): void => setEditor(tabs.cycleTab(state().editor, step))
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { closeTab, cycleTab, docKey, type EditorState, isDocOpen, noteId, openTab, renamePath, SETTINGS_DOC, splitRight, type Tab, tabKey, togglePreview } from './tabs'
+import { canPreview, closeTab, cycleTab, docKey, type EditorState, isDocOpen, noteId, openTab, renamePath, SETTINGS_DOC, splitRight, type Tab, tabKey, togglePreview } from './tabs'
 
 const file = (path: string): Tab => ({ kind: 'file', path })
 const k = (path: string) => tabKey(file(path))
@@ -100,4 +100,11 @@ test('preview is toggled per group', () => {
   const s = splitRight(openTab(start, 'g1', { kind: 'note', id: 1 }), 'g1')
   expect(togglePreview(s).groups.map((g) => !!g.preview)).toEqual([false, true])
   expect(togglePreview(togglePreview(s)).groups.map((g) => !!g.preview)).toEqual([false, false])
+})
+
+test('notes and Markdown files can be previewed', () => {
+  expect([canPreview({ kind: 'note', id: 1 }), canPreview(file('README.md')), canPreview(file('a/B.MARKDOWN'))]).toEqual([true, true, true])
+  expect([canPreview(file('a.ts')), canPreview({ kind: 'settings' }), canPreview({ kind: 'diff', path: 'a.md', staged: false }), canPreview(undefined)]).toEqual([
+    false, false, false, false
+  ])
 })
