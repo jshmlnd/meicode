@@ -19,6 +19,7 @@ export interface Settings {
   'editor.wordWrap': 'off' | 'on' // default 'off'
   'git.blame.inline': boolean    // default true
   'terminal.shell': string | null // null = pwsh.exe if on PATH, else powershell.exe
+  'editor.formatOnSave': boolean // default false
   'ai.ollama.url': string        // default 'http://localhost:11434'
 }
 export interface SearchMatch { path: string; line: number; column: number; preview: string } // 1-based
@@ -134,6 +135,10 @@ export interface MeicodeApi {
     send(id: ServerId, message: unknown): void; stop(id: ServerId): Promise<void>
     onMessage(cb: (id: ServerId, message: unknown) => void): Unsubscribe
     onExit(cb: (id: ServerId, code: number | null) => void): Unsubscribe // not for one that was stopped
+  }
+  format: {
+    /** By a program of the repo or the computer. `serverCan`: a language server formats it. Null: no program is for it here. */
+    with(path: string, text: string, serverCan: boolean): Promise<{ text: string } | { missing: string } | null>
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

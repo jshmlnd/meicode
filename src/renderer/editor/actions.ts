@@ -2,6 +2,7 @@ import { toast } from 'zjkm-ui/toaster'
 import type { FsEvent } from '../../shared/api'
 import { errorText } from '../errors'
 import { useStore } from '../store'
+import { formatForSave } from './format'
 import { affectedBy, dirtyKeys, diskChanged, isDirty, release, renameDocs, save } from './models'
 import * as tabs from './tabs'
 
@@ -30,6 +31,7 @@ export function openText(tab: tabs.Tab, at?: { line: number; column: number }): 
 
 export async function saveDoc(doc: string): Promise<boolean> {
   try {
+    await formatForSave(doc)
     if ((await save(doc)) === 'saved') return true
     const answer = await window.meicode.workspace.ask(
       `${docName(doc)} changed ${changedWhere(doc)} since you opened it. Overwrite it with your version?`,

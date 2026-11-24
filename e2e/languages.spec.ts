@@ -364,3 +364,60 @@ test('the outline follows the active file', async () => {
   await page.keyboard.type('x')
   await expect(items).toHaveText(['renamed'])
 })
+
+const STUB = `
+let text = ''
+process.stdin.on('data', (d) => (text += d)).on('end', () => {
+  if (text.includes('WRONG')) { console.error('wrong at (1:1)'); process.exit(2) }
+  require('node:fs').writeFileSync('prettier-ran.txt', 'x')
+  process.stdout.write(text.replaceAll('  ', ' '))
+})
+`
+const prettier = { 'stub.cjs': STUB, '.prettierrc': '{}', 'node_modules/.bin/prettier.cmd': '@node "%~dp0..\\..\\stub.cjs" %*\r\n' }
+
+test('formatting with the server', async () => {
+  const fake = servers({
+    capabilities: { documentFormattingProvider: true }, 'textDocument/formatting': [{ range: at(1, 1, 3), newText: ' ' }]
+  })
+  const { page, repo } = await start({ 'a.ts': 'one\nb  = 2\nthree\n' }, fake)
+  await openFile(page, 'a.ts', 'three')
+  await ready(page, fake)
+  await go(page, 3, 4)
+  await page.keyboard.press('Shift+Alt+F')
+  await expect(shown(page)).toContainText('b = 2')
+  await expect(page.getByRole('contentinfo')).toContainText('Ln 3, Col 4')
+  await page.keyboard.press('Control+z')
+  await expect(shown(page)).toContainText('b  = 2')
+  expect(readFileSync(join(repo, 'a.ts'), 'utf8')).toBe('one\nb  = 2\nthree\n')
+})
+
+test("formatting with the repo's Prettier, also when saving", async () => {
+  const fake = servers({ capabilities: { documentFormattingProvider: true }, 'textDocument/formatting': [{ range: at(0, 0, 0), newText: 'SERVER' }] })
+  const { page, repo, profile } = await start({ 'a.ts': 'a  = 1\n', ...prettier }, fake)
+  await openFile(page, 'a.ts', 'a  = 1')
+  await ready(page, fake)
+  await go(page, 1, 1)
+  await page.keyboard.press('Shift+Alt+F')
+  await expect(shown(page)).toContainText('a = 1')
+  writeFileSync(join(profile, 'settings.json'), '{"editor.formatOnSave": true}')
+  await page.waitForTimeout(1500)
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('b  =  2')
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => readFileSync(join(repo, 'a.ts'), 'utf8')).toBe('a = 1\nb = 2')
+  await page.keyboard.type(' WRONG  x')
+  await page.keyboard.press('Control+s')
+  await expect(page.getByText('wrong at (1:1)')).toBeVisible()
+  await expect.poll(() => readFileSync(join(repo, 'a.ts'), 'utf8')).toBe('a = 1\nb = 2 WRONG  x')
+})
+
+test('without trust nothing of the repo formats', async () => {
+  const fake = servers()
+  const { app, page, repo } = await start({ 'a.ts': 'a  = 1\n', ...prettier }, fake, false)
+  await answerDialogs(app, 1)
+  await openFile(page, 'a.ts', 'a  = 1')
+  await go(page, 1, 1)
+  await page.keyboard.press('Shift+Alt+F')
+  await expect(page.getByText('No formatter for this file.')).toBeVisible()
+  expect(existsSync(join(repo, 'prettier-ran.txt'))).toBe(false)
+})

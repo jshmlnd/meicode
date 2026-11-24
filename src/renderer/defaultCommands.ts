@@ -2,6 +2,7 @@ import { toggleCompletions } from './agent/completions'
 import { forgetCommand, pickCheckpoint } from './agent/restore'
 import { registerCommand } from './commands'
 import { closeActive, cycle, open, saveActive, split, togglePreview } from './editor/actions'
+import { formatActive } from './editor/format'
 import { revealActive } from './explorer/Explorer'
 import { restartServers } from './lsp/manager'
 import { quickOpen, showCommands } from './palette/Palette'
@@ -18,6 +19,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'palette.commands', title: 'Show All Commands', keybinding: 'Ctrl+Shift+P', run: showCommands },
     { id: 'palette.files', title: 'Go to File…', keybinding: 'Ctrl+P', run: () => void quickOpen() },
     { id: 'file.save', title: 'File: Save', keybinding: 'Ctrl+S', notInTerminal: true, run: () => void saveActive() },
+    { id: 'editor.format', title: 'Format Document', keybinding: 'Shift+Alt+F', notInTerminal: true, run: () => void formatActive() },
     { id: 'file.close', title: 'View: Close Editor', keybinding: 'Ctrl+W', notInTerminal: true, run: closeActive },
     { id: 'view.split', title: 'View: Split Editor Right', keybinding: 'Ctrl+\\', notInTerminal: true, run: split },
     { id: 'view.nextTab', title: 'View: Next Editor', keybinding: 'Ctrl+Tab', run: () => cycle(1) },

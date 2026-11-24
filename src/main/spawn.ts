@@ -40,9 +40,14 @@ export function execHost(
 }
 
 /** Like execHost, for a program found on the path or in the repo. */
-export function execProgram(program: string, args: string[], cwd: string): Promise<ExecResult> {
-  const { file, args: all, windowsVerbatimArguments } = launcher(program, args)
-  return execHost(file, all, { cwd, windowsVerbatimArguments })
+export function execProgram(
+  program: string,
+  args: string[],
+  cwd: string,
+  opts: { input?: string; onStart?: (child: ChildProcess) => void } = {}
+): Promise<ExecResult> {
+  const { file, args: all, env, windowsVerbatimArguments } = launcher(program, args)
+  return execHost(file, all, { cwd, env, windowsVerbatimArguments, ...opts })
 }
 
 /** Ends a program and everything it started: git leaves the actual network work to a child of its own. */
@@ -120,17 +125,27 @@ export function runShell(
   })
 }
 
-/** A .cmd runs through cmd; its arguments must be ours, not a file's. */
-function launcher(program: string, args: string[]): { file: string; args: string[]; windowsVerbatimArguments?: boolean } {
+/** A .cmd runs through cmd, which would read a % in a name; so the arguments travel in variables. */
+function launcher(
+  program: string,
+  args: string[]
+): { file: string; args: string[]; env?: Record<string, string>; windowsVerbatimArguments?: boolean } {
   if (!program.toLowerCase().endsWith('.cmd')) return { file: program, args }
   const cmd = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'cmd.exe')
-  return { file: cmd, args: ['/d', '/s', '/c', `""${program}" ${args.map((a) => `"${a}"`).join(' ')}"`], windowsVerbatimArguments: true }
+  const all = ['MEICODE_PROGRAM', ...args.map((_, i) => `MEICODE_ARG${i}`)]
+  const values = [program, ...args]
+  return {
+    file: cmd,
+    args: ['/d', '/v:off', '/s', '/c', `"${all.map((name) => `"%${name}%"`).join(' ')}"`],
+    env: Object.fromEntries(all.map((name, i) => [name, values[i]!])),
+    windowsVerbatimArguments: true
+  }
 }
 
 /** A program that talks over its input and output. */
 export function spawnServer(program: string, args: string[], cwd: string): ChildProcess {
-  const { file, args: all, windowsVerbatimArguments } = launcher(program, args)
-  return start(file, all, { cwd, windowsVerbatimArguments, windowsHide: true, stdio: 'pipe' })
+  const { file, args: all, env, windowsVerbatimArguments } = launcher(program, args)
+  return start(file, all, { cwd, env: { ...process.env, ...env }, windowsVerbatimArguments, windowsHide: true, stdio: 'pipe' })
 }
 
 export function spawnPty(

@@ -17,7 +17,8 @@ test('missing file gives the defaults', () => {
     'editor.wordWrap': 'off',
     'terminal.shell': null,
     'git.blame.inline': true,
-    'ai.ollama.url': 'http://localhost:11434'
+    'ai.ollama.url': 'http://localhost:11434',
+    'editor.formatOnSave': false
   })
 })
 
@@ -37,7 +38,8 @@ test.each([
   '{"git.blame.inline": "yes"}',
   '{"ai.ollama.url": "localhost"}',
   '{"ai.ollama.url": "file:///c:/x"}',
-  '{"ai.ollama.url": 5}'
+  '{"ai.ollama.url": 5}',
+  '{"editor.formatOnSave": 1}'
 ])('wrongly typed %s falls back to the default', (text) => {
   expect(loadSettings(file(text))).toEqual(DEFAULT_SETTINGS)
 })

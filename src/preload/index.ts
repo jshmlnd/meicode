@@ -113,6 +113,7 @@ const api: MeicodeApi = {
     onMessage: on('lsp:message'),
     onExit: on('lsp:exit')
   },
+  format: { with: call('format:with') },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),

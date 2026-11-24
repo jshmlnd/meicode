@@ -5,6 +5,7 @@ import type { Eol, Settings } from '../shared/api'
 import { registerAgentIpc } from './agent'
 import { registerAiIpc } from './ai'
 import * as files from './fs'
+import { registerFormatIpc } from './formatters'
 import { Git } from './git'
 import { registerLspIpc } from './lsp'
 import { registerNotesIpc } from './notes'
@@ -107,6 +108,7 @@ export function registerIpc(): void {
   registerAgentIpc()
   registerSkillsIpc()
   registerLspIpc()
+  registerFormatIpc()
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)
