@@ -1,7 +1,12 @@
+import { lazy, Suspense, useState } from 'react'
 import { type RightTab, useStore } from '../store'
 import { ItemList } from './ItemList'
 
+// Large, so it is loaded when first shown.
+const AgentPanel = lazy(() => import('../agent/AgentPanel'))
+
 const TABS: [RightTab, string][] = [
+  ['agent', 'AI'],
   ['notes', 'Notes'],
   ['todo', 'TODO']
 ]
@@ -10,10 +15,12 @@ export function RightBar() {
   const open = useStore((s) => s.rightOpen)
   const tab = useStore((s) => s.rightTab)
   const show = useStore((s) => s.showRight)
+  const [agentShown, setAgentShown] = useState(false)
+  if (tab === 'agent' && !agentShown) setAgentShown(true)
   return (
     // Inert, so Tab cannot reach it while it is collapsed.
-    <aside className="right-bar column" aria-label="Notes and TODO" inert={!open}>
-      <header className="panel-tabs" role="tablist" aria-label="Notes and TODO">
+    <aside className="right-bar column" aria-label="AI, Notes and TODO" inert={!open}>
+      <header className="panel-tabs" role="tablist" aria-label="AI, Notes and TODO">
         {TABS.map(([id, title]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => show(id)}>
             {title}
@@ -21,6 +28,9 @@ export function RightBar() {
         ))}
       </header>
       {/* Hidden, not unmounted, so each list keeps its state. */}
+      <div className="column" hidden={tab !== 'agent'}>
+        <Suspense>{agentShown && <AgentPanel />}</Suspense>
+      </div>
       <div className="column" hidden={tab !== 'notes'}>
         <ItemList kind="note" />
       </div>

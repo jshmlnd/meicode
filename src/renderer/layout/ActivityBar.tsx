@@ -24,8 +24,8 @@ export function ActivityBar() {
         <Icon name="workflow" />
       </button>
       <button
-        title="Notes and TODO (Ctrl+Alt+B)"
-        aria-label="Notes and TODO"
+        title="AI, Notes and TODO (Ctrl+Alt+B)"
+        aria-label="AI, Notes and TODO"
         aria-pressed={rightOpen}
         onClick={toggleRight}
       >

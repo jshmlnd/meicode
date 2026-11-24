@@ -50,7 +50,7 @@ async function forward(ctx: WindowContext, req: AiRequest) {
     })
   } catch (e) {
     done()
-    throw e
+    throw new Error(`Could not reach ${provider(req.provider).name}. ${(e as Error).message}`)
   }
   const body = async () => {
     if (response.body) for await (const chunk of response.body) send(ctx, 'ai:chunk', req.id, chunk)

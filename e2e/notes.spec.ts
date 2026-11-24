@@ -5,7 +5,7 @@ import { basename, join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { launch, tempRepo } from './fixtures'
 
-const bar = (page: Page) => page.getByRole('complementary', { name: 'Notes and TODO' })
+const bar = (page: Page) => page.getByRole('complementary', { name: 'AI, Notes and TODO' })
 const menu = async (page: Page, row: string, item: string) => {
   await bar(page).getByText(row, { exact: true }).click({ button: 'right' })
   await page.getByRole('menuitem', { name: item }).click()
@@ -104,7 +104,7 @@ test('the right bar toggles', async () => {
   await expect(bar(page)).toBeVisible()
   await page.keyboard.press('Control+Alt+b')
   await expect(bar(page)).toBeHidden()
-  await page.getByRole('button', { name: 'Notes and TODO' }).click()
+  await page.getByRole('button', { name: 'AI, Notes and TODO' }).click()
   await expect(bar(page)).toBeVisible()
   await app.close()
 })
