@@ -1,5 +1,5 @@
-import { realpathSync } from 'node:fs'
-import { isAbsolute, relative, resolve, sep } from 'node:path'
+import { lstatSync, realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 /** Turns a renderer-supplied path into an absolute one, or throws if it leaves the workspace. */
 export function resolveInWorkspace(root: string, rel: string): string {
@@ -10,6 +10,23 @@ export function resolveInWorkspace(root: string, rel: string): string {
     if (back !== '..' && !back.startsWith('..' + sep) && !isAbsolute(back)) return abs
   }
   throw new Error('outside workspace')
+}
+
+/** Like resolveInWorkspace, for the agent: no link leads it out, and git's own folder, where files can run commands, is closed. */
+export function agentPath(root: string, rel: string): string {
+  let existing = resolveInWorkspace(root, rel)
+  let rest = ''
+  while (!lstatSync(existing, { throwIfNoEntry: false }) && dirname(existing) !== existing) {
+    rest = join(basename(existing), rest)
+    existing = dirname(existing)
+  }
+  const realRoot = realpathSync.native(root)
+  const abs = join(realpathSync.native(existing), rest)
+  // Windows ignores dots and spaces at the end of a name.
+  if (abs.split(sep).some((part) => part.replace(/[. ]+$/, '').toLowerCase() === '.git')) {
+    throw new Error('The .git folder is off limits.')
+  }
+  return resolveInWorkspace(realRoot, relative(realRoot, abs))
 }
 
 export function toRel(root: string, abs: string): string {

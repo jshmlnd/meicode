@@ -1,7 +1,7 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { canonicalRel, resolveInWorkspace, toRel } from './paths'
+import { agentPath, canonicalRel, resolveInWorkspace, toRel } from './paths'
 import { tempFolder } from './testing'
 
 const root = 'C:\\ws\\proj'
@@ -37,3 +37,38 @@ test.each(['src/new.txt', './src//new.txt', 'SRC/New.TXT', 'src/x/../new.txt', [
     expect(canonicalRel(root, resolveInWorkspace(root, typed))).toBe('src/new.txt')
   }
 )
+
+test('the agent reaches ordinary files, dot files included', () => {
+  const dir = realpathSync.native(tempFolder({ 'src/a.ts': '', '.gitignore': '', '.github/x.yml': '' }))
+  for (const rel of ['src/a.ts', 'src/new/b.ts', '.gitignore', '.github/x.yml', 'src/.gitkeep', 'a.git/x']) {
+    expect(agentPath(dir, rel)).toBe(join(dir, rel))
+  }
+})
+
+test.each(['.git', '.GIT/config', 'sub/.git/hooks/pre-commit', '.git./config', '.git /config', '.git . ./config'])(
+  'the agent cannot reach %j',
+  (rel) => {
+    expect(() => agentPath(tempFolder(), rel)).toThrow('The .git folder is off limits.')
+    expect(() => agentPath(tempFolder({ '.git/config': '', 'sub/.git/config': '' }), rel)).toThrow('The .git folder is off limits.')
+  }
+)
+
+test('a short name of .git does not help', () => {
+  const dir = tempFolder({ '.git/config': '' })
+  // Only on drives that make short names.
+  if (existsSync(join(dir, 'GIT~1'))) expect(() => agentPath(dir, 'GIT~1/config')).toThrow('The .git folder is off limits.')
+})
+
+test('a link does not lead the agent out, or into .git', () => {
+  const [dir, outside] = [tempFolder({ '.git/config': '', 'in/a.txt': '' }), tempFolder({ 'x.txt': '' })]
+  symlinkSync(outside, join(dir, 'out'), 'junction')
+  symlinkSync(join(dir, '.git'), join(dir, 'g'), 'junction')
+  symlinkSync(join(dir, 'in'), join(dir, 'fine'), 'junction')
+  for (const rel of ['out/x.txt', 'out/new.txt', 'out']) expect(() => agentPath(dir, rel)).toThrow('outside workspace')
+  for (const rel of ['g/config', 'g/hooks/new']) expect(() => agentPath(dir, rel)).toThrow('The .git folder is off limits.')
+  expect(agentPath(dir, 'fine/a.txt')).toBe(join(realpathSync.native(dir), 'in', 'a.txt'))
+})
+
+test.each(['../x', 'C:/x', 'a.ts:stream', '\\\\server\\share'])('the agent stays inside: %j', (rel) => {
+  expect(() => agentPath(tempFolder(), rel)).toThrow('outside workspace')
+})

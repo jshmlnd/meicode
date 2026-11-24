@@ -78,6 +78,24 @@ const api: MeicodeApi = {
     onChunk: on('ai:chunk'),
     onKeysChange: on('ai:keys')
   },
+  agent: {
+    begin: call('agent:begin'),
+    checkpoints: call('agent:checkpoints'),
+    changes: call('agent:changes'),
+    original: call('agent:original'),
+    revert: call('agent:revert'),
+    restore: call('agent:restore'),
+    read: call('agent:read'),
+    write: call('agent:write'),
+    edit: call('agent:edit'),
+    remove: call('agent:remove'),
+    command: call('agent:command'),
+    allow: call('agent:allow'),
+    allowed: call('agent:allowed'),
+    forget: call('agent:forget'),
+    run: call('agent:run'),
+    stop: () => ipcRenderer.send('agent:stop')
+  },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),

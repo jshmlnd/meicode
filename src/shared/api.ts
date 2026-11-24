@@ -101,6 +101,23 @@ export interface MeicodeApi {
     onChunk(cb: (id: string, chunk: Uint8Array | null, error?: string) => void): Unsubscribe // null ends the body
     onKeysChange(cb: () => void): Unsubscribe
   }
+  agent: {
+    begin(): Promise<string> // saves a checkpoint and returns its id
+    checkpoints(): Promise<{ id: string; time: number }[]> // newest first
+    changes(id: string): Promise<Change[]>
+    original(id: string, path: string): Promise<FileContent | null> // null: it did not exist
+    revert(id: string, path: string): Promise<void>
+    restore(id: string): Promise<string[]> // what could not be restored
+    read(path: string): Promise<FileContent>
+    // These return the path as the disk spells it.
+    write(id: string, path: string, text: string): Promise<string>
+    edit(id: string, path: string, find: string, replace: string): Promise<string>
+    remove(id: string, path: string): Promise<string>
+    command(command: string): Promise<'allowed' | 'ask'>
+    allow(command: string): Promise<void>; allowed(): Promise<string[]>; forget(command: string): Promise<void>
+    run(command: string, ms: number): Promise<{ code: number | null; output: string }> // null: it was ended
+    stop(): void
+  }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }
   output: { onAppend(cb: (channel: string, text: string) => void): Unsubscribe }

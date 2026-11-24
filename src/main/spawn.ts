@@ -1,5 +1,5 @@
 // Every process meicode starts is created here; M11 routes spawnPty into dev containers.
-import { type ChildProcess, execFile } from 'node:child_process'
+import { type ChildProcess, execFile, spawn as start } from 'node:child_process'
 import { lstatSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -53,6 +53,66 @@ export const isOnPath = (exe: string): boolean =>
 
 export const defaultShell = (setting: string | null, onPath: (exe: string) => boolean): string =>
   setting ?? (onPath('pwsh.exe') ? 'pwsh.exe' : 'powershell.exe')
+
+const HEAD = 1024 * 1024
+const TAIL = 1024 * 1024
+
+// The text travels in a variable: no quoting can change it, and virus scanners distrust encoded commands.
+// Whether the last line worked is only known inside the block.
+const SCRIPT = `
+$ProgressPreference = 'SilentlyContinue'
+$OutputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8
+. ([scriptblock]::Create($env:MEICODE_COMMAND + "\`n\`n\`$meicodeOk = \`$?"))
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+if (-not $meicodeOk) { exit 1 }`
+
+/** Runs a PowerShell command without a window. The code is null if it had to be ended. */
+export function runShell(
+  cwd: string,
+  command: string,
+  signal: AbortSignal
+): Promise<{ code: number | null; output: string }> {
+  return new Promise((resolve) => {
+    const env = { ...process.env, MEICODE_COMMAND: command }
+    const args = ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', SCRIPT]
+    const child = start(defaultShell(null, isOnPath), args, { cwd, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const head: Buffer[] = []
+    const tail: Buffer[] = []
+    let [headSize, tailSize] = [0, 0]
+    const collect = (chunk: Buffer) => {
+      if (headSize < HEAD) {
+        head.push(chunk)
+        headSize += chunk.length
+        return
+      }
+      tail.push(chunk)
+      tailSize += chunk.length
+      while (tailSize - tail[0]!.length > TAIL) tailSize -= tail.shift()!.length
+    }
+    child.stdout.on('data', collect)
+    child.stderr.on('data', collect)
+    const end = () => {
+      killTree(child)
+      // Whatever happens, the agent must not wait forever.
+      setTimeout(() => done(null), 10_000).unref()
+    }
+    const done = (code: number | null) => {
+      signal.removeEventListener('abort', end)
+      child.stdout.destroy()
+      child.stderr.destroy()
+      resolve({ code: signal.aborted ? null : code, output: Buffer.concat([...head, ...tail]).toString() })
+    }
+    child.on('error', (e) => {
+      collect(Buffer.from(e.message))
+      done(1)
+    })
+    child.on('close', (code) => done(code ?? 1))
+    // A program it left running may hold the output open.
+    child.on('exit', (code) => setTimeout(() => done(code ?? 1), 1000).unref())
+    signal.addEventListener('abort', end)
+    if (signal.aborted) end()
+  })
+}
 
 export function spawnPty(
   ctx: Pick<WindowContext, 'root' | 'disposers'>,

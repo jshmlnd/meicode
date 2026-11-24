@@ -2,7 +2,8 @@ import { copyFileSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
-import { defaultShell, execHost, isOnPath, spawnPty } from './spawn'
+import { defaultShell, execHost, isOnPath, runShell, spawnPty } from './spawn'
+import { tempFolder } from './testing'
 
 const cwd = tmpdir()
 const node = (js: string, input?: string) => execHost(process.execPath, ['-e', js], { cwd, input })
@@ -86,3 +87,55 @@ test('terminals do not inherit that rule: typing a program in its own folder sti
   await vi.waitFor(() => expect(out.split('W-%NoDefault').length).toBeGreaterThanOrEqual(3), 4000)
   ctx.disposers.forEach((d) => d())
 })
+
+const shell = (command: string, ms = 60_000, dir = cwd) => runShell(dir, command, AbortSignal.timeout(ms))
+
+test('a command keeps its lines, quotes and letters', async () => {
+  const r = await shell(`Write-Output 'it''s "ü" & <x> %PATH% !a!'\nWrite-Output "second $(1+1)"\nnode -e "console.log('ü')"`)
+  expect(r).toEqual({ code: 0, output: 'it\'s "ü" & <x> %PATH% !a!\r\nsecond 2\r\nü\n' })
+}, 30_000)
+
+test.each([
+  ['cmd /c exit 3', 3], ['Get-Item no-such-file', 1], ['throw "bad"', 1], ['if (', 1], ['exit 4', 4],
+  ['cmd /c exit 3; cmd /c exit 0', 0], ['Write-Output fine', 0]
+])('the exit code of %j is %i', async (command, code) => {
+  expect((await shell(command)).code).toBe(code)
+}, 30_000)
+
+test('errors are in the output', async () => {
+  expect((await shell('throw "what went wrong"')).output).toContain('what went wrong')
+  expect((await shell('node -e "console.error(1234)"')).output).toContain('1234')
+}, 30_000)
+
+test('a flood of output is cut in the middle', async () => {
+  const { code, output } = await shell(`node -e "console.log('first' + 'x'.repeat(2e7) + 'last')"`)
+  expect(code).toBe(0)
+  expect(output.length).toBeLessThan(5e6)
+  expect(output.startsWith('first')).toBe(true)
+  expect(output.trimEnd().endsWith('last')).toBe(true)
+}, 60_000)
+
+test('a command that never ends is ended with everything it started', async () => {
+  const child = 'setInterval(()=>{},1e3);console.log(process.pid)'
+  const { code, output } = await shell(`Write-Output started; powershell -NoProfile -Command "node -e '${child}'"`, 6000)
+  expect(code).toBeNull()
+  expect(output).toContain('started')
+  const pid = Number(/\d+/.exec(output)![0])
+  await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow(), 10_000)
+}, 60_000)
+
+test('a program left running in the background does not hold the command up', async () => {
+  const started = Date.now()
+  const { output } = await shell(`$p = Start-Process -PassThru -NoNewWindow node -ArgumentList '-e','setTimeout(()=>{},20000)'; $p.Id`)
+  expect(Date.now() - started).toBeLessThan(15_000)
+  process.kill(Number(/\d+/.exec(output)![0]))
+}, 60_000)
+
+test('a program in the folder does not run as a command of the same name', async () => {
+  const dir = tempFolder({ 'node.bat': '@echo planted' })
+  expect((await shell('node -p 1+1', 60_000, dir)).output.trim()).toBe('2')
+}, 30_000)
+
+test('a command has no input to wait for', async () => {
+  expect((await shell('cmd /c set /p x=ask')).code).not.toBeNull()
+}, 30_000)
