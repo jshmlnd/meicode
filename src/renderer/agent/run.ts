@@ -1,9 +1,9 @@
 import {
-  APICallError, convertToModelMessages, type FileUIPart, isToolUIPart, type LanguageModelUsage, readUIMessageStream, RetryError,
-  stepCountIs, streamText, type TextUIPart, type UIMessage
+  APICallError, convertToModelMessages, type FileUIPart, isToolUIPart, readUIMessageStream, RetryError, stepCountIs, streamText,
+  type TextUIPart
 } from 'ai'
-import { create } from 'zustand'
 import { errorText } from '../errors'
+import { type AgentMessage, EMPTY, loadChanges, useAgent } from './state'
 import { languageModel, type ModelRef, useChoice } from './models'
 import { systemPrompt } from './prompt'
 import { agentTools, type Asked } from './tools'
@@ -12,21 +12,6 @@ const MAX_STEPS = 100
 const MAX_TEXT = 200_000
 const MAX_FILE = 10_000_000
 
-export type AgentMessage = UIMessage<{ usage?: LanguageModelUsage }>
-
-interface Chat {
-  messages: AgentMessage[]
-  running: boolean
-  status: string | null
-  error: string | null
-  /** What tool calls wait for, by call id. */
-  asked: Record<string, Asked>
-  /** By the id of the message that started the run. */
-  checkpoints: Record<string, string>
-}
-
-const EMPTY: Chat = { messages: [], running: false, status: null, error: null, asked: {}, checkpoints: {} }
-export const useAgent = create<Chat>()(() => EMPTY)
 const { getState: get, setState: set } = useAgent
 
 /** The run that may still change the chat. */
@@ -79,7 +64,8 @@ export async function send(text: string, files: FileUIPart[]): Promise<void> {
     set({
       messages: [...get().messages, message],
       checkpoints: { ...get().checkpoints, [message.id]: checkpoint },
-      status: 'Working…'
+      status: 'Working…',
+      changes: null
     })
     void work(run, model, checkpoint)
   } catch (e) {
@@ -130,6 +116,7 @@ async function work(run: AbortController, model: ModelRef, checkpoint: string): 
     status: null,
     error: run.signal.aborted ? null : error
   })
+  void loadChanges(checkpoint)
 }
 
 async function ending(result: { finishReason: PromiseLike<string>; steps: PromiseLike<unknown[]> }): Promise<string | null> {

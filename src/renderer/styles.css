@@ -199,3 +199,5 @@ button:disabled { opacity: 0.5; cursor: default; }
 .agent-tasks ul { margin: 0; padding: 0; list-style: none; }
 /* Its frame shows the focus. */
 .agent-input textarea:focus-visible { outline: none; }
+.agent-changes ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.agent-changes { padding: 8px; border: 1px solid var(--border); border-radius: 6px; }

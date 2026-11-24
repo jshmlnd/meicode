@@ -1,3 +1,4 @@
+import { forgetCommand, pickCheckpoint } from './agent/restore'
 import { registerCommand } from './commands'
 import { closeActive, cycle, open, saveActive, split, togglePreview } from './editor/actions'
 import { revealActive } from './explorer/Explorer'
@@ -40,6 +41,8 @@ export function registerDefaultCommands(): () => void {
     { id: 'workflow.open', title: 'Workflow: Open', run: openWorkflow },
     { id: 'workflow.start', title: 'Workflow: Start Branch…', run: () => void startBranch() },
     { id: 'workflow.finish', title: 'Workflow: Finish Branch', run: () => void finishBranch() },
+    { id: 'agent.restore', title: 'AI: Restore Checkpoint…', run: () => void pickCheckpoint() },
+    { id: 'agent.forget', title: 'AI: Forget Allowed Command…', run: () => void forgetCommand() },
     { id: 'explorer.reveal', title: 'File: Reveal Active File in Explorer', run: revealActive },
     { id: 'workspace.open', title: 'File: Open Folder…', run: () => void window.meicode.workspace.openFolder() },
     { id: 'workspace.newWindow', title: 'File: New Window', run: () => void window.meicode.workspace.newWindow() },

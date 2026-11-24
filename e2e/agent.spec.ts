@@ -1,7 +1,7 @@
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect as baseExpect, type Page, test } from '@playwright/test'
+import { type ElectronApplication, expect as baseExpect, type Page, test } from '@playwright/test'
 import { fakeModel, type Turn } from './fakeModel'
 import { launch, tempRepo } from './fixtures'
 
@@ -299,4 +299,148 @@ test('a new chat starts over', async () => {
   await say(page, 'second message')
   await expect(bar(page)).toContainText('Two.')
   expect(JSON.stringify(fake.requests[1]!.body)).not.toContain('first message')
+})
+
+/** Answers the next dialogs, and keeps what they said. */
+async function answerDialogs(app: ElectronApplication, response: number) {
+  await app.evaluate(({ dialog }, response) => {
+    const said: string[] = ((globalThis as { said?: string[] }).said ??= [])
+    dialog.showMessageBox = (async (_w: unknown, o: { message: string }) => (said.push(o.message), { response })) as never
+  }, response)
+  return () => app.evaluate(() => (globalThis as { said?: string[] }).said ?? [])
+}
+const changed = (page: Page) => bar(page).getByRole('region', { name: 'Changed files' })
+const textOf = (repo: string, path: string) => readFileSync(join(repo, path), 'utf8')
+async function command(page: Page, name: string) {
+  await page.keyboard.press('Control+Shift+P')
+  await page.getByRole('combobox').fill(`>${name}`)
+  await page.keyboard.press('Enter')
+}
+
+const THREE: Turn[] = [
+  { tool: 'edit_file', args: { path: 'a.txt', find: 'old', replace: 'new' } },
+  { tool: 'write_file', args: { path: 'sub/made.txt', content: 'made' } },
+  { tool: 'run_command', args: { command: 'Remove-Item gone.txt' } },
+  { text: 'Finished.' }
+]
+async function threeChanges() {
+  const repo = tempRepo({ 'a.txt': 'old\nline\n', 'gone.txt': 'gone' })
+  const started = await start(repo, ...THREE)
+  await say(started.page, 'go')
+  await bar(started.page).getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(bar(started.page)).toContainText('Finished.')
+  await expect(changed(started.page)).toContainText('3 files changed')
+  return { repo, ...started }
+}
+
+test('changed files are reviewed as diffs, and taken back one by one', async () => {
+  const { repo, page } = await threeChanges()
+  await expect(changed(page).getByRole('listitem')).toContainText(['a.txt', 'gone.txt', 'sub/made.txt'])
+  await changed(page).getByRole('button', { name: 'Review a.txt' }).click()
+  await expect(page.getByRole('tab', { name: 'a.txt (AI changes)' })).toBeVisible()
+  await expect(page.locator('.editor.original')).toContainText('old')
+  await expect(page.locator('.editor.modified')).toContainText('new')
+  await page.locator('.editor.modified .view-lines').last().click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('mine')
+  await changed(page).getByRole('button', { name: 'Revert a.txt' }).click()
+  await expect(page.getByText('Save or undo your edits in a.txt first.')).toBeVisible()
+  expect(textOf(repo, 'a.txt')).toBe('new\nline\n')
+  await page.locator('.editor.modified .view-lines').last().click()
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => textOf(repo, 'a.txt')).toBe('new\nline\nmine')
+  await changed(page).getByRole('button', { name: 'Revert a.txt' }).click()
+  await expect(changed(page)).toContainText('2 files changed')
+  expect(textOf(repo, 'a.txt')).toBe('old\nline\n')
+  expect(textOf(repo, 'sub/made.txt')).toBe('made')
+  await changed(page).getByRole('button', { name: 'Revert gone.txt' }).click()
+  await expect(changed(page)).toContainText('1 file changed')
+  expect(textOf(repo, 'gone.txt')).toBe('gone')
+  await changed(page).getByRole('button', { name: 'Revert sub/made.txt' }).click()
+  await expect(changed(page)).toHaveCount(0)
+  expect(existsSync(join(repo, 'sub/made.txt'))).toBe(false)
+})
+
+test('a run is undone in one step, after a question', async () => {
+  const { repo, app, page } = await threeChanges()
+  let said = await answerDialogs(app, 1)
+  await bar(page).getByRole('button', { name: 'Restore' }).click()
+  await expect.poll(said).toEqual([
+    'Put every file back to how it was before this run?\n\nYour own changes since then are taken back too. Ignored files and git commits stay.'
+  ])
+  expect(textOf(repo, 'a.txt')).toBe('new\nline\n')
+  said = await answerDialogs(app, 0)
+  await page.getByRole('treeitem', { name: 'a.txt' }).dblclick()
+  await expect(page.locator('.view-lines')).toContainText('new')
+  await bar(page).getByRole('button', { name: 'Restore' }).click()
+  await expect(changed(page)).toHaveCount(0)
+  expect([textOf(repo, 'a.txt'), textOf(repo, 'gone.txt'), existsSync(join(repo, 'sub'))]).toEqual(['old\nline\n', 'gone', false])
+  await expect(page.locator('.view-lines')).toContainText('old')
+})
+
+test('a restore keeps what was typed but not saved', async () => {
+  const { repo, app, page } = await threeChanges()
+  await answerDialogs(app, 0)
+  await page.getByRole('treeitem', { name: 'a.txt' }).dblclick()
+  await page.locator('.view-lines').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('typed')
+  await bar(page).getByRole('button', { name: 'Restore' }).click()
+  await expect.poll(() => textOf(repo, 'a.txt')).toBe('old\nline\n')
+  await expect(page.locator('.view-lines')).toContainText('typed')
+  await expect(page.getByText('Your unsaved edits were kept.')).toBeVisible()
+})
+
+test('after a reload in the middle of a run, the checkpoint is still there', async () => {
+  const repo = tempRepo({ 'a.txt': 'old' })
+  const { app, page } = await start(repo, { tool: 'edit_file', args: { path: 'a.txt', find: 'old', replace: 'new' } }, { hang: true })
+  await say(page, 'go')
+  await expect.poll(() => textOf(repo, 'a.txt')).toBe('new')
+  await page.reload()
+  await answerDialogs(app, 0)
+  await command(page, 'AI: Restore Checkpoint')
+  await expect(page.getByRole('option')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect.poll(() => textOf(repo, 'a.txt')).toBe('old')
+  // The restore made one of its own.
+  await command(page, 'AI: Restore Checkpoint')
+  await expect(page.getByRole('option')).toHaveCount(2)
+  await page.keyboard.press('Enter')
+  await expect.poll(() => textOf(repo, 'a.txt')).toBe('new')
+})
+
+test('nothing is restored under a running agent', async () => {
+  const repo = tempRepo({ 'a.txt': 'old' })
+  const { page } = await start(repo, { hang: true })
+  await say(page, 'go')
+  await expect(bar(page)).toContainText('Working…')
+  await bar(page).getByRole('button', { name: 'Restore' }).click()
+  await expect(page.getByText('Stop the agent first.')).toBeVisible()
+})
+
+test('without git, what the agent changed can be taken back', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'meicode-plain-'))
+  writeFileSync(join(dir, 'a.txt'), 'old')
+  const { app, page } = await start(
+    dir, { tool: 'edit_file', args: { path: 'a.txt', find: 'old', replace: 'new' } }, { tool: 'write_file', args: { path: 'b.txt', content: 'b' } }
+  )
+  await say(page, 'go')
+  await expect(changed(page)).toContainText('2 files changed')
+  await answerDialogs(app, 0)
+  await bar(page).getByRole('button', { name: 'Restore' }).click()
+  await expect(changed(page)).toHaveCount(0)
+  expect([textOf(dir, 'a.txt'), existsSync(join(dir, 'b.txt'))]).toEqual(['old', false])
+})
+
+test('an allowed command can be taken off the list', async () => {
+  const run: Turn = { tool: 'run_command', args: { command: 'Write-Output hi' } }
+  const { page } = await start(tempRepo({ 'a.txt': 'a' }), run, { text: 'One.' }, run, { text: 'Two.' })
+  await say(page, 'go')
+  await bar(page).getByRole('button', { name: 'Always allow' }).click()
+  await expect(bar(page)).toContainText('One.')
+  await command(page, 'AI: Forget Allowed Command')
+  await expect(page.getByRole('option', { name: 'Write-Output hi' })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await say(page, 'again')
+  await expect(bar(page).getByRole('alert')).toBeVisible()
 })

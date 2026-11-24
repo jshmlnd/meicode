@@ -1,5 +1,7 @@
+import { Fragment } from 'react'
 import { getToolName, isToolUIPart, type ToolUIPart } from 'ai'
 import { Attachment, AttachmentInfo, AttachmentPreview, AttachmentRemove, Attachments } from 'zjkm-ui-ai-elements/attachments'
+import { Checkpoint, CheckpointIcon, CheckpointTrigger } from 'zjkm-ui-ai-elements/checkpoint'
 import { Confirmation, ConfirmationAction, ConfirmationActions, ConfirmationTitle } from 'zjkm-ui-ai-elements/confirmation'
 import { Context, ContextContent, ContextContentHeader, ContextTrigger } from 'zjkm-ui-ai-elements/context'
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from 'zjkm-ui-ai-elements/conversation'
@@ -17,13 +19,17 @@ import { Tool, ToolContent, ToolHeader } from 'zjkm-ui-ai-elements/tool'
 import { toast } from 'zjkm-ui/toaster'
 import { useStore } from '../store'
 import { useChoice } from './models'
-import { type AgentMessage, answer, send, stop, useAgent } from './run'
+import { type AgentMessage, useAgent } from './state'
+import { Changes } from './Changes'
+import { restore } from './restore'
+import { answer, send, stop } from './run'
 import type { Asked } from './tools'
 
 export function Chat() {
   const messages = useAgent((s) => s.messages)
   const status = useAgent((s) => s.status)
   const error = useAgent((s) => s.error)
+  const checkpoints = useAgent((s) => s.checkpoints)
   const root = useStore((s) => s.root)
   if (!root) return <p className="empty">Open a folder to work with the AI.</p>
   return (
@@ -32,9 +38,19 @@ export function Chat() {
         <ConversationContent className="gap-4 p-3">
           {messages.length === 0 && <ConversationEmptyState title="What should change?" description="Edits apply at once and can be taken back. Commands ask first." />}
           {messages.map((m) => (
-            <Message key={m.id} from={m.role}>
-              <MessageContent>{m.role === 'user' ? <Sent message={m} /> : <Answer message={m} />}</MessageContent>
-            </Message>
+            <Fragment key={m.id}>
+              <Message from={m.role}>
+                <MessageContent>{m.role === 'user' ? <Sent message={m} /> : <Answer message={m} />}</MessageContent>
+              </Message>
+              {checkpoints[m.id] && (
+                <Checkpoint>
+                  <CheckpointIcon />
+                  <CheckpointTrigger tooltip="Put every file back to how it was before this run" onClick={() => void restore(checkpoints[m.id]!)}>
+                    Restore
+                  </CheckpointTrigger>
+                </Checkpoint>
+              )}
+            </Fragment>
           ))}
           {status && <p className="agent-status">{status}</p>}
           {error && (
@@ -42,6 +58,7 @@ export function Chat() {
               {error}
             </p>
           )}
+          <Changes />
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>

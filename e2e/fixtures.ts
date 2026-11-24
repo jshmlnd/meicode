@@ -21,6 +21,12 @@ export async function launch(folder?: string, profile?: string): Promise<{ app: 
     env: { ...(process.env as Record<string, string>), MEICODE_E2E: '1' }
   })
   running.push(app.process())
+  // No test may put a real question on the screen. Tests that expect one set their own answer.
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBoxSync = () => 0
+    dialog.showMessageBox = (async (_w: unknown, o: { cancelId?: number }) => ({ response: o.cancelId ?? 0 })) as never
+    dialog.showErrorBox = () => {}
+  })
   return { app, page: await app.firstWindow() }
 }
 

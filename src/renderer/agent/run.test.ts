@@ -23,7 +23,8 @@ vi.mock('./models', async () => {
   const { create } = await import('zustand')
   return { languageModel: async () => model, useChoice: create(() => ({ agent: { provider: 'ollama', id: 'fake' } })) }
 })
-const { answer, newChat, send, stop, useAgent } = await import('./run')
+const { useAgent } = await import('./state')
+const { answer, newChat, send, stop } = await import('./run')
 
 const usage = { inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 5, text: 5, reasoning: 0 } }
 const finish = (unified: string) => ({ type: 'finish', finishReason: { unified, raw: unified }, usage })
@@ -47,6 +48,7 @@ beforeEach(() => {
       workspace: { root: async () => 'E:\\repo' },
       agent: {
         begin: () => (log.push('begin'), begin()),
+        changes: async () => [],
         command: async () => 'ask',
         run: () => (log.push('run'), new Promise((r) => (endCommand = r))),
         stop: () => (log.push('stop'), endCommand?.({ code: null, output: '' })),

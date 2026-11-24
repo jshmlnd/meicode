@@ -2,7 +2,8 @@ import { languageForPath } from '../../shared/languages'
 
 export type Tab =
   | { kind: 'file'; path: string }
-  | { kind: 'diff'; path: string; staged: boolean }
+  /** With a checkpoint: what changed since then. */
+  | { kind: 'diff'; path: string; staged: boolean; checkpoint?: string }
   | { kind: 'settings' }
   | { kind: 'note'; id: number }
   | { kind: 'workflow'; path: string }
@@ -26,7 +27,7 @@ export const noteId = (doc: string): number | null => (doc.startsWith(':note/') 
 export function tabKey(t: Tab): string {
   if (t.kind === 'settings' || t.kind === 'workflow') return t.kind
   if (t.kind === 'note') return `note:${t.id}`
-  return t.kind === 'file' ? `file:${t.path}` : `diff:${t.staged}:${t.path}`
+  return t.kind === 'file' ? `file:${t.path}` : `diff:${t.checkpoint ?? t.staged}:${t.path}`
 }
 
 /** The document a tab can edit; a staged diff is read-only. */

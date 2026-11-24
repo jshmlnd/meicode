@@ -23,8 +23,9 @@ const problem = (text: string) =>
 /**
  * Unstaged: the staged version against the live, editable file.
  * Staged: the last commit against the staged version, read-only.
+ * With a checkpoint: the file as it was then against the live file.
  */
-export function DiffView({ path, staged }: { path: string; staged: boolean }) {
+export function DiffView({ path, staged, checkpoint }: { path: string; staged: boolean; checkpoint?: string }) {
   const host = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState<string>()
   const [refresh, setRefresh] = useState<() => Promise<void>>()
@@ -40,7 +41,12 @@ export function DiffView({ path, staged }: { path: string; staged: boolean }) {
       // A renamed file is compared with its old name.
       const before = () =>
         useStore.getState().git?.files.find((f) => f.path === path && f.origPath)?.origPath ?? path
-      const readBase = () => (staged ? git.show('HEAD', before()) : git.show('INDEX', path))
+      const readBase = async () => {
+        if (!checkpoint) return staged ? git.show('HEAD', before()) : git.show('INDEX', path)
+        const content = await window.meicode.agent.original(checkpoint, path)
+        if (content && content.kind !== 'text') throw new Error('This file is not text, so its changes cannot be shown.')
+        return content?.text ?? null
+      }
 
       const base = monaco.editor.createModel((await readBase()) ?? '', language)
       cleanup = () => base.dispose()
@@ -49,7 +55,7 @@ export function DiffView({ path, staged }: { path: string; staged: boolean }) {
       if (staged) {
         current = monaco.editor.createModel((await git.show('INDEX', path)) ?? '', language)
       } else {
-        const deleted = useStore.getState().git?.files.some((f) => f.path === path && f.worktree === 'D')
+        const deleted = checkpoint || useStore.getState().git?.files.some((f) => f.path === path && f.worktree === 'D')
         const model = deleted ? await getModel(path).catch(() => null) : await getModel(path)
         if (typeof model === 'string') throw new Error('This file is not text, so its changes cannot be shown.')
         // A deleted file is compared with nothing.
@@ -88,7 +94,9 @@ export function DiffView({ path, staged }: { path: string; staged: boolean }) {
           run: async () => void (await run())
         })
 
-      if (staged) {
+      if (checkpoint) {
+        // Hunks are staged and reverted against git's index, which this is not.
+      } else if (staged) {
         add(
           'unstage-hunk',
           'Unstage Hunk',
@@ -131,7 +139,7 @@ export function DiffView({ path, staged }: { path: string; staged: boolean }) {
       gone = true
       cleanup()
     }
-  }, [path, staged])
+  }, [path, staged, checkpoint])
 
   useEffect(() => void refresh?.(), [refresh, gitVersion])
 
