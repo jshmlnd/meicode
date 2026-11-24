@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
+import { Outline } from '../outline/Outline'
 import { type RightTab, useStore } from '../store'
 import { ItemList } from './ItemList'
 
@@ -8,7 +9,8 @@ const AgentPanel = lazy(() => import('../agent/AgentPanel'))
 const TABS: [RightTab, string][] = [
   ['agent', 'AI'],
   ['notes', 'Notes'],
-  ['todo', 'TODO']
+  ['todo', 'TODO'],
+  ['outline', 'Outline']
 ]
 
 export function RightBar() {
@@ -36,6 +38,9 @@ export function RightBar() {
       </div>
       <div className="column" hidden={tab !== 'todo'}>
         <ItemList kind="todo" />
+      </div>
+      <div className="column" hidden={tab !== 'outline'}>
+        <Outline />
       </div>
     </aside>
   )

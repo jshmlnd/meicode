@@ -33,6 +33,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'view.agent', title: 'View: Show AI', keybinding: 'Ctrl+Alt+I', run: () => state().showRight('agent') },
     { id: 'view.notes', title: 'View: Show Notes', run: () => state().showRight('notes') },
     { id: 'view.todo', title: 'View: Show TODO', run: () => state().showRight('todo') },
+    { id: 'view.outline', title: 'View: Show Outline', run: () => state().showRight('outline') },
     { id: 'view.preview', title: 'View: Toggle Markdown Preview', run: togglePreview },
     { id: 'git.branch', title: 'Git: Switch or Create Branch…', run: () => void pickBranch() },
     { id: 'git.pull', title: 'Git: Pull', run: () => void pull() },

@@ -203,6 +203,7 @@ export function registerLspIpc(): void {
   handle('lsp:root', realRoot)
   handle('lsp:trusted', isTrusted)
   handle('lsp:trust', async (ctx, on: boolean) => {
+    rootOf(ctx)
     const id = (await repoOf(ctx))!
     store().setTrusted(id, on)
     for (const w of allWindows()) {

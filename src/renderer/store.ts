@@ -4,7 +4,7 @@ import type { PaletteState } from './palette/Palette'
 import type { EditorState } from './editor/tabs'
 
 export type SideView = 'explorer' | 'search' | 'scm'
-export type RightTab = 'agent' | 'notes' | 'todo'
+export type RightTab = 'agent' | 'notes' | 'todo' | 'outline'
 export type PanelTab = 'problems' | 'output' | 'debug' | 'terminal'
 
 export interface State {

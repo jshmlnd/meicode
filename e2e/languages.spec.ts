@@ -39,6 +39,7 @@ async function start(files: Record<string, string>, fake: ReturnType<typeof serv
   const repo = tempRepo(files)
   const profile = mkdtempSync(join(tmpdir(), 'meicode-profile-'))
   const { app, page } = await launch(repo, profile, fake.env)
+  await expect(page.getByRole('tree', { name: 'Files' })).toBeVisible()
   if (trust) await page.evaluate(() => window.meicode.lsp.trust(true))
   return { repo, profile, app, page }
 }
@@ -325,4 +326,41 @@ test('problems that are asked for go with the file', async () => {
   await page.locator('.code-view:not([hidden]) .view-lines').first().click()
   await page.keyboard.press('Control+w')
   await expect(page.getByRole('contentinfo').getByRole('button', { name: '0 errors, 0 warnings' })).toBeVisible()
+})
+
+test('the outline follows the active file', async () => {
+  const symbol = (name: string, kind: number, line: number, children: object[] = []) => ({
+    name, kind, range: at(line, 0, 9), selectionRange: at(line, 6, 9), children
+  })
+  const fake = servers({
+    capabilities: { documentSymbolProvider: true },
+    'textDocument/documentSymbol': [symbol('Box', 5, 0, [symbol('width', 7, 1), symbol('grow', 6, 2)]), symbol('last', 12, 3)]
+  })
+  const { page } = await start({ 'a.ts': 'class Box {\n  width = 1\n  grow() {}\n}\n', 'b.md': '# b\n' }, fake)
+  const bar = page.getByRole('complementary', { name: 'AI, Notes and TODO' })
+  await openFile(page, 'a.ts', 'class Box')
+  await ready(page, fake)
+  await command(page, 'View: Show Outline')
+  const items = bar.getByRole('tree', { name: 'Outline' }).getByRole('treeitem')
+  await expect(bar.getByRole('tree', { name: 'Outline' })).toContainText('grow')
+  await expect(items).toHaveCount(4)
+  await bar.getByText('grow', { exact: true }).click()
+  await expect(page.getByRole('contentinfo')).toContainText('Ln 3, Col 7')
+  await bar.getByText('last', { exact: true }).click()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('contentinfo')).toContainText('Ln 2, Col 7')
+  await bar.getByText('Box', { exact: true }).click()
+  await expect(items).toHaveCount(2)
+
+  await openFile(page, 'b.md', 'b')
+  await expect(bar).toContainText('No outline for this file.')
+  await openFile(page, 'a.ts', 'class Box')
+  await expect(items).toHaveCount(2)
+
+  fake.set({ capabilities: {}, 'textDocument/documentSymbol': [symbol('renamed', 12, 0)] })
+  await go(page, 1, 1)
+  await page.keyboard.type('x')
+  await expect(items).toHaveText(['renamed'])
 })
