@@ -277,7 +277,7 @@ test('hunk staging never stages converted text', async () => {
 test('an origin is compared without sign-in details, protocol or case', () => {
   for (const url of [
     'https://github.com/Me/App.git', 'https://user:to@ken@github.com/me/app', 'git@github.com:me/app.git',
-    'ssh://git@github.com/me/app/'
+    'ssh://git@github.com/me/app/', 'gcrypt::https://u:tok@github.com/me/app.git'
   ]) expect(originId(url)).toBe('github.com/me/app')
   expect(originId('')).toBe(null)
 })

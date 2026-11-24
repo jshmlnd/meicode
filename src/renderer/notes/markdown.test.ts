@@ -17,3 +17,9 @@ test('pasted HTML cannot run, restyle the app or pose as it', () => {
   expect(html).not.toMatch(/script|onerror|<style|style=|class=|id=|<form|<iframe|javascript:|e\.vil/i)
   expect(html).toContain('alt="pic"')
 })
+
+test('a pasted link cannot download, and a pasted dialog cannot float over the note', () => {
+  // A middle click on a download link skips every navigation guard, and //host/x makes Windows sign in there.
+  expect(renderMarkdown('<a download href="//e.vil/x">l</a>')).not.toContain('download')
+  expect(renderMarkdown('<dialog open>Password</dialog>')).not.toContain('<dialog')
+})

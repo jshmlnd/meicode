@@ -29,6 +29,9 @@ export class Store {
     // A second copy of meicode waits its turn instead of failing.
     this.db = new DatabaseSync(file, { timeout: 2000 })
     try {
+      // Reading one bad page fails while writing to the others works, so look at all of them first.
+      const check = this.db.prepare('PRAGMA quick_check(1)').get() as { quick_check: string }
+      if (check.quick_check !== 'ok') throw new Error(`meicode.db is damaged: ${check.quick_check}`)
       this.db.exec(SCHEMA)
     } catch (e) {
       this.db.close()

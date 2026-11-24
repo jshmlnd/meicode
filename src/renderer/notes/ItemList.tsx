@@ -4,7 +4,7 @@ import { AnimatedCheckbox } from 'zjkm-ui/animated-checkbox'
 import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
 import { toast } from 'zjkm-ui/toaster'
 import type { Item } from '../../shared/api'
-import { closeTabs, open } from '../editor/actions'
+import { closeTabs, open, togglePreview } from '../editor/actions'
 import { isDirty } from '../editor/models'
 import { noteDoc } from '../editor/tabs'
 import { errorText } from '../errors'
@@ -36,7 +36,11 @@ export function ItemList({ kind }: { kind: Item['kind'] }) {
     setTyped('')
     try {
       const id = await api.add(kind, text)
-      if (kind === 'note') open({ kind, id })
+      if (kind !== 'note') return
+      open({ kind, id })
+      const { groups, activeGroup } = useStore.getState().editor
+      // An empty preview would look broken.
+      if (groups.find((g) => g.id === activeGroup)?.preview) togglePreview()
     } catch (err) {
       setTyped((now) => now || text)
       toast(`Could not add the ${label}`, { description: errorText(err) })

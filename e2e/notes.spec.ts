@@ -197,3 +197,16 @@ test('a note previews as Markdown; its links open in the browser', async () => {
   await app.evaluate(({ dialog }) => void (dialog.showMessageBoxSync = () => 0))
   await app.close()
 })
+
+test('a new note opens ready to type, even in a group that shows previews', async () => {
+  const { app, page } = await launch(tempRepo({ 'a.txt': 'x' }))
+  await addNote(page, 'First')
+  await page.getByRole('button', { name: 'Toggle Markdown preview' }).click()
+  await addNote(page, 'Second')
+  await expect(page.locator('.note-preview')).toBeHidden()
+  await page.locator('.monaco-editor.focused').waitFor()
+  await page.keyboard.type('typed')
+  await expect(page.locator('.view-lines')).toContainText('typed')
+  await app.evaluate(({ dialog }) => void (dialog.showMessageBoxSync = () => 0))
+  await app.close()
+})

@@ -19,7 +19,7 @@ export function originId(url: string): string | null {
     url
       .trim()
       .toLowerCase()
-      .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
+      .replace(/^[a-z][a-z0-9+.:-]*:\/\//, '')
       .replace(/^[^/]*@/, '')
       .replace(':', '/')
       .replace(/\/$/, '')

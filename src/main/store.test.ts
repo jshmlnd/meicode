@@ -107,3 +107,15 @@ test('a damaged file is reported and left alone', () => {
   expect(() => new Store(f)).toThrow('file is not a database')
   expect(readFileSync(f)).toEqual(before)
 })
+
+test('a file with one bad page is reported and left alone', () => {
+  const f = file()
+  const s = new Store(f)
+  for (let i = 0; i < 200; i++) s.add('todo', null, `item ${i} ${'x'.repeat(100)}`)
+  s.close()
+  const bytes = readFileSync(f)
+  bytes.fill(0xff, bytes.length - 4096, bytes.length - 4000)
+  writeFileSync(f, bytes)
+  expect(() => new Store(f)).toThrow('meicode.db is damaged')
+  expect(readFileSync(f)).toEqual(bytes)
+})
