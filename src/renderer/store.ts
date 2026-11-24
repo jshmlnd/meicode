@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { GitStatus, NotesList, Settings } from '../shared/api'
+import type { GitStatus, NotesList, SearchMatch, Settings } from '../shared/api'
 import type { PaletteState } from './palette/Palette'
 import type { EditorState } from './editor/tabs'
 
@@ -22,6 +22,8 @@ export interface State {
   reveal: { doc: string; line: number; column: number } | null
   settings: Settings | null
   palette: PaletteState | null
+  /** Places to list in the Search view. */
+  found: { title: string; matches: SearchMatch[] } | null
   git: GitStatus | null
   gitError: string | null
   /** The git command running now. */
@@ -60,6 +62,7 @@ export const useStore = create<State>()((set, get) => ({
   reveal: null,
   settings: null,
   palette: null,
+  found: null,
   git: null,
   gitError: null,
   gitBusy: null,

@@ -1,3 +1,4 @@
+import type { IDisposable } from 'monaco-editor/editor/editor.api'
 import type { WorkspaceEdit } from 'vscode-languageserver-protocol'
 import { toast } from 'zjkm-ui/toaster'
 import { create } from 'zustand'
@@ -7,6 +8,7 @@ import { onDocEvent, openDocs } from '../editor/models'
 import { errorText } from '../errors'
 import { useStore } from '../store'
 import { Client } from './client'
+import { docAt } from './docAt'
 
 const RESTARTS = 3
 const WITHIN = 3 * 60_000
@@ -17,16 +19,24 @@ export const useLanguages = create<{ seen: boolean; trusted: boolean | null; rea
 }))
 
 const clients = new Map<ServerId, Client>()
+const registered = new Map<ServerId, IDisposable>()
 const starting = new Set<ServerId>()
 const deaths = new Map<ServerId, number[]>()
 const told = new Set<string>()
 let root = ''
 let asking: Promise<void> | undefined
 
-const hooks: { applyEdit(edit: WorkspaceEdit): Promise<boolean> } = { applyEdit: async () => false }
-export const setLspHooks = (h: typeof hooks): void => void Object.assign(hooks, h)
+interface LspHooks {
+  applyEdit(edit: WorkspaceEdit): Promise<boolean>
+  register(client: Client): IDisposable
+}
+const hooks: LspHooks = { applyEdit: async () => false, register: () => ({ dispose() {} }) }
+export const setLspHooks = (h: LspHooks): void => void Object.assign(hooks, h)
 
 const log = (text: string) => useStore.getState().appendOutput('Languages', text)
+
+/** The document's name for an address, or null outside the folder. */
+export const toWorkspacePath = (uri: string): string | null => docAt(root, uri)
 
 /** The running servers for this document. */
 export const clientsFor = (doc: string): Client[] =>
@@ -80,7 +90,10 @@ async function start(info: ServerInfo): Promise<void> {
       showMessage: (text) => void toast(`${info.name}: ${text}`),
       log
     })
-    client.onReady = () => useLanguages.setState((s) => ({ ready: s.ready + 1 }))
+    client.onReady = () => {
+      registered.set(id, hooks.register(client))
+      useLanguages.setState((s) => ({ ready: s.ready + 1 }))
+    }
     clients.set(id, client)
   } catch (e) {
     log(`${info.name}: ${errorText(e)}`)
@@ -92,6 +105,8 @@ async function start(info: ServerInfo): Promise<void> {
 const recentDeaths = (id: ServerId) => (deaths.get(id) ?? []).filter((t) => t > Date.now() - WITHIN)
 
 function drop(id: ServerId): void {
+  registered.get(id)?.dispose()
+  registered.delete(id)
   clients.get(id)?.dispose()
   clients.delete(id)
 }

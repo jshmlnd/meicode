@@ -138,3 +138,151 @@ test('a missing program is told about, and editing goes on', async () => {
   await page.keyboard.press('Control+s')
   await expect.poll(() => readFileSync(join(repo, 'a.py'), 'utf8')).toBe('# x = 1\n')
 })
+
+const at = (line: number, from: number, to: number) => ({ start: { line, character: from }, end: { line, character: to } })
+const command = async (page: Page, name: string) => {
+  await page.keyboard.press('Control+Shift+P')
+  await page.getByRole('combobox').fill(`>${name}`)
+  await page.keyboard.press('Enter')
+}
+async function ready(page: Page, fake: ReturnType<typeof servers>) {
+  await expect.poll(() => fake.heard('textDocument/didOpen').length).toBeGreaterThan(0)
+  await page.waitForTimeout(300)
+}
+/** Puts the cursor there. */
+async function go(page: Page, line: number, column: number) {
+  await page.locator('.code-view:not([hidden]) .view-lines').first().click()
+  await page.keyboard.press('Control+Home')
+  for (let i = 1; i < line; i++) await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Home')
+  for (let i = 1; i < column; i++) await page.keyboard.press('ArrowRight')
+}
+const shown = (page: Page) => page.locator('.code-view:not([hidden]) .view-lines').first()
+
+test('completions, with the import that comes along', async () => {
+  const fake = servers({
+    capabilities: { completionProvider: { triggerCharacters: ['.'], resolveProvider: true } },
+    'textDocument/completion': { isIncomplete: false, items: [{ label: 'addition', kind: 3, sortText: '0', data: 1 }, { label: 'additive', kind: 3 }] },
+    'completionItem/resolve': { label: 'addition', kind: 3, detail: 'Add import from "./a"', additionalTextEdits: [{ range: at(0, 0, 0), newText: 'import { addition } from "./a"\n' }] }
+  })
+  const { page, repo } = await start({ 'b.ts': 'const x = 1\n\n' }, fake)
+  await openFile(page, 'b.ts', 'const x')
+  await ready(page, fake)
+  await go(page, 2, 1)
+  await page.keyboard.type('add')
+  await expect(page.locator('.suggest-widget')).toContainText('addition')
+  await expect(page.locator('.suggest-widget')).toContainText('Add import from')
+  await page.keyboard.press('Enter')
+  await expect(shown(page)).toContainText('import { addition } from "./a"')
+  await page.keyboard.press('Control+s')
+  await expect.poll(() => readFileSync(join(repo, 'b.ts'), 'utf8')).toBe('import { addition } from "./a"\nconst x = 1\naddition\n')
+})
+
+test('hover and signature', async () => {
+  const fake = servers({
+    capabilities: { hoverProvider: true, signatureHelpProvider: { triggerCharacters: ['('] } },
+    'textDocument/hover': { contents: { kind: 'markdown', value: 'What **this** is <img src=x>' } },
+    'textDocument/signatureHelp': { signatures: [{ label: 'add(a: number, b: number)', parameters: [{ label: [4, 13] }, { label: [15, 24] }] }], activeParameter: 0 }
+  })
+  const { page } = await start({ 'a.ts': 'const value = 1\n\n' }, fake)
+  await openFile(page, 'a.ts', 'const value')
+  await ready(page, fake)
+  await page.locator('.view-line').first().getByText('value').hover()
+  await expect(page.locator('.monaco-hover:visible').first()).toContainText('What this is')
+  expect(await page.locator('.monaco-hover img').count()).toBe(0)
+  await go(page, 2, 1)
+  await page.keyboard.type('add(')
+  await expect(page.locator('.parameter-hints-widget')).toContainText('add(a: number, b: number)')
+})
+
+test('going to a definition, here, elsewhere and outside', async () => {
+  const fake = servers({ capabilities: { definitionProvider: true }, 'textDocument/definition': { uri: '$sub/b.ts', range: at(2, 6, 9) } })
+  const { page } = await start({ 'a.ts': 'const a = 1\nconst z = a\n', 'sub/b.ts': '1\n2\nconst two = 2\n' }, fake)
+  await openFile(page, 'a.ts', 'const a')
+  await ready(page, fake)
+  await go(page, 2, 11)
+  await page.keyboard.press('F12')
+  await expect(page.getByRole('tab', { name: 'b.ts', selected: true })).toBeVisible()
+  await expect(page.getByRole('contentinfo')).toContainText('Ln 3, Col 7')
+  await openFile(page, 'a.ts', 'const a')
+  fake.set({ capabilities: {}, 'textDocument/definition': [{ uri: '$a.ts', range: at(0, 6, 7) }] })
+  await go(page, 2, 11)
+  await page.keyboard.press('F12')
+  await expect(page.getByRole('contentinfo')).toContainText('Ln 1, Col 7')
+  fake.set({ capabilities: {}, 'textDocument/definition': { uri: 'bundled:///libs/lib.d.ts', range: at(0, 0, 1) } })
+  await go(page, 2, 11)
+  await page.keyboard.press('F12')
+  await expect(page.getByText('This is outside the opened folder.')).toBeVisible()
+})
+
+test('references are listed in Search', async () => {
+  const fake = servers({
+    capabilities: { referencesProvider: true },
+    'textDocument/references': [{ uri: '$b.ts', range: at(1, 4, 5) }, { uri: '$a.ts', range: at(0, 6, 7) }, { uri: 'file:///Z:/x.ts', range: at(0, 0, 1) }]
+  })
+  const { page } = await start({ 'a.ts': 'const a = 1\n', 'b.ts': 'import\nuse(a)\n' }, fake)
+  await openFile(page, 'a.ts', 'const a')
+  await ready(page, fake)
+  await go(page, 1, 7)
+  await page.keyboard.press('Shift+F12')
+  await expect(page.getByRole('complementary', { name: 'Search' })).toContainText('2 references to a, and 1 outside the opened folder')
+  await page.getByRole('button', { name: 'use(a)' }).click()
+  await expect(page.getByRole('tab', { name: 'b.ts', selected: true })).toBeVisible()
+  await expect(page.getByRole('contentinfo')).toContainText('Ln 2, Col 5')
+})
+
+test('renaming changes open files unsaved and the others on disk', async () => {
+  const fake = servers({
+    capabilities: { renameProvider: { prepareProvider: true } },
+    'textDocument/prepareRename': { range: at(0, 6, 7), placeholder: 'a' },
+    'textDocument/rename': { changes: { X: [] } }
+  })
+  const { page, repo } = await start({ 'a.ts': 'const a = 1\n', 'b.ts': 'use(a)\r\n' }, fake)
+  await openFile(page, 'a.ts', 'const a')
+  await ready(page, fake)
+  fake.set({
+    'textDocument/prepareRename': { range: at(0, 6, 7), placeholder: 'a' },
+    'textDocument/rename': {
+      documentChanges: [
+        { textDocument: { uri: '$a.ts', version: null }, edits: [{ range: at(0, 6, 7), newText: 'sum' }] },
+        { textDocument: { uri: '$b.ts', version: null }, edits: [{ range: at(0, 4, 5), newText: 'sum' }] }
+      ]
+    }
+  })
+  await go(page, 1, 7)
+  await page.keyboard.press('F2')
+  await page.locator('.rename-input').fill('sum')
+  await page.locator('.rename-input').press('Enter')
+  await expect(shown(page)).toContainText('const sum = 1')
+  await expect(page.getByText('Changed 2 files. 1 that was not open is saved.')).toBeVisible()
+  expect(readFileSync(join(repo, 'b.ts'), 'utf8')).toBe('use(sum)\r\n')
+  expect(readFileSync(join(repo, 'a.ts'), 'utf8')).toBe('const a = 1\n')
+  await page.keyboard.press('Control+z')
+  await expect(shown(page)).toContainText('const a = 1')
+})
+
+test('a fix is applied by the server, or dropped after more typing', async () => {
+  const fix = { title: 'Fix it', kind: 'quickfix', command: { title: 'Fix it', command: 'fix.it', arguments: [] } }
+  const script = (version: number) => ({
+    capabilities: { codeActionProvider: true, executeCommandProvider: { commands: ['fix.it'] } },
+    'textDocument/codeAction': [fix],
+    applyEdit: { documentChanges: [{ textDocument: { uri: '$a.ts', version }, edits: [{ range: at(0, 0, 3), newText: 'GOOD' }] }] }
+  })
+  const fake = servers(script(1))
+  const { page } = await start({ 'a.ts': 'BAD one\n' }, fake)
+  await openFile(page, 'a.ts', 'BAD')
+  await ready(page, fake)
+  await expect(page.locator('.squiggly-error')).toBeVisible()
+  const fixIt = async () => {
+    await go(page, 1, 2)
+    await page.keyboard.press('Control+.')
+    await page.locator('.action-widget').getByText('Fix it').click()
+  }
+  await fixIt()
+  await expect(shown(page)).toContainText('GOOD one')
+  expect(fake.heard('textDocument/codeAction').some((m) => m.params.context.diagnostics[0]?.message === 'BAD is not good')).toBe(true)
+  // The server still speaks of version 1.
+  await fixIt()
+  await expect(page.getByText('The file changed meanwhile. Try again.')).toBeVisible()
+  await expect(shown(page)).toContainText('GOOD one')
+})

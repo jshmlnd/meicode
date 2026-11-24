@@ -1,4 +1,4 @@
-import { type FormEvent, useMemo, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
 import type { SearchMatch } from '../../shared/api'
 import { openText } from '../editor/actions'
@@ -14,6 +14,12 @@ export function showSearch(): void {
   requestAnimationFrame(() => (document.getElementById(INPUT_ID) as HTMLInputElement | null)?.select())
 }
 
+/** Lists places like the results of a search. */
+export function showMatches(title: string, matches: SearchMatch[]): void {
+  useStore.setState({ found: { title, matches } })
+  useStore.getState().showSideView('search')
+}
+
 export function SearchView() {
   const [query, setQuery] = useState('')
   const [regex, setRegex] = useState(false)
@@ -22,6 +28,14 @@ export function SearchView() {
   const [message, setMessage] = useState<string>()
   const latest = useRef(0)
   const byFile = useMemo(() => Object.entries(Object.groupBy(matches ?? [], (m) => m.path)), [matches])
+
+  const found = useStore((s) => s.found)
+  useEffect(() => {
+    if (!found) return
+    latest.current++
+    setMatches(found.matches)
+    setMessage(found.title)
+  }, [found])
 
   const run = async (e: FormEvent) => {
     e.preventDefault()

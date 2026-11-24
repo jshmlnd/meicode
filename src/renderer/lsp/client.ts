@@ -9,7 +9,8 @@ import { type DocEvent, onDocEvent, openDocs } from '../editor/models'
 import { fromRange } from './convert'
 import { clearProblems, setProblems, showMarkers, useProblems } from './problems'
 import { Rpc } from './rpc'
-import { toPath, toUri } from './uri'
+import { docAt } from './docAt'
+import { toUri } from './uri'
 
 const LF = 1 // monaco EndOfLinePreference.LF
 const PULL_DELAY = 400
@@ -51,11 +52,7 @@ export class Client {
   handles = (doc: string): boolean => !doc.startsWith(':') && this.info.languages.includes(languageForPath(doc))
 
   uri = (doc: string): string => toUri(this.root, doc)
-  path = (uri: string): string | null => {
-    const path = toPath(this.root, uri)
-    // As the editor spells it, so one file never gets two names.
-    return path === null ? null : (openDocs().find((d) => d.doc.toLowerCase() === path.toLowerCase())?.doc ?? path)
-  }
+  path = (uri: string): string | null => docAt(this.root, uri)
 
   private get folder() {
     return { uri: toUri(this.root, ''), name: this.root.slice(this.root.lastIndexOf('\\') + 1) || this.root }
