@@ -1,4 +1,5 @@
 // @ts-nocheck: MeiUI is written without noUncheckedIndexedAccess.
+// Changed for meicode: what it would do must be seen to its end before it can be allowed.
 "use client";
 
 import { Check, ShieldCheck, ShieldQuestion, ShieldX } from "lucide-react";
@@ -63,12 +64,19 @@ export function PermissionRequest({ title, description, detail, language = "bash
   const [own, setOwn] = useState<PermissionAnswer>();
   const given = answer ?? own;
   const pressed = useRef(false);
+  const pre = useRef<HTMLPreElement>(null);
+  const [seen, setSeen] = useState(!detail);
+  const look = () => {
+    const el = pre.current;
+    if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 2) setSeen(true);
+  };
+  useEffect(look, []);
   const stamp = variant === "stamp";
   const gooey = variant === "gooey";
   const move = reduce ? still : spring;
   const give = (next: PermissionAnswer) => {
     // the buttons can still be pressed while they fade away
-    if (given || pressed.current) return;
+    if (given || pressed.current || (next !== "deny" && !seen)) return;
     pressed.current = true;
     setOwn(next);
     onAnswer(next);
@@ -116,15 +124,16 @@ export function PermissionRequest({ title, description, detail, language = "bash
       </div>
       <Fold open={!given || stamp} className="space-y-3 px-4 pb-4">
         {detail && (
-          <pre tabIndex={0} aria-label="What it would do" className={cn("max-h-40 overflow-auto rounded-xl border border-border bg-foreground/4 px-3 py-2.5 font-mono text-xs leading-5 whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring", thinScroll)}>
+          <pre ref={pre} onScroll={look} tabIndex={0} aria-label="What it would do" className={cn("max-h-60 overflow-auto rounded-xl border border-border bg-foreground/4 px-3 py-2.5 font-mono text-xs leading-5 whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring", thinScroll)}>
             <code className="break-words">{colorize(detail, language).map((line, i) => <span key={i} className="block min-h-5"><InkLine line={line} /></span>)}</code>
           </pre>
         )}
+        {!seen && <p className="text-xs text-muted-foreground">Scroll to the end first.</p>}
         {/* a hidden row keeps the stamped card as tall as it was */}
         <div inert={!!given} className={cn("relative flex flex-wrap gap-2 transition-opacity", given && "opacity-0", gooey && "gap-1.5")} style={gooey && !reduce ? { filter: `url(#${id})` } : undefined}>
           {gooey && !reduce && <Goo id={id} blur={6} />}
-          <motion.button type="button" {...pull(60)} onClick={() => give("once")} className={cn(button, main, gooey && "rounded-full")}>{onceLabel}{hint("Y")}</motion.button>
-          {alwaysLabel && <motion.button type="button" {...pull(-20)} onClick={() => give("always")} className={cn(button, quiet, gooey && drop)}>{alwaysLabel}{hint("A")}</motion.button>}
+          <motion.button type="button" {...pull(60)} disabled={!seen} onClick={() => give("once")} className={cn(button, main, gooey && "rounded-full")}>{onceLabel}{hint("Y")}</motion.button>
+          {alwaysLabel && <motion.button type="button" {...pull(-20)} disabled={!seen} onClick={() => give("always")} className={cn(button, quiet, gooey && drop)}>{alwaysLabel}{hint("A")}</motion.button>}
           <motion.button type="button" {...pull(-80)} onClick={() => give("deny")} className={cn(button, quiet, "ml-auto", gooey && drop)}>{denyLabel}{hint("N")}</motion.button>
         </div>
       </Fold>

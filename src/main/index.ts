@@ -3,7 +3,7 @@ import { app, type BrowserWindow, ipcMain, Menu } from 'electron'
 import { registerIpc } from './ipc'
 import { allowMedia, serveMedia } from './media'
 import { checkForUpdates, updatesAtStart } from './updates'
-import { contextFor, createWindow } from './windows'
+import { contextFor, createWindow, onlyOwnFiles } from './windows'
 
 function folderArg(): string | null {
   const i = process.argv.indexOf('--folder')
@@ -13,6 +13,7 @@ function folderArg(): string | null {
 
 allowMedia()
 void app.whenReady().then(() => {
+  onlyOwnFiles()
   registerIpc()
   serveMedia()
   const onWindow = (name: string, run: (win: BrowserWindow) => unknown) =>

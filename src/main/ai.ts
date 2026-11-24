@@ -68,6 +68,8 @@ export function registerAiIpc(): void {
   handle('ai:providers', () => PROVIDERS.map(({ id, keyHeader }) => ({ id, ready: !keyHeader || !!store().key(id) })))
   handle('ai:setKey', (_ctx, id: ProviderId, key: string | null) => {
     const text = key?.trim()
+    // It goes into a header, whose errors would show it.
+    if (text && /[^\x21-\x7e]/.test(text)) throw new Error('This is not a key: it has spaces, line breaks or special characters.')
     if (text && !safeStorage.isEncryptionAvailable()) throw new Error('Keys cannot be encrypted on this computer.')
     store().setKey(provider(id).id, text ? safeStorage.encryptString(text) : null)
     allWindows().forEach((w) => send(w, 'ai:keys'))

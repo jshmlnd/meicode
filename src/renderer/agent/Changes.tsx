@@ -4,6 +4,8 @@ import { open } from '../editor/actions'
 import { useAgent } from './state'
 import { revert } from './restore'
 
+/** In one list. More would only make the window slow. */
+const SHOWN = 200
 const LETTERS = { added: 'A', modified: 'M', deleted: 'D' }
 
 /** What the latest run left different. */
@@ -21,8 +23,9 @@ export function Changes() {
 
 export function FileList({ checkpoint, files, onRevert }: { checkpoint: string; files: Change[]; onRevert?: (path: string) => void }) {
   return (
+    <>
     <ul>
-      {files.map(({ path, status }) => (
+      {files.slice(0, SHOWN).map(({ path, status }) => (
         <li key={path} className="scm-row">
           <button
             className="scm-file"
@@ -43,5 +46,7 @@ export function FileList({ checkpoint, files, onRevert }: { checkpoint: string; 
         </li>
       ))}
     </ul>
+    {files.length > SHOWN && <p className="empty">and {files.length - SHOWN} more</p>}
+    </>
   )
 }

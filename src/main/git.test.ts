@@ -379,3 +379,28 @@ test('a failing post-checkout hook does not strand you on the target', async () 
   expect(await open(dir).finish('main')).toMatchObject({ ok: false })
   expect(gitIn(dir, 'branch', '--show-current').trim()).toBe('feature/x')
 })
+
+test('finds where hooks and included settings are', async () => {
+  const dir = realpathSync.native(tempRepo({ 'a.txt': 'a' }))
+  const git = open(dir)
+  expect(await git.closed()).toEqual([join(dir, '.git', 'hooks')])
+  gitIn(dir, 'config', 'core.hooksPath', '.husky/_')
+  gitIn(dir, 'config', 'include.path', '../not-yet.gitconfig')
+  gitIn(dir, 'config', 'includeIf.onbranch:main.path', '../tools/git.cfg')
+  expect((await git.closed()).sort()).toEqual(
+    [join(dir, '.husky', '_'), join(dir, 'not-yet.gitconfig'), join(dir, 'tools', 'git.cfg')].sort()
+  )
+  expect(await open(tempFolder()).closed()).toHaveLength(1)
+})
+
+test('a folder that claims to be the work tree of another is its own repo', async () => {
+  const trusted = realpathSync.native(tempRepo({ 'a.txt': 'a' }))
+  const hostile = realpathSync.native(tempRepo({ 'b.txt': 'b' }))
+  gitIn(hostile, 'config', 'core.worktree', trusted)
+  expect((await open(hostile).identity()).root).toBe(hostile)
+  expect(await open(hostile).topLevel()).toBeNull()
+  // Honest ones stay as they are.
+  put(trusted, { 'sub/x.txt': '' })
+  expect((await open(join(trusted, 'sub')).identity()).root).toBe(trusted)
+  expect((await open(join(trusted, 'sub')).topLevel())!.prefix).toBe('sub/')
+})

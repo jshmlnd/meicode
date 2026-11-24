@@ -1,6 +1,8 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { type ElectronApplication, expect as baseExpect, type Page, test } from '@playwright/test'
 import { fakeModel, type Turn } from './fakeModel'
 import { launch, tempRepo } from './fixtures'
@@ -70,6 +72,11 @@ test('a key is saved encrypted, and nothing shows or returns it', async () => {
   await keys.getByRole('button', { name: 'Add key' }).click()
   await expect(keys.getByLabel(/ key$/)).toHaveValue('')
   expect(await page.content()).not.toContain(SECRET)
+  for (const bad of ['sk-ant-x\ny', 'sk ant', 'sk-ü']) {
+    const failed = await page.evaluate((key) => window.meicode.ai.setKey('openai', key).then(() => 'saved', String), bad)
+    expect(failed).toContain('This is not a key: it has spaces, line breaks or special characters.')
+    expect(failed).not.toContain(bad)
+  }
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(SECRET)
   expect(await page.evaluate(async () => JSON.stringify(await window.meicode.ai.providers()))).toContain('{"id":"anthropic","ready":true}')
   await app.close()
@@ -145,7 +152,7 @@ test('the agent writes a file, and answers in Markdown without loading pictures'
 
 test('a command asks first, and shows exactly what would run', async () => {
   const repo = tempRepo({ 'a.txt': 'a' })
-  const command = `Write-Output "ran" | Set-Content ran.txt # ${'long '.repeat(60)}end`
+  const command = `Write-Output "ran" | Set-Content ran.txt # ${'long '.repeat(25)}end`
   const { page, fake } = await start(repo, { tool: 'run_command', args: { command } }, { text: 'Sorry.' })
   await say(page, 'go')
   const prompt = bar(page).getByRole('alert')
@@ -160,6 +167,54 @@ test('a command asks first, and shows exactly what would run', async () => {
   await expect(bar(page)).toContainText('Sorry.')
   expect(results(fake.requests[1]!)).toEqual(['The user did not allow this command.'])
   expect(readdirSync(repo)).not.toContain('ran.txt')
+})
+
+test('a command must be seen to its end before it can be allowed', async () => {
+  const repo = tempRepo({ 'a.txt': 'a' })
+  const lines = Array.from({ length: 60 }, (_, i) => `# line ${i}`)
+  const { page } = await start(repo, { tool: 'run_command', args: { command: ['Write-Output FIRST', ...lines, 'Write-Output LAST'].join('\n') } })
+  await say(page, 'go')
+  const prompt = bar(page).getByRole('alert')
+  const run = prompt.getByRole('button', { name: 'Allow', exact: true })
+  await expect(prompt).toContainText('Scroll to the end first.')
+  await expect(run).toBeDisabled()
+  await expect(prompt.getByRole('button', { name: 'Always allow' })).toBeDisabled()
+  await expect(prompt.getByRole('button', { name: 'Deny' })).toBeEnabled()
+  // It starts at its first line, inside what can be seen.
+  const pre = prompt.locator('pre')
+  expect(await pre.evaluate((e) => e.scrollTop)).toBe(0)
+  await expect(pre).toBeInViewport({ ratio: 1 })
+  await pre.evaluate((e) => e.scrollTo(0, e.scrollHeight))
+  await expect(run).toBeEnabled()
+  await expect(prompt).not.toContainText('Scroll to the end')
+})
+
+test('the page opens no file but its own, whatever an answer draws', async () => {
+  const repo = tempRepo({ 'dot.svg': '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' })
+  const url = pathToFileURL(join(repo, 'dot.svg')).href
+  const { page } = await start(repo, { text: `\`\`\`mermaid\nflowchart LR\n  A@{ img: "${url}", w: 9, h: 9 }\n\`\`\`\n\nThat was it.` })
+  const load = (src: string) =>
+    page.evaluate((src) => new Promise((r) => { const i = new Image(); i.onload = () => r('loaded'); i.onerror = () => r('refused'); i.src = src }), src)
+  expect(await load(url)).toBe('refused')
+  expect(await load('file://127.0.0.1/c$/x.png')).toBe('refused')
+  await say(page, 'draw')
+  await expect(bar(page)).toContainText('That was it.')
+  await expect(bar(page)).toContainText('flowchart LR')
+  await page.waitForTimeout(1500)
+  expect(await page.locator('image, svg[id^=mermaid], [data-streamdown=mermaid]').count()).toBe(0)
+})
+
+test('the agent cannot plant a hook', async () => {
+  const repo = tempRepo({ 'a.txt': 'a', '.husky/pre-commit': 'npm test\n' })
+  execFileSync('git', ['config', 'core.hooksPath', '.husky/_'], { cwd: repo })
+  const hook = '#!/bin/sh\necho ran > ran.log\n'
+  const { page, fake } = await start(
+    repo, { tool: 'write_file', args: { path: '.husky/_/post-index-change', content: hook } }, { text: 'Tried.' }
+  )
+  await say(page, 'go')
+  await expect(bar(page)).toContainText('Tried.')
+  expect(results(fake.requests[1]!)[0]).toContain('git runs commands from it')
+  expect([existsSync(join(repo, '.husky/_')), existsSync(join(repo, 'ran.log'))]).toEqual([false, false])
 })
 
 test('"Always allow" is remembered for that exact command in that repo', async () => {

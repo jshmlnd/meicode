@@ -1,5 +1,16 @@
 # Release Notes
 
+## 0.2.0 Beta 2
+
+Makes the AI agent safer. Please use this instead of Beta 1.
+
+- The agent can no longer change scripts that git runs on its own, such as those in a `.husky` folder.
+- The agent does not change files that git ignores, such as `.env`, because that could not be undone.
+- A long command starts at its first line, and can only be allowed once you have scrolled to its end.
+- Answers of the AI cannot make Meicode open files on your computer or network.
+- A folder can no longer pass itself off as a repository you already trust.
+- Checkpoints work with worktrees, linked folders and git filters.
+
 ## 0.2.0 Beta 1
 
 A first look at the next version. Some things may still change or break.

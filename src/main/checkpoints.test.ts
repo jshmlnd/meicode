@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import { Checkpoints } from './checkpoints'
@@ -77,7 +77,9 @@ test('never removes ignored files when .gitignore was changed', async () => {
   const checkpoint = await open(dir).begin()
   put(dir, { '.gitignore': 'made\n', made: 'x', 'a.txt': 'b' })
   expect(await checkpoint.restore()).toEqual([])
-  expect(bytes(dir)).toEqual(before)
+  // `made` was ignored when it was made, so it is not the checkpoint's to remove.
+  expect(bytes(dir)).toEqual({ ...before, made: expect.any(String) })
+  unlinkSync(join(dir, 'made'))
 
   const again = await open(dir).begin()
   unlinkSync(join(dir, '.gitignore'))
@@ -286,4 +288,152 @@ test('files that look like a repo run nothing', async () => {
   const checkpoint = await open(dir).begin()
   expect(checkpoint.id).toMatch(/^mem:/)
   expect(existsSync(join(dir, 'pwned'))).toBe(false)
+})
+
+const marker = (dir: string) => join(dir, 'ran.log')
+const hook = `#!/bin/sh\necho ran >> "$(git rev-parse --show-toplevel)/ran.log"\n`
+
+test('no hook runs because of a checkpoint', async () => {
+  const dir = tempRepo({ 'a.txt': 'a' })
+  for (const where of ['.git/hooks', '.husky/_']) {
+    put(dir, { [`${where}/post-index-change`]: hook, [`${where}/reference-transaction`]: hook })
+    gitIn(dir, 'config', 'core.hooksPath', where)
+    // The setup itself must be able to run them, or the test proves nothing.
+    gitIn(dir, 'update-ref', 'refs/x/y', 'HEAD')
+    expect([where, existsSync(marker(dir))]).toEqual([where, true])
+    rmSync(marker(dir))
+    const checkpoint = await open(dir).begin()
+    put(dir, { 'a.txt': `x${where}` })
+    await checkpoint.changes()
+    await checkpoint.restore()
+    expect([where, existsSync(marker(dir))]).toEqual([where, false])
+  }
+})
+
+test('looking at a repo runs nothing its settings name', async () => {
+  const dir = tempRepo({ 'a.txt': 'a' })
+  gitIn(dir, 'config', 'core.fsmonitor', 'echo ran > ran.log; false')
+  const git = new Git(dir, () => {})
+  await git.status()
+  await git.stage(['a.txt'])
+  expect(existsSync(marker(dir))).toBe(false)
+})
+
+test('the agent may not change what no checkpoint holds', async () => {
+  // As agentPath gives them.
+  const dir = realpathSync.native(tempRepo({ 'a.txt': 'a', '.gitignore': '.env\nbuild/\nforced.txt\n' }))
+  put(dir, { '.env': 'SECRET', 'forced.txt': 'f', 'inner/x.txt': 'x' })
+  gitIn(dir, 'add', '-f', 'forced.txt')
+  gitIn(join(dir, 'inner'), 'init')
+  const checkpoint = await open(dir).begin()
+  for (const path of ['.env', 'build/new.js', 'inner/x.txt', 'inner/new/y.txt']) {
+    await expect(checkpoint.touch(join(dir, path)), path).rejects.toThrow('cannot be undone')
+  }
+  for (const path of ['a.txt', 'new/b.txt', 'forced.txt', '[a].txt']) await checkpoint.touch(join(dir, path))
+})
+
+test('files ignored during the run stay, whatever becomes of the ignore files', async () => {
+  const dir = tempRepo({ 'a.txt': 'a', 'sub/b.txt': 'b' })
+  const checkpoint = await open(dir).begin()
+  put(dir, { '.gitignore': '.env\nnode_modules/\n', '.env': 'SECRET', 'node_modules/x/y.js': 'y', 'sub/.gitignore': 'local\n', 'sub/local': 'l', 'a.txt': 'x' })
+  expect(await checkpoint.restore()).toEqual([])
+  expect(Object.keys(bytes(dir)).sort()).toEqual(['.env', 'a.txt', 'node_modules\\x\\y.js', 'sub\\b.txt', 'sub\\local'])
+  expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('a')
+})
+
+test('a file the run began to ignore is put back, and its later text can be had again', async () => {
+  const dir = tempRepo({ 'a.txt': 'a' })
+  put(dir, { '.env': 'before' })
+  const checkpoints = open(dir)
+  const checkpoint = await checkpoints.begin()
+  put(dir, { '.gitignore': '.env\n', '.env': 'after' })
+  expect(await checkpoint.restore()).toEqual([])
+  expect(readFileSync(join(dir, '.env'), 'utf8')).toBe('before')
+  await (await checkpoints.get((await checkpoints.list())[0]!.id)).restore()
+  expect(readFileSync(join(dir, '.env'), 'utf8')).toBe('after')
+  expect(existsSync(join(dir, '.gitignore'))).toBe(true)
+})
+
+test('a folder with ignored files in the place of a file does not stop the rest', async () => {
+  const dir = tempRepo({ 'a.txt': 'a', thing: 'file' })
+  const checkpoint = await open(dir).begin()
+  unlinkSync(join(dir, 'thing'))
+  put(dir, { 'thing/.gitignore': 'kept\n', 'thing/kept': 'kept', 'a.txt': 'x', 'made.txt': 'm' })
+  expect(await checkpoint.restore()).toEqual(['thing'])
+  expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('a')
+  expect(readFileSync(join(dir, 'thing/kept'), 'utf8')).toBe('kept')
+  expect(existsSync(join(dir, 'made.txt'))).toBe(false)
+})
+
+test('what is behind a junction is never saved, changed or removed', async () => {
+  const [dir, outside] = [tempRepo({ 'a.txt': 'a', 'real/in.txt': 'in' }), tempFolder({ 'theirs.txt': 'theirs', 'in.txt': 'other' })]
+  symlinkSync(outside, join(dir, 'before'), 'junction')
+  const checkpoint = await open(dir).begin()
+  put(outside, { 'new.txt': 'new' })
+  symlinkSync(outside, join(dir, 'made'), 'junction')
+  rmSync(join(dir, 'real'), { recursive: true })
+  symlinkSync(outside, join(dir, 'real'), 'junction')
+  put(dir, { 'a.txt': 'x' })
+  const theirs = bytes(outside)
+  expect((await checkpoint.changes()).map((c) => c.path)).toEqual(['a.txt', 'real/in.txt'])
+  expect(await checkpoint.restore()).toEqual([])
+  expect(bytes(outside)).toEqual(theirs)
+  // The folder is a folder again; the links of others are as they were.
+  expect(lstatSync(join(dir, 'real')).isSymbolicLink()).toBe(false)
+  expect(readFileSync(join(dir, 'real/in.txt'), 'utf8')).toBe('in')
+  expect(readFileSync(join(dir, 'before/theirs.txt'), 'utf8')).toBe('theirs')
+  expect(gitIn(dir, 'cat-file', '--batch-all-objects', '--batch-check').includes(gitIn(dir, 'hash-object', join(outside, 'theirs.txt')).trim())).toBe(false)
+})
+
+test('filters of this computer change nothing, and line ending rules that would are refused', async () => {
+  const dir = tempRepo({ 'a.txt': 'a' })
+  gitIn(dir, 'config', 'filter.strip.clean', 'echo stripped')
+  gitIn(dir, 'config', 'filter.strip.required', 'true')
+  put(dir, { '.git/info/attributes': '# note\n*.ipynb filter=strip\n', 'x.ipynb': 'OUTPUTS\r\n' })
+  const before = bytes(dir)
+  const checkpoint = await open(dir).begin()
+  put(dir, { 'x.ipynb': 'agent' })
+  expect(await checkpoint.restore()).toEqual([])
+  expect(bytes(dir)).toEqual(before)
+  put(dir, { '.git/info/attributes': '*.txt text eol=crlf\n' })
+  await expect(open(dir).begin()).rejects.toThrow('.git/info/attributes')
+})
+
+test('goes on working after git cleaned up', async () => {
+  const dir = tempRepo({ 'a.txt': 'a' })
+  const checkpoint = await open(dir).begin()
+  put(dir, { 'a.txt': 'x', 'made/b.txt': 'b' })
+  await checkpoint.changes()
+  gitIn(dir, 'gc', '--prune=now')
+  expect((await checkpoint.changes()).length).toBe(2)
+  gitIn(dir, 'gc', '--prune=now')
+  expect(await checkpoint.restore()).toEqual([])
+  put(dir, { 'a.txt': 'y' })
+  await checkpoint.changes()
+  gitIn(dir, 'gc', '--prune=now')
+  await open(dir).begin()
+})
+
+test('each worktree has its own checkpoints', async () => {
+  const dir = tempRepo({ 'a.txt': 'a' })
+  const other = join(tempFolder(), 'other')
+  gitIn(dir, 'worktree', 'add', other)
+  const main = await open(dir).begin()
+  const { id } = await open(other).begin()
+  expect((await open(other).list()).map((c) => c.id)).toEqual([id])
+  expect((await open(dir).list()).map((c) => c.id)).toEqual([main.id])
+  await expect(open(other).get(main.id)).rejects.toThrow('This checkpoint is gone.')
+  put(other, { 'a.txt': 'x' })
+  await (await open(other).get(id)).restore()
+  expect(readFileSync(join(other, 'a.txt'), 'utf8')).toBe('a')
+})
+
+test('a repo git does not trust is not taken for a folder without git', async () => {
+  const dir = tempRepo({ 'a.txt': 'a' })
+  vi.stubEnv('GIT_TEST_ASSUME_DIFFERENT_OWNER', '1')
+  try {
+    await expect(open(dir).begin()).rejects.toThrow('dubious ownership')
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })

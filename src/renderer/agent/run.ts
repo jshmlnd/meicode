@@ -1,6 +1,6 @@
 import {
-  APICallError, convertToModelMessages, type FileUIPart, isToolUIPart, readUIMessageStream, RetryError, stepCountIs, streamText,
-  type TextUIPart
+  APICallError, convertToModelMessages, type FileUIPart, isToolUIPart, type ModelMessage, readUIMessageStream, RetryError,
+  stepCountIs, streamText, type TextUIPart
 } from 'ai'
 import { errorText } from '../errors'
 import { useStore } from '../store'
@@ -110,7 +110,12 @@ async function work(run: AbortController, model: ModelRef, checkpoint: string): 
       tools: agentTools(checkpoint, ask),
       stopWhen: stepCountIs(MAX_STEPS),
       abortSignal: run.signal,
-      providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
+      prepareStep: ({ messages }) => ({ messages: messages.map(validCalls) }),
+      providerOptions: {
+        anthropic: { cacheControl: { type: 'ephemeral' } },
+        // Otherwise requests refer to answers it stored, which one that was stopped is not.
+        openai: { store: false }
+      },
       onError: (e) => void (error = describe(e.error))
     })
     const stream = result.toUIMessageStream<AgentMessage>({
@@ -154,10 +159,16 @@ async function ending(result: { finishReason: PromiseLike<string>; steps: Promis
 
 const hasContent = (m: AgentMessage) => m.parts.some((p) => (p.type === 'text' ? p.text !== '' : p.type === 'file' || isToolUIPart(p)))
 
-/** A call without a result would make the next request invalid. */
+/** The input of a call that was cut off is text, and providers refuse that. */
+const validCalls = (m: ModelMessage): ModelMessage =>
+  m.role !== 'assistant' || typeof m.content === 'string'
+    ? m
+    : { ...m, content: m.content.map((p) => (p.type === 'tool-call' && typeof p.input !== 'object' ? { ...p, input: {} } : p)) }
+
+/** A call without a result, or a thought without an end, would make the next request invalid. */
 const closeCalls = (m: AgentMessage): AgentMessage => ({
   ...m,
-  parts: m.parts.map((p) =>
+  parts: m.parts.filter((p) => p.type !== 'reasoning' || p.state === 'done').map((p) =>
     isToolUIPart(p) && (p.state === 'input-available' || p.state === 'input-streaming')
       ? ({ ...p, state: 'output-error', input: p.input ?? {}, errorText: 'Stopped.' } as AgentMessage['parts'][number])
       : p

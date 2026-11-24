@@ -173,8 +173,6 @@ function Call({ part }: { part: ToolUIPart }) {
           // Its keys answer wherever the card was clicked, so a stray A would allow a command for good.
           shortcuts={false}
           onAnswer={(a) => answer(id, a === 'once' ? 'run' : a === 'always' ? 'always' : 'no')}
-          // What is approved must be seen whole.
-          className="[&_pre]:max-h-none"
         />
       </div>
     )
