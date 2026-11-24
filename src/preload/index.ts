@@ -86,6 +86,7 @@ const api: MeicodeApi = {
     revert: call('agent:revert'),
     restore: call('agent:restore'),
     read: call('agent:read'),
+    resolve: call('agent:resolve'),
     write: call('agent:write'),
     edit: call('agent:edit'),
     remove: call('agent:remove'),

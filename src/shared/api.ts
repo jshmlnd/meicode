@@ -113,6 +113,7 @@ export interface MeicodeApi {
     restore(id: string): Promise<string[]> // what could not be restored
     read(path: string): Promise<FileContent>
     // These return the path as the disk spells it.
+    resolve(path: string): Promise<string>
     write(id: string, path: string, text: string): Promise<string>
     edit(id: string, path: string, find: string, replace: string): Promise<string>
     remove(id: string, path: string): Promise<string>

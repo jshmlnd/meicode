@@ -1,9 +1,14 @@
 import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
+import { runsCode } from '../../shared/servers'
+import { HIDDEN } from '../../shared/workflow'
 import { errorText } from '../errors'
 import { useStore } from '../store'
 
-export type Asked = { kind: 'command'; command: string } | { kind: 'question'; question: string; options: string[] }
+export type Asked =
+  | { kind: 'command'; command: string }
+  | { kind: 'change'; path: string; detail: string }
+  | { kind: 'question'; question: string; options: string[] }
 export type Ask = (callId: string, asked: Asked, signal: AbortSignal) => Promise<string>
 
 const MAX_LINES = 2000
@@ -102,6 +107,21 @@ export function agentTools(checkpoint: string, ask: Ask): ToolSet {
     }
   }
 
+  const lf = (text: string) => text.replaceAll('\r\n', '\n')
+  /** Spells out what could hide in a text. */
+  const visible = (text: string) =>
+    lf(text).replace(HIDDEN, (c) => (c === '\n' || c === '\t' ? c : `<U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}>`))
+  const signed = (sign: string, text: string) => visible(text).split('\n').map((l) => `${sign} ${l}`).join('\n')
+
+  /** Language tools read some files as code; changing one is running it, which needs the owner's yes. */
+  async function mayChange(path: string, text: () => Promise<string>, detail: string, o: Options): Promise<boolean> {
+    const real = await agent.resolve(path)
+    // The text matters only where one could load code.
+    if (!runsCode(real, '') && !(runsCode(real, '@plugin') && runsCode(real, await text()))) return true
+    return (await ask(o.toolCallId, { kind: 'change', path: real, detail }, o.abortSignal ?? never)) === 'run'
+  }
+  const REFUSED = 'The user did not allow this change.'
+
   const path = z.string().describe('Relative to the workspace folder')
   return {
     read_file: tool({
@@ -128,24 +148,31 @@ export function agentTools(checkpoint: string, ask: Ask): ToolSet {
     edit_file: tool({
       description: 'Replace one piece of text that occurs exactly once in a file.',
       inputSchema: z.object({ path, find: z.string(), replace: z.string() }),
-      execute: inOrder(async ({ path, find, replace }) => {
+      execute: inOrder(async ({ path, find, replace }, o) => {
         requireSaved(path)
+        const after = async () => {
+          const old = await agent.read(path)
+          return old.kind === 'text' ? lf(old.text).replace(lf(find), () => lf(replace)) : ''
+        }
+        if (!(await mayChange(path, after, `${signed('-', find)}\n${signed('+', replace)}`, o))) return REFUSED
         return `Edited ${await agent.edit(checkpoint, path, find, replace)}.`
       })
     }),
     write_file: tool({
       description: 'Create a file, or replace all of its text.',
       inputSchema: z.object({ path, content: z.string() }),
-      execute: inOrder(async ({ path, content }) => {
+      execute: inOrder(async ({ path, content }, o) => {
         requireSaved(path)
+        if (!(await mayChange(path, async () => content, visible(content), o))) return REFUSED
         return `Wrote ${await agent.write(checkpoint, path, content)}.`
       })
     }),
     delete_file: tool({
       description: 'Delete a file.',
       inputSchema: z.object({ path }),
-      execute: inOrder(async ({ path }) => {
+      execute: inOrder(async ({ path }, o) => {
         requireSaved(path)
+        if (!(await mayChange(path, async () => '', 'Delete the file.', o))) return REFUSED
         return `Deleted ${await agent.remove(checkpoint, path)}.`
       })
     }),

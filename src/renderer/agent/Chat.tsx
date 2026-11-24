@@ -165,11 +165,16 @@ function Asking({ id, asked }: { id: string; asked: Asked }) {
       </Question>
     )
   }
-  return <Command id={id} command={asked.command} />
+  if (asked.kind === 'change') {
+    const title = `The agent wants to change ${asked.path}, which your tools read as instructions:`
+    return <Approval id={id} title={title} text={asked.detail} no="Don't change" yes="Change" />
+  }
+  return <Approval id={id} title="The agent wants to run this in PowerShell:" text={asked.command} no="Don't run" yes="Run" always />
 }
 
 /** Nothing can be allowed before all of it could be seen. */
-function Command({ id, command }: { id: string; command: string }) {
+function Approval(props: { id: string; title: string; text: string; no: string; yes: string; always?: boolean }) {
+  const { id, title, text, no, yes, always } = props
   const pre = useRef<HTMLPreElement>(null)
   const [seen, setSeen] = useState(false)
   const look = () => {
@@ -179,25 +184,27 @@ function Command({ id, command }: { id: string; command: string }) {
   useEffect(look, [])
   return (
     <Confirmation approval={{ id }} state="approval-requested">
-      <ConfirmationTitle>The agent wants to run this in PowerShell:</ConfirmationTitle>
-      <pre ref={pre} className="agent-command" tabIndex={0} aria-label="Command" onScroll={look}>
-        {command}
+      <ConfirmationTitle>{title}</ConfirmationTitle>
+      <pre ref={pre} className="agent-command" tabIndex={0} aria-label="What it wants" onScroll={look}>
+        {text}
       </pre>
-      {!seen && <p className="agent-status">Scroll to the end of the command first.</p>}
+      {!seen && <p className="agent-status">Scroll to the end of the {always ? 'command' : 'change'} first.</p>}
       <ConfirmationActions>
         <ConfirmationAction variant="outline" onClick={() => answer(id, 'no')}>
-          Don't run
+          {no}
         </ConfirmationAction>
-        <ConfirmationAction
-          variant="outline"
-          disabled={!seen}
-          title="Never ask again for exactly this command in this repository"
-          onClick={() => answer(id, 'always')}
-        >
-          Always allow
-        </ConfirmationAction>
+        {always && (
+          <ConfirmationAction
+            variant="outline"
+            disabled={!seen}
+            title="Never ask again for exactly this command in this repository"
+            onClick={() => answer(id, 'always')}
+          >
+            Always allow
+          </ConfirmationAction>
+        )}
         <ConfirmationAction disabled={!seen} onClick={() => answer(id, 'run')}>
-          Run
+          {yes}
         </ConfirmationAction>
       </ConfirmationActions>
     </Confirmation>

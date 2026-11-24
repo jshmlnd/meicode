@@ -65,3 +65,20 @@ export const serversFor = (language: string): ServerInfo[] => SERVERS.filter((s)
 
 const LSP_NAMES: Record<string, string> = { jsx: 'javascriptreact', tsx: 'typescriptreact' }
 export const lspLanguage = (language: string): string => LSP_NAMES[language] ?? language
+
+const RUN_NAMES =
+  /^((eslint|tailwind|postcss|prettier)\.config\.[^.]+|\.(eslintrc|postcssrc|prettierrc|yarnrc|pnpmfile|pnp)(\.[^.]+)?|package\.json|pyproject\.toml|pyrightconfig\.json|\.npmrc)$/i
+const RUN_FOLDERS = /^(node_modules|\.?venv|\.yarn)$/i
+const STYLE = /\.(css|pcss|postcss|scss|sass|less)$/i
+
+/**
+ * Whether changing this file can make a language tool run other code. What such a file imports is not known here, and is
+ * ordinary code of the project, like its tests.
+ */
+export function runsCode(path: string, text: string): boolean {
+  // Windows ignores dots and spaces at the end of a name.
+  const parts = path.split(/[\\/]/).map((p) => p.replace(/[. ]+$/, ''))
+  const name = parts.at(-1)!
+  if (RUN_NAMES.test(name) || parts.slice(0, -1).some((p) => RUN_FOLDERS.test(p))) return true
+  return STYLE.test(name) && /@(plugin|config)\b/i.test(text)
+}

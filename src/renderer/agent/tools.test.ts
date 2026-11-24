@@ -11,6 +11,8 @@ let reply = 'no'
 let mode: 'ask' | 'allowed' | Error = 'ask'
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const agent = {
+  // As the disk spells it.
+  resolve: async (path: string) => (path === 'PACKAG~1.JSO' ? 'package.json' : path),
   command: async () => {
     if (mode instanceof Error) throw mode
     return mode
@@ -169,4 +171,36 @@ test('problems are what the panel shows, of closed files too', async () => {
   for (let i = 0; i < 300; i++) found.push(found[0])
   expect((await use('read_problems', {})).split('\n').length).toBe(201)
   found.length = 0
+})
+
+test('a file that tools run is changed only after a yes', async () => {
+  reply = 'no'
+  const refused = 'The user did not allow this change.'
+  expect(await use('write_file', { path: 'eslint.config.js', content: 'x\ny' })).toBe(refused)
+  expect(await use('edit_file', { path: 'PACKAG~1.JSO', find: 'two', replace: '2\n‮3' })).toBe(refused)
+  expect(await use('delete_file', { path: '.prettierrc' })).toBe(refused)
+  expect(asked).toEqual([
+    { kind: 'change', path: 'eslint.config.js', detail: 'x\ny' },
+    // What cannot be seen is spelled out.
+    { kind: 'change', path: 'package.json', detail: '- two\n+ 2\n+ <U+202E>3' },
+    { kind: 'change', path: '.prettierrc', detail: 'Delete the file.' }
+  ])
+  expect(calls.filter((c) => !c.startsWith('read'))).toEqual([])
+  reply = 'always'
+  expect(await use('write_file', { path: 'package.json', content: '{}' })).toBe(refused)
+  reply = 'run'
+  expect(await use('write_file', { path: 'package.json', content: '{}' })).toBe('Wrote package.json.')
+})
+
+test('styles are judged by what they would become', async () => {
+  reply = 'no'
+  const original = agent.read
+  agent.read = (async () => ({ kind: 'text', text: 'a {}\n@plug X;\n', eol: '\n', bom: false, stamp: '' })) as never
+  expect(await use('edit_file', { path: 'a.css', find: '@plug X', replace: '@plugin "./x.js"' })).toBe('The user did not allow this change.')
+  expect(await use('edit_file', { path: 'a.css', find: ' X', replace: 'in "./x.js"' })).toBe('The user did not allow this change.')
+  asked.length = 0
+  expect(await use('edit_file', { path: 'a.css', find: 'a {}', replace: 'b {}' })).toBe('Edited a.css.')
+  expect(await use('write_file', { path: 'a.ts', content: '@plugin' })).toBe('Wrote a.ts.')
+  expect(asked).toEqual([])
+  agent.read = original
 })
