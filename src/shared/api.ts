@@ -1,4 +1,5 @@
 import type { ProviderId } from './ai'
+import type { ServerId } from './servers'
 import type { Flow } from './workflow'
 
 export type Unsubscribe = () => void
@@ -124,6 +125,14 @@ export interface MeicodeApi {
     setAlwaysOn(name: string, on: boolean): Promise<void>
     load(name: string): Promise<{ text: string; dir: string; files: string[] }> // files: the other files of the skill
     file(name: string, path: string): Promise<string>
+  }
+  lsp: {
+    /** Whether the repo's code may run. Null: not asked yet. */
+    trusted(): Promise<boolean | null>; trust(on: boolean): Promise<void>; onTrust(cb: (on: boolean) => void): Unsubscribe
+    start(id: ServerId): Promise<'running' | 'missing' | 'untrusted' | 'unneeded'>
+    send(id: ServerId, message: unknown): void; stop(id: ServerId): Promise<void>
+    onMessage(cb: (id: ServerId, message: unknown) => void): Unsubscribe
+    onExit(cb: (id: ServerId, code: number | null) => void): Unsubscribe // not for one that was stopped
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

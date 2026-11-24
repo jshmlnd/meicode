@@ -6,6 +6,7 @@ import { registerAgentIpc } from './agent'
 import { registerAiIpc } from './ai'
 import * as files from './fs'
 import { Git } from './git'
+import { registerLspIpc } from './lsp'
 import { registerNotesIpc } from './notes'
 import { log } from './output'
 import { createPty, registerPtyEvents } from './pty'
@@ -105,6 +106,7 @@ export function registerIpc(): void {
   registerAiIpc()
   registerAgentIpc()
   registerSkillsIpc()
+  registerLspIpc()
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)

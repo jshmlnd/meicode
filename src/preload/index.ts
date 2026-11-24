@@ -102,6 +102,16 @@ const api: MeicodeApi = {
     load: call('skills:load'),
     file: call('skills:file')
   },
+  lsp: {
+    trusted: call('lsp:trusted'),
+    trust: call('lsp:trust'),
+    onTrust: on('lsp:trust'),
+    start: call('lsp:start'),
+    send: (id, message) => ipcRenderer.send('lsp:send', id, message),
+    stop: call('lsp:stop'),
+    onMessage: on('lsp:message'),
+    onExit: on('lsp:exit')
+  },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),
