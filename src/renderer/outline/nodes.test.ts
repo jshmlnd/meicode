@@ -14,7 +14,7 @@ test('symbols of each server', () => {
   expect(tree(toNodes(fixtures.css.symbols as never))).toEqual([['0', 'body', 1, 1]])
   // This one says only the name of what a symbol is in.
   expect(tree(toNodes(fixtures.html.symbols as never))).toEqual([
-    ['0', 'html', 2, 1, [['0/0', 'body', 2, 7, [['0/0/0', 'div#x', 2, 13, [['0/0/0/0', 'p', 2, 25]]]]]]]
+    ['0', 'html', 2, 1, [['0/0', 'body', 2, 7, [['0/0/0', 'div#x', 2, 13, [['0/0/0/0', 'p', 2, 25]]], ['0/0/1', '?', 2, 40]]]]]
   ])
   expect(toNodes([])).toEqual([])
 })
