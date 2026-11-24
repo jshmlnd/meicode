@@ -28,8 +28,14 @@ export function clearProblems(id: ServerId): void {
   for (const { model } of openDocs()) showMarkers(id, model, [])
 }
 
-export function allProblems(): { path: string; diagnostic: Diagnostic }[] {
-  return Object.values(useProblems.getState())
+/** How many errors and warnings there are. */
+export function countProblems(problems = useProblems.getState()): { errors: number; warnings: number } {
+  const severities = allProblems(problems).map((p) => p.diagnostic.severity ?? 1)
+  return { errors: severities.filter((s) => s === 1).length, warnings: severities.filter((s) => s === 2).length }
+}
+
+export function allProblems(problems = useProblems.getState()): { path: string; diagnostic: Diagnostic }[] {
+  return Object.values(problems)
     .flatMap((files) => Object.entries(files).flatMap(([path, list]) => list.map((diagnostic) => ({ path, diagnostic }))))
     .sort((a, b) => a.path.localeCompare(b.path) || a.diagnostic.range.start.line - b.diagnostic.range.start.line)
 }

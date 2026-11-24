@@ -200,3 +200,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .agent-input textarea:focus-visible { outline: none; }
 .agent-changes ul { margin: 4px 0 0; padding: 0; list-style: none; }
 .agent-changes { padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.problem { white-space: normal; overflow-wrap: anywhere; font-family: inherit; }
+.problem small { color: var(--fg-muted); }
+.problem-1 { color: var(--deleted); }
+.problem-2 { color: #cca700; }
+.problem-3, .problem-4 { color: var(--modified); }

@@ -67,7 +67,8 @@ function Skills() {
             onChange={(e) => {
               const alwaysOn = e.target.checked
               setSkills(skills.map((x) => (x.name === s.name ? { ...x, alwaysOn } : x)))
-              window.meicode.skills.setAlwaysOn(s.name, alwaysOn).catch(failed).then(load)
+              // Reading the list again now could undo the next click.
+              window.meicode.skills.setAlwaysOn(s.name, alwaysOn).catch((e: unknown) => (failed(e), load()))
             }}
           >
             {s.name}

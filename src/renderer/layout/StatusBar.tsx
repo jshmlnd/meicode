@@ -1,5 +1,6 @@
 import { toggleCompletions } from '../agent/completions'
 import { useChoice } from '../agent/models'
+import { countProblems, useProblems } from '../lsp/problems'
 import { toggleLanguages, useLanguages } from '../lsp/manager'
 import { pickBranch } from '../scm/git'
 import { useStore } from '../store'
@@ -9,6 +10,9 @@ export function StatusBar() {
   const git = useStore((s) => s.git)
   const cursor = useStore((s) => s.cursor)
   const languages = useLanguages()
+  const problems = useProblems()
+  const { errors, warnings } = countProblems(problems)
+  const counted = `${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}`
   const completions = useChoice((s) => s.completionsOn)
   return (
     <footer className="status-bar">
@@ -17,6 +21,11 @@ export function StatusBar() {
           <Icon name="branch" /> {git.branch ?? 'detached'}
           {git.ahead > 0 && ` ↑${git.ahead}`}
           {git.behind > 0 && ` ↓${git.behind}`}
+        </button>
+      )}
+      {languages.seen && (
+        <button title="Show Problems" onClick={() => useStore.getState().showPanel('problems')}>
+          {counted}
         </button>
       )}
       <span className="push">{cursor && `Ln ${cursor.line}, Col ${cursor.column}`}</span>

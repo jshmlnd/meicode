@@ -49,11 +49,14 @@ function limited(lines: string[], max: number, none: string): string {
   return lines.length > max ? [...lines.slice(0, max), `[${lines.length - max} more]`].join('\n') : lines.join('\n')
 }
 
+const SEVERITY = ['error', 'error', 'warning', 'info', 'hint']
+
 async function problems(): Promise<string> {
-  const [{ monaco }, { docFor }] = await Promise.all([import('../monaco/setup'), import('../editor/models')])
-  const lines = monaco.editor.getModelMarkers({}).flatMap((m) => {
-    const doc = docFor(m.resource)
-    return doc ? [`${doc}:${m.startLineNumber}:${m.startColumn}: ${m.message}`] : []
+  const { allProblems } = await import('../lsp/problems')
+  const lines = allProblems().map(({ path, diagnostic: d }) => {
+    const from = [d.source, d.code].filter((x) => x !== undefined).join(' ')
+    const message = typeof d.message === 'string' ? d.message : d.message.value
+    return `${path}:${d.range.start.line + 1}:${d.range.start.character + 1}: ${SEVERITY[d.severity ?? 1]}: ${message}${from && ` (${from})`}`
   })
   return limited(lines, 200, 'No problems.')
 }

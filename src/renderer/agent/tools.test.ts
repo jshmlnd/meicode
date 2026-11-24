@@ -2,6 +2,9 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { useStore } from '../store'
 import { agentTools, type Asked } from './tools'
 
+const found: unknown[] = []
+vi.mock('../lsp/problems', () => ({ allProblems: () => found }))
+
 const calls: string[] = []
 const asked: Asked[] = []
 let reply = 'no'
@@ -153,4 +156,17 @@ test('a question returns the answer', async () => {
 test('a skill comes with its folder and files', async () => {
   expect(await use('load_skill', { name: 'one' })).toBe('Base folder: C:\\packs\\one\nOther files: ref.md\n\nSKILL TEXT')
   expect(await use('read_skill_file', { name: 'one', path: 'ref.md' })).toBe('file ref.md')
+})
+
+test('problems are what the panel shows, of closed files too', async () => {
+  expect(await use('read_problems', {})).toBe('No problems.')
+  const range = { start: { line: 4, character: 2 }, end: { line: 4, character: 5 } }
+  found.push(
+    { path: 'a.ts', diagnostic: { range, severity: 1, source: 'ts', code: 2322, message: 'Type is wrong.' } },
+    { path: 'closed.css', diagnostic: { range, severity: 2, message: 'Unknown property.' } }
+  )
+  expect(await use('read_problems', {})).toBe('a.ts:5:3: error: Type is wrong. (ts 2322)\nclosed.css:5:3: warning: Unknown property.')
+  for (let i = 0; i < 300; i++) found.push(found[0])
+  expect((await use('read_problems', {})).split('\n').length).toBe(201)
+  found.length = 0
 })

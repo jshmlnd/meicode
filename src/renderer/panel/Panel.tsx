@@ -1,4 +1,5 @@
 import { type PanelTab, useStore } from '../store'
+import { countProblems, useProblems } from '../lsp/problems'
 import { Icon } from '../ui/Icon'
 import { DebugConsoleView } from './DebugConsoleView'
 import { OutputView } from './OutputView'
@@ -17,12 +18,14 @@ export function BottomPanel() {
   const panelOpen = useStore((s) => s.panelOpen)
   const showPanel = useStore((s) => s.showPanel)
   const togglePanel = useStore((s) => s.togglePanel)
+  const { errors, warnings } = countProblems(useProblems())
   return (
     <section className="panel column" aria-label="Panel">
       <header className="panel-tabs" role="tablist">
         {TABS.map(([id, title]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => showPanel(id)}>
             {title}
+            {id === 'problems' && errors + warnings > 0 && ` ${errors + warnings}`}
           </button>
         ))}
         <button className="push" aria-label="Close panel" onClick={togglePanel}>
