@@ -110,14 +110,14 @@ class Repo {
     return names.split('\n').map(Number).filter(Boolean).sort((a, b) => b - a)
   }
 
-  private async save(): Promise<string> {
+  private async save(): Promise<Checkpoint> {
     const tree = await this.snapshot()
     const taken = await this.numbers()
     const n = Math.max(Date.now(), (taken[0] ?? 0) + 1)
     await this.out(['update-ref', `${REFS}${n}`, tree, ''])
     const old = taken.slice(KEPT - 1)
     if (old.length > 0) await this.out(['update-ref', '--stdin'], old.map((o) => `delete ${REFS}${o}\n`).join(''))
-    return `git:${n}`
+    return this.at(n, tree)
   }
 
   private async diff(from: string, to: string): Promise<Change[]> {
@@ -135,7 +135,7 @@ class Repo {
     return sha ? this.git.raw(['cat-file', 'blob', sha], { cwd: this.top }) : null
   }
 
-  begin = (): Promise<Checkpoint> => inTurn(this.gitDir, async () => this.get(await this.save()))
+  begin = (): Promise<Checkpoint> => inTurn(this.gitDir, () => this.save())
 
   async list(): Promise<{ id: string; time: number }[]> {
     return (await this.numbers()).map((n) => ({ id: `git:${n}`, time: n }))
@@ -143,11 +143,14 @@ class Repo {
 
   async get(id: string): Promise<Checkpoint> {
     const n = /^git:(\d+)$/.exec(id)?.[1]
-    const known = n && (await this.numbers()).includes(Number(n))
-    if (!known) throw new Error('This checkpoint is gone.')
-    const tree = (await this.out(['rev-parse', `${REFS}${n}`])).trim()
+    const tree = n && (await this.out(['rev-parse', '--verify', '--quiet', `${REFS}${n}`]).catch(() => ''))
+    if (!tree) throw new Error('This checkpoint is gone.')
+    return this.at(Number(n), tree.trim())
+  }
+
+  private at(n: number, tree: string): Checkpoint {
     return {
-      id,
+      id: `git:${n}`,
       touch: async () => {},
       changes: () =>
         inTurn(this.gitDir, async () =>

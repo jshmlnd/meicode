@@ -1,7 +1,9 @@
 import { type FormEvent, useEffect, useState } from 'react'
+import { AnimatedCheckbox } from 'zjkm-ui/animated-checkbox'
 import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
 import { toast } from 'zjkm-ui/toaster'
 import { provider, type ProviderId } from '../../shared/ai'
+import type { Skill } from '../../shared/api'
 import { errorText } from '../errors'
 
 export function Settings() {
@@ -20,8 +22,39 @@ export function Settings() {
         <h3>Keys</h3>
         {providers.filter(({ id }) => provider(id).keyHeader).map((p) => <Key key={p.id} {...p} />)}
         <p className="empty">Keys are encrypted on this computer. Ollama needs none; its address is in settings.json.</p>
+        <Skills />
       </div>
     </ThinScrollbar>
+  )
+}
+
+function Skills() {
+  const [skills, setSkills] = useState<Skill[]>([])
+  const failed = (e: unknown) => void toast('Could not change the skills', { description: errorText(e) })
+  const load = () => window.meicode.skills.list().then(setSkills, failed)
+  useEffect(() => void load(), [])
+  return (
+    <>
+      <h3>Skills</h3>
+      <p className="empty">The agent loads a skill when it fits. Checked skills are part of every request, and of its cost.</p>
+      {skills.map((s) => (
+        <div key={s.name} className="ai-skill" title={s.description}>
+          <AnimatedCheckbox
+            color="var(--accent)"
+            aria-label={s.name}
+            checked={s.alwaysOn}
+            onChange={(e) => {
+              const alwaysOn = e.target.checked
+              setSkills(skills.map((x) => (x.name === s.name ? { ...x, alwaysOn } : x)))
+              window.meicode.skills.setAlwaysOn(s.name, alwaysOn).catch(failed).then(load)
+            }}
+          >
+            {s.name}
+          </AnimatedCheckbox>
+          <small>{s.source === 'bundled' ? '' : s.source === 'user' ? 'yours' : 'this repository'}</small>
+        </div>
+      ))}
+    </>
   )
 }
 

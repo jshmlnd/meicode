@@ -57,7 +57,7 @@
 .item-row:hover { background: var(--bg-hover); }
 :is(.item-row, .flow-side) .zjkm-check { flex: 1; min-width: 0; align-items: flex-start; gap: 8px; }
 .item-row .zjkm-check > span { min-width: 0; overflow-wrap: anywhere; }
-:is(.item-row, .flow-side) .zjkm-check__tick { stroke: var(--on-accent); }
+:is(.item-row, .flow-side, .ai-skill) .zjkm-check__tick { stroke: var(--on-accent); }
 .note-link { flex: 1; min-width: 0; padding: 0; text-align: left; overflow-wrap: anywhere; }
 .item-row .done { color: var(--fg-muted); text-decoration: line-through; }
 .side-bar { background: var(--bg-side); overflow: hidden; }
@@ -174,3 +174,28 @@ button:disabled { opacity: 0.5; cursor: default; }
 .ai-key > span { flex-basis: 100%; }
 .ai-key > input { flex: 1; min-width: 0; }
 .ai-key > small { color: var(--fg-muted); }
+.ai-skill { position: relative; display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.ai-skill small { margin-left: auto; color: var(--fg-muted); }
+.ai-settings .empty { padding: 0 0 8px; }
+.agent-body { flex: 1; height: auto; }
+.agent-chat { min-height: 0; }
+.agent-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent-status { margin: 0; color: var(--fg-muted); }
+.agent-error { margin: 0; color: var(--deleted); overflow-wrap: anywhere; }
+.agent-used { padding: 0 6px; color: var(--fg-muted); font-size: 12px; white-space: nowrap; }
+.agent-tool { padding: 6px 10px; text-align: left; overflow: hidden; }
+.agent-tool > div { min-width: 0; }
+.agent-tool > div > span:first-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent [data-slot='collapsible'] { width: 100%; margin: 0; }
+.agent pre { margin: 0; padding: 6px 8px; max-height: 320px; overflow: auto; font: 12px/1.5 Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* What is approved must be seen whole. */
+.agent pre.agent-command { max-height: none; overflow: visible; background: var(--bg); border-radius: 4px; color: var(--fg-strong); }
+.agent-tasks { margin: 0 8px 8px; }
+.agent-input { flex: none; padding: 0 8px 8px; }
+.agent-tool svg { flex: none; }
+.agent [role='alert'] > :last-child { flex-wrap: wrap; }
+.agent :is(h2, h3) { padding: 0; color: inherit; letter-spacing: normal; text-transform: none; }
+.ai-settings h3 { color: var(--fg-muted); }
+.agent-tasks ul { margin: 0; padding: 0; list-style: none; }
+/* Its frame shows the focus. */
+.agent-input textarea:focus-visible { outline: none; }

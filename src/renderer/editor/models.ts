@@ -156,6 +156,10 @@ export async function diskChanged(key: string): Promise<'reload' | 'keep-and-war
   return action
 }
 
+/** The document Monaco shows under this address, if it is one of the editor's. */
+export const docFor = (uri: Model['uri']): string | undefined =>
+  [...docs].find(([, d]) => d.model.uri.toString() === uri.toString())?.[0]
+
 export function release(key: string): void {
   const doc = docs.get(key)
   if (!doc) return
