@@ -15,7 +15,10 @@ async function statStamp(abs: string): Promise<{ size: number; stamp: string }> 
 export async function readFile(abs: string): Promise<FileContent> {
   const { size, stamp } = await statStamp(abs)
   if (size > MAX_SIZE) return { kind: 'tooLarge', size }
-  const bytes = await read(abs)
+  return decode(await read(abs), stamp)
+}
+
+export function decode(bytes: Buffer, stamp: string): FileContent {
   if (bytes.subarray(0, 8192).includes(0)) return { kind: 'binary' }
   let raw: string
   try {

@@ -19,14 +19,14 @@ export interface ExecResult {
 export function execHost(
   cmd: string,
   args: string[],
-  opts: { cwd: string; input?: string; env?: Record<string, string>; maxBuffer?: number; onStart?: (child: ChildProcess) => void }
+  opts: { cwd: string; input?: string; env?: Record<string, string>; maxBuffer?: number; encoding?: BufferEncoding; onStart?: (child: ChildProcess) => void }
 ): Promise<ExecResult> {
   return new Promise((resolve) => {
     const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', ...opts.env }
     const child = execFile(
       cmd,
       args,
-      { cwd: opts.cwd, env, windowsHide: true, maxBuffer: opts.maxBuffer ?? 256 * 1024 * 1024 },
+      { cwd: opts.cwd, env, windowsHide: true, encoding: opts.encoding ?? 'utf8', maxBuffer: opts.maxBuffer ?? 256 * 1024 * 1024 },
       (error, stdout, stderr) => {
         const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0
         resolve({ code, stdout, stderr: stderr || (error && typeof error.code !== 'number' ? error.message : '') })

@@ -33,6 +33,8 @@ export interface Repo { id: number; name: string; path: string }
 export interface Item { id: number; kind: 'todo' | 'note'; repoId: number | null; text: string; done: boolean } // text: a note's title
 export interface NotesList { repos: Repo[]; current: number | null; items: Item[] } // current: the window's repo
 
+/** path: workspace-relative */
+export interface Change { path: string; status: 'added' | 'modified' | 'deleted' }
 export interface AiRequest {
   id: string // chosen by the page, so it can listen before it asks
   provider: ProviderId

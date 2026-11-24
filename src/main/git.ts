@@ -8,7 +8,11 @@ const ENV = {
   // Messages are matched below, so they must not be translated.
   LC_ALL: 'C.UTF-8',
   // Nobody can see an editor git opens; take its default message instead.
-  GIT_EDITOR: 'true'
+  GIT_EDITOR: 'true',
+  // A folder that only looks like a repo could bring settings that run commands.
+  GIT_CONFIG_COUNT: '1',
+  GIT_CONFIG_KEY_0: 'safe.bareRepository',
+  GIT_CONFIG_VALUE_0: 'explicit'
 }
 
 const editorText = (raw: string) => raw.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n')
@@ -78,6 +82,21 @@ export class Git {
       this.read(['config', '--get', 'remote.origin.url'])
     ])
     return { root: realpathSync.native(top.stdout.trim() || this.root), originId: originId(origin.stdout) }
+  }
+
+  /** Null outside a repo. `prefix` leads from its top to this folder. */
+  async topLevel(): Promise<{ top: string; gitDir: string; prefix: string } | null> {
+    const { code, stdout } = await this.read(['rev-parse', '--show-toplevel', '--absolute-git-dir', '--show-prefix'])
+    const [top, gitDir, prefix] = stdout.split(/\r?\n/)
+    return code === 0 && top && gitDir ? { top, gitDir, prefix: prefix ?? '' } : null
+  }
+
+  /** Output as bytes; throws on failure. */
+  async raw(args: string[], opts: { cwd: string; env?: Record<string, string>; input?: string }): Promise<Buffer> {
+    const result = await execHost('git', args, { ...opts, env: { ...ENV, ...opts.env }, encoding: 'latin1' })
+    const bytes = (text: string) => Buffer.from(text, 'latin1')
+    if (result.code !== 0) throw new Error(bytes(result.stderr || result.stdout).toString().trim())
+    return bytes(result.stdout)
   }
 
   async status(): Promise<GitStatus | null> {
