@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, dialog, ipcMain, shell } from 'electron'
+import { app, ipcMain, shell } from 'electron'
 import type { Eol, Settings } from '../shared/api'
 import * as files from './fs'
 import { Git } from './git'
@@ -13,6 +13,7 @@ import { DEFAULT_SETTINGS, loadSettings, watchSettings } from './settings'
 import {
   allWindows, contextFor, createWindow, openFolderDialog, recentFolders, send, setRoot, type WindowContext
 } from './windows'
+import { ask, commit, registerWorkflowIpc } from './workflow'
 
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 export const currentSettings = (): Settings => loadSettings(settingsFile())
@@ -58,10 +59,7 @@ export function registerIpc(): void {
   })
 
   handle('workspace:reveal', (ctx, rel: string) => shell.showItemInFolder(inside(ctx, rel)))
-  handle('workspace:ask', async (ctx, message: string, buttons: string[]) => {
-    const cancelId = buttons.length - 1
-    return (await dialog.showMessageBox(ctx.win, { type: 'warning', message, buttons, cancelId, noLink: true })).response
-  })
+  handle('workspace:ask', (ctx, message: string, buttons: string[]) => ask(ctx, message, buttons))
 
   handle('settings:get', () => currentSettings())
   handle('settings:readRaw', () => {
@@ -87,7 +85,7 @@ export function registerIpc(): void {
   )
   handle('git:stage', (ctx, paths: string[]) => gitOf(ctx).stage(paths))
   handle('git:unstage', (ctx, paths: string[]) => gitOf(ctx).unstage(paths))
-  handle('git:commit', (ctx, message: string) => gitOf(ctx).commit(message))
+  handle('git:commit', (ctx, message: string) => commit(ctx, message))
   handle('git:cancel', (ctx) => gitOf(ctx).cancel())
   handle('git:branches', (ctx) => gitOf(ctx).branches())
   handle('git:checkout', (ctx, name: string, create: boolean) => gitOf(ctx).checkout(name, create))
@@ -96,6 +94,7 @@ export function registerIpc(): void {
   handle('git:stash', (ctx, action: 'push' | 'pop') => gitOf(ctx).stash(action))
 
   registerNotesIpc()
+  registerWorkflowIpc()
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)

@@ -4,6 +4,7 @@ import type { GitFileStatus } from '../../shared/api'
 import { open } from '../editor/actions'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
+import { finishBranch, startBranch } from '../workflow/actions'
 import { attempt, cancel, isChanged, isConflict, isStaged, popStash, publish, pull, push, report, stash } from './git'
 
 export function ScmView() {
@@ -38,6 +39,14 @@ export function ScmView() {
             {label}
           </button>
         ))}
+      </div>
+      <div className="view-actions">
+        <button disabled={!!busy} onClick={() => void startBranch()}>
+          Start…
+        </button>
+        <button disabled={!!busy} onClick={() => void finishBranch()}>
+          Finish
+        </button>
       </div>
       {needsPublish && (
         <button className="primary publish" disabled={!!busy} onClick={() => void publish()}>

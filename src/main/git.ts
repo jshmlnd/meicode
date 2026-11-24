@@ -154,6 +154,49 @@ export class Git {
     return this.report(this.change(['switch', ...(create ? ['-c'] : []), name]))
   }
 
+  /** Off the local base, or origin's when there is no local one. */
+  async start(branch: string, base: string): Promise<GitResult> {
+    const bad = [branch, base].find((name) => name.startsWith('-'))
+    if (bad) return { ok: false, code: 'failed', output: `${bad} is not a valid branch name` }
+    const local = await this.read(['rev-parse', '--verify', '--quiet', `refs/heads/${base}`])
+    return this.report(this.change(['switch', '-c', branch, '--no-track', local.code === 0 ? base : `origin/${base}`]))
+  }
+
+  /** Whether tracked files have no uncommitted changes. */
+  async isClean(): Promise<boolean> {
+    return (await this.must(this.read(['status', '--porcelain', '--untracked-files=no']))).trim() === ''
+  }
+
+  private async currentBranch(): Promise<string> {
+    return (await this.read(['branch', '--show-current'])).stdout.trim()
+  }
+
+  async cannotFinish(target: string): Promise<string | null> {
+    const branch = await this.currentBranch()
+    if (!branch) return 'You are not on a branch.'
+    if (branch === target) return `You are already on ${target}.`
+    if (target.startsWith('-')) return `${target} is not a valid branch name`
+    return (await this.isClean()) ? null : 'Commit or stash your changes first.'
+  }
+
+  /** Merges the current branch into `target` and stays there. If that fails, everything is as before. */
+  async finish(target: string): Promise<GitResult> {
+    const problem = await this.cannotFinish(target)
+    if (problem) return { ok: false, code: 'failed', output: problem }
+    const branch = await this.currentBranch()
+    const switched = await this.report(this.change(['switch', target]))
+    if (!switched.ok) return switched
+    const merged = await this.report(this.change(['merge', '--no-ff', `refs/heads/${branch}`]))
+    if (merged.ok) return merged
+    const conflicts = (await this.read(['diff', '--name-only', '--diff-filter=U', '-z'])).stdout.split('\0').filter(Boolean)
+    await this.change(['merge', '--abort'])
+    const back = await this.report(this.change(['switch', branch]))
+    if (!back.ok) return { ...back, output: `${merged.output}\nYou are now on ${target}: ${back.output}` }
+    if (conflicts.length === 0) return merged
+    const output = `Merging ${branch} into ${target} conflicts in: ${conflicts.join(', ')}. Nothing was changed. Merge ${target} into ${branch} first.`
+    return { ok: false, code: 'failed', output }
+  }
+
   /** Stops a pull or push that is waiting on a dead network or an unanswered sign-in. */
   cancel(): void {
     if (this.network) killTree(this.network)
