@@ -72,7 +72,7 @@ process.stdin.on('data', (d) => {
     process.stdout.write(out)
   }
 })
-setInterval(() => {}, 1000)
+process.stdin.on('end', () => process.exit())
 `
 function program(dir: string, name: string, version = '7.0.2'): void {
   put(dir, { 'echo.cjs': ECHO })
