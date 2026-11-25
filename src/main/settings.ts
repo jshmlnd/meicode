@@ -10,7 +10,8 @@ export const DEFAULT_SETTINGS: Settings = {
   'ai.ollama.url': 'http://localhost:11434',
   'editor.formatOnSave': false,
   'workbench.colorTheme': null,
-  'workbench.iconTheme': null
+  'workbench.iconTheme': null,
+  'github.clientId': null
 }
 
 const positive = (v: unknown) => typeof v === 'number' && v > 0
@@ -22,6 +23,7 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   'terminal.shell': textOrNull,
   'workbench.colorTheme': textOrNull,
   'workbench.iconTheme': textOrNull,
+  'github.clientId': textOrNull,
   'git.blame.inline': (v) => typeof v === 'boolean',
   'editor.formatOnSave': (v) => typeof v === 'boolean',
   'ai.ollama.url': (v) => typeof v === 'string' && /^https?:\/\/[^/]/.test(v) && URL.canParse(v)

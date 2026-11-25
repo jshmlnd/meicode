@@ -1,14 +1,12 @@
 import { createHash } from 'node:crypto'
 import type { Found } from '../shared/api'
+import { download } from './download'
 import { isExtensionId, isVersion, type Manifest, readManifest } from '../shared/manifest'
 
 const MAX_PACKAGE = 100_000_000
 const MAX_ANSWER = 20_000_000
 export const UNKNOWN = 'Open VSX does not have it.'
 const UNUSABLE = 'Open VSX gave an answer that cannot be used.'
-
-/** An error that says all there is to say. */
-class Said extends Error {}
 
 interface Entry {
   namespace: string
@@ -96,41 +94,10 @@ export class OpenVsx {
   }
 
   private async get(url: string, max: number): Promise<Uint8Array> {
-    const stop = new AbortController()
-    let late = false
-    let timer: NodeJS.Timeout | undefined
-    const wait = () => {
-      clearTimeout(timer)
-      timer = setTimeout(() => {
-        late = true
-        stop.abort()
-      }, this.ms)
-    }
-    wait()
-    try {
-      const response = await this.fetch(url, { signal: stop.signal, credentials: 'omit' })
-      if (response.status === 404) throw new Said(UNKNOWN)
-      if (response.status === 429) throw new Said('Open VSX is busy. Try again in a minute.')
-      if (!response.ok) throw new Said(`Open VSX answered with error ${response.status}.`)
-      const reader = response.body?.getReader()
-      stop.signal.addEventListener('abort', () => void reader?.cancel().catch(() => {}))
-      const chunks: Uint8Array[] = []
-      let size = 0
-      for (let part = await reader?.read(); part && !part.done; part = await reader!.read()) {
-        wait()
-        chunks.push(part.value)
-        size += part.value.length
-        if (size > max) throw new Said('The answer of Open VSX is too large.')
-      }
-      // A cancelled body just ends.
-      if (late) throw new Error()
-      return new Uint8Array(Buffer.concat(chunks, size))
-    } catch (e) {
-      stop.abort()
-      if (e instanceof Said) throw new Error(e.message)
-      throw new Error(late ? 'Open VSX did not answer in time.' : `Could not reach Open VSX. ${(e as Error).message}`)
-    } finally {
-      clearTimeout(timer)
-    }
+    const { status, bytes } = await download(this.fetch, 'Open VSX', url, {}, max, this.ms)
+    if (status === 404) throw new Error(UNKNOWN)
+    if (status === 429) throw new Error('Open VSX is busy. Try again in a minute.')
+    if (status >= 400) throw new Error(`Open VSX answered with error ${status}.`)
+    return bytes
   }
 }

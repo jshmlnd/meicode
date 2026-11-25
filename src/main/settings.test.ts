@@ -20,7 +20,8 @@ test('missing file gives the defaults', () => {
     'ai.ollama.url': 'http://localhost:11434',
     'editor.formatOnSave': false,
     'workbench.colorTheme': null,
-    'workbench.iconTheme': null
+    'workbench.iconTheme': null,
+    'github.clientId': null
   })
 })
 
@@ -43,7 +44,8 @@ test.each([
   '{"ai.ollama.url": 5}',
   '{"editor.formatOnSave": 1}',
   '{"workbench.colorTheme": 5}',
-  '{"workbench.iconTheme": {}}'
+  '{"workbench.iconTheme": {}}',
+  '{"github.clientId": 5}'
 ])('wrongly typed %s falls back to the default', (text) => {
   expect(loadSettings(file(text))).toEqual(DEFAULT_SETTINGS)
 })

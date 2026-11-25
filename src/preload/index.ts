@@ -129,6 +129,15 @@ const api: MeicodeApi = {
     picture: call('extensions:picture'),
     onChange: on('extensions:change')
   },
+  github: {
+    state: call('github:state'),
+    signIn: call('github:signIn'),
+    cancelSignIn: () => ipcRenderer.send('github:cancelSignIn'),
+    signOut: call('github:signOut'),
+    onChange: on('github:change'),
+    overview: call('github:overview'),
+    repos: call('github:repos')
+  },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),

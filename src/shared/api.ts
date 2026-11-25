@@ -1,4 +1,5 @@
 import type { ProviderId } from './ai'
+import type { Issue, Pull, RepoName, RepoRef, Run } from './github'
 import type { Manifest } from './manifest'
 import type { ServerId } from './servers'
 import type { Flow } from './workflow'
@@ -25,6 +26,7 @@ export interface Settings {
   // Names from extensions; null = meicode's own.
   'workbench.colorTheme': string | null
   'workbench.iconTheme': string | null
+  'github.clientId': string | null // of the owner's OAuth App; not a secret
 }
 export interface SearchMatch { path: string; line: number; column: number; preview: string } // 1-based
 export type StatusCode = '.' | 'M' | 'A' | 'D' | 'R' | 'C' | 'U' | '?'
@@ -159,6 +161,13 @@ export interface MeicodeApi {
     file(id: string, path: string): Promise<string>
     picture(id: string, path: string): Promise<string> // a data: URL
     onChange(cb: () => void): Unsubscribe
+  }
+  github: {
+    state(): Promise<{ signedIn: boolean; repo: RepoName | null; configured: boolean }> // nothing ever returns the token
+    signIn(): Promise<{ code: string; url: string }>; cancelSignIn(): void; signOut(): Promise<void>
+    onChange(cb: (error: string | null) => void): Unsubscribe // signed in or out, or why a sign-in of this window failed
+    overview(): Promise<{ login: string; pulls: Pull[]; issues: Issue[]; runs: Run[] }>
+    repos(): Promise<RepoRef[]>
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

@@ -8,6 +8,7 @@ import { registerExtensionsIpc } from './extensions'
 import * as files from './fs'
 import { registerFormatIpc } from './formatters'
 import { Git } from './git'
+import { registerGitHubIpc } from './github'
 import { registerLspIpc } from './lsp'
 import { registerNotesIpc } from './notes'
 import { log } from './output'
@@ -116,6 +117,7 @@ export function registerIpc(): void {
   registerLspIpc()
   registerFormatIpc()
   registerExtensionsIpc()
+  registerGitHubIpc()
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)
