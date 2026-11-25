@@ -84,7 +84,11 @@ export async function readTheme(read: (path: string) => Promise<string>, path: s
     }
   }
   const { colors, tokenColors } = await load(path, 0)
-  return { base: uiTheme, type: uiTheme === 'vs' || uiTheme === 'hc-light' ? 'light' : 'dark', colors, tokenColors, problems }
+  // Some are called dark and are light.
+  const back = colors['editor.background']
+  const light = back ? inkOn(back) === '#000000' : uiTheme === 'vs' || uiTheme === 'hc-light'
+  const base = uiTheme.startsWith('hc') ? (light ? 'hc-light' : 'hc-black') : light ? 'vs' : 'vs-dark'
+  return { base, type: light ? 'light' : 'dark', colors, tokenColors, problems }
 }
 
 const channels = (color: string): number[] => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16))
@@ -109,6 +113,8 @@ export function contrast(a: string, b: string): number {
   return (light! + 0.05) / (dark! + 0.05)
 }
 
+const inkOn = (back: string): string => (contrast('#ffffff', back) > contrast('#000000', back) ? '#ffffff' : '#000000')
+
 /** Per variable of styles.css: its dark color there, its light one, and the theme's names for it. */
 const WINDOW: [variable: string, dark: string, light: string, names: string[]][] = [
   ['--bg', '#1e1c1e', '#ffffff', ['editor.background']],
@@ -131,7 +137,7 @@ const WINDOW: [variable: string, dark: string, light: string, names: string[]][]
 const READABLE: [text: string, least: number, backs: string[]][] = [
   ['--fg', 4.5, ['--bg', '--bg-side', '--bg-raised']],
   ['--fg-muted', 3, ['--bg', '--bg-side']],
-  ['--fg-strong', 4.5, ['--bg', '--bg-side', '--bg-active']],
+  ['--fg-strong', 4.5, ['--bg', '--bg-side', '--bg-hover', '--bg-active']],
   ['--on-accent', 4.5, ['--accent']],
   ['--accent-text', 4.5, ['--bg', '--bg-side']]
 ]
@@ -146,9 +152,11 @@ export function windowColors(theme: Theme): Record<string, string> {
     const taken = variable === '--accent-hover' || variable === '--accent-text' ? (theme.colors['button.background'] ?? theme.colors['focusBorder'] ?? theme.colors['textLink.foreground']) : undefined
     v[variable] = flat(given ?? taken ?? own, v['--bg'] ?? (theme.type === 'light' ? '#ffffff' : '#000000'))
   }
+  // The same text goes on all of these, so none may be dark where the editor is light.
+  const ink = inkOn(v['--bg']!)
+  for (const back of ['--bg-side', '--bg-raised', '--bg-hover', '--bg-active']) if (contrast(ink, v[back]!) < 4.5) v[back] = v['--bg']!
   for (const [text, least, backs] of READABLE) {
-    const worst = (color: string) => Math.min(...backs.map((back) => contrast(color, v[back]!)))
-    if (worst(v[text]!) < least) v[text] = worst('#ffffff') > worst('#000000') ? '#ffffff' : '#000000'
+    if (Math.min(...backs.map((back) => contrast(v[text]!, v[back]!))) < least) v[text] = inkOn(v[backs[0]!]!)
   }
   return v
 }

@@ -5,6 +5,7 @@ import catppuccin from '@shikijs/themes/catppuccin-latte'
 import dracula from '@shikijs/themes/dracula'
 import githubLight from '@shikijs/themes/github-light-default'
 import oneDark from '@shikijs/themes/one-dark-pro'
+import slack from '@shikijs/themes/slack-ochin'
 import solarized from '@shikijs/themes/solarized-light'
 import { expect, test } from 'vitest'
 import { contrast, readTheme, terminalColors, type Theme, windowColors } from './theme'
@@ -20,7 +21,7 @@ const theme = (colors: Record<string, string>, type: 'light' | 'dark' = 'dark'):
 test('colors and rules, from JSON with comments', async () => {
   const t = await read({
     'themes/a.json': `{ // note
-      "colors": { "editor.background": "#ABC", "x": "#12345678", "y": "red", "z": null, "w": "rgb(1,2,3)", "v": "#12", "u": "#abcd" },
+      "colors": { "editor.background": "#124", "x": "#12345678", "y": "red", "z": null, "w": "rgb(1,2,3)", "v": "#12", "u": "#abcd" },
       "tokenColors": [
         { "scope": "comment, string.x ,", "settings": { "foreground": "#FF0000", "fontStyle": "italic  bold" } },
         { "scope": ["a", 3, "b"], "settings": { "fontStyle": "" } },
@@ -31,7 +32,7 @@ test('colors and rules, from JSON with comments', async () => {
   expect(t).toEqual({
     base: 'vs-dark',
     type: 'dark',
-    colors: { 'editor.background': '#aabbcc', x: '#12345678', u: '#aabbccdd' },
+    colors: { 'editor.background': '#112244', x: '#12345678', u: '#aabbccdd' },
     tokenColors: [
       { scope: ['comment', 'string.x'], settings: { foreground: '#ff0000', fontStyle: 'italic bold' } },
       { scope: ['a', 'b'], settings: { fontStyle: '' } },
@@ -88,7 +89,7 @@ test('contrast', () => {
   expect(contrast('#777777', '#ffffff')).toBeCloseTo(4.48, 1)
 })
 
-const known = Object.fromEntries([dracula, oneDark, catppuccin, githubLight, solarized].map((t) => [t.name!, t]))
+const known = Object.fromEntries([dracula, oneDark, catppuccin, githubLight, solarized, slack].map((t) => [t.name!, t]))
 const asTheme = (t: typeof dracula) => readTheme(async () => JSON.stringify(t), 'a.json', t.type === 'light' ? 'vs' : 'vs-dark')
 
 test.each(Object.keys(known))('%s is readable', async (name) => {
@@ -111,8 +112,8 @@ test('an empty theme is meicode itself, or its light form', () => {
 })
 
 test('the first color that exists is taken, and transparency is laid over the background', () => {
-  const v = windowColors(theme({ 'editor.background': '#000000', 'dropdown.background': '#101010', 'list.hoverBackground': '#ffffff80', focusBorder: '#ff0000', 'sideBar.background': '#ffffff00' }))
-  expect(v).toMatchObject({ '--bg': '#000000', '--bg-side': '#000000', '--bg-raised': '#101010', '--bg-hover': '#808080', '--accent': '#ff0000' })
+  const v = windowColors(theme({ 'editor.background': '#000000', 'dropdown.background': '#101010', 'list.hoverBackground': '#ffffff40', focusBorder: '#ff0000', 'sideBar.background': '#ffffff00' }))
+  expect(v).toMatchObject({ '--bg': '#000000', '--bg-side': '#000000', '--bg-raised': '#101010', '--bg-hover': '#404040', '--accent': '#ff0000' })
 })
 
 test('text that cannot be read turns black or white', () => {
@@ -128,4 +129,22 @@ test('terminal colors', () => {
   const light = terminalColors(theme({}, 'light'))
   expect(light.background).toBe('#ffffff')
   for (const name of ['foreground', 'yellow', 'white', 'brightWhite', 'brightYellow', 'green'] as const) expect(contrast(light[name]!, '#ffffff'), name).toBeGreaterThan(2)
+})
+
+test('parts as light as the editor is dark, or the other way round, take its color', async () => {
+  for (const [editor, side, uiTheme] of [['#ffffff', '#252526', 'vs'], ['#ffffff', '#252526', 'vs-dark'], ['#101010', '#fafafa', 'vs-dark'], ['#101010', '#fafafa', 'vs'], ['#777777', '#000000', 'vs-dark']] as const) {
+    const t = await readTheme(async () => JSON.stringify({ colors: { 'editor.background': editor, 'sideBar.background': side, 'editorWidget.background': side, 'list.hoverBackground': side, 'list.inactiveSelectionBackground': side } }), 'a.json', uiTheme)
+    expect(t.type, `${editor} ${uiTheme}`).toBe(editor === '#ffffff' ? 'light' : editor === '#101010' ? 'dark' : t.type)
+    const v = windowColors(t)
+    for (const back of ['--bg', '--bg-side', '--bg-raised', '--bg-active', '--bg-hover']) expect(contrast(v['--fg-strong']!, v[back]!), `${editor} ${uiTheme} ${back}`).toBeGreaterThanOrEqual(4.5)
+    for (const back of ['--bg', '--bg-side', '--bg-raised']) expect(contrast(v['--fg']!, v[back]!), `${editor} ${uiTheme} ${back}`).toBeGreaterThanOrEqual(4.5)
+  }
+})
+
+test('a theme is as light as its editor, whatever it says', async () => {
+  const of = (background: string, uiTheme: 'vs' | 'vs-dark' | 'hc-black' | 'hc-light') => readTheme(async () => JSON.stringify({ colors: { 'editor.background': background } }), 'a.json', uiTheme).then((t) => [t.type, t.base])
+  expect(await of('#ffffff', 'vs-dark')).toEqual(['light', 'vs'])
+  expect(await of('#000000', 'vs')).toEqual(['dark', 'vs-dark'])
+  expect(await of('#ffffff', 'hc-black')).toEqual(['light', 'hc-light'])
+  expect(await of('#000000', 'hc-light')).toEqual(['dark', 'hc-black'])
 })

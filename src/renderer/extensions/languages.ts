@@ -12,18 +12,55 @@ const isObject = (v: unknown): v is Json => !!v && typeof v === 'object' && !Arr
 const object = (v: unknown): Json => (isObject(v) ? v : {})
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v.slice(0, MAX) : [])
 
+const MAX_DEPTH = 200
+const isCommon = (name: string) => name in Object.prototype
+
+/** The highlighter looks names up in plain objects, so one that every object has would reach Object.prototype. */
+function leadsOut(include: string, own: Set<string>): boolean {
+  const at = include.indexOf('#')
+  const name = at < 0 ? '' : include.slice(at + 1)
+  return at === 0 ? isCommon(name) && !own.has(name) : isCommon(at < 0 ? include : include.slice(0, at)) || isCommon(name)
+}
+
+/** The sound parts of a rule; a grammar with one bad rule can make every later grammar fail. */
+function rule(v: unknown, own: Set<string>, depth = 0): Json | null {
+  if (!isObject(v) || depth > MAX_DEPTH) return null
+  const texts = ['name', 'contentName', 'match', 'begin', 'end', 'while', 'include'].filter((k) => typeof v[k] === 'string')
+  return {
+    ...Object.fromEntries(texts.filter((k) => k !== 'include' || !leadsOut(v[k] as string, own)).map((k) => [k, v[k]])),
+    ...(Array.isArray(v['patterns']) ? { patterns: rules(v['patterns'], own, depth) } : {}),
+    ...Object.fromEntries(
+      ['captures', 'beginCaptures', 'endCaptures', 'whileCaptures', 'repository']
+        .filter((k) => v[k] && typeof v[k] === 'object')
+        .map((k) => [k, named(v[k] as object, own, depth)])
+    ),
+    ...(v['applyEndPatternLast'] === undefined ? {} : { applyEndPatternLast: v['applyEndPatternLast'] })
+  }
+}
+const rules = (list: unknown[], own: Set<string>, depth = 0) =>
+  list.map((v) => rule(v, own, depth + 1)).filter((v) => v !== null)
+
+const named = (all: object, own: Set<string>, depth = 0): Json =>
+  Object.fromEntries(
+    Object.entries(all).flatMap(([name, v]) => {
+      const sound = name === '__proto__' ? null : rule(v, own, depth + 1)
+      return sound ? [[name, sound]] : []
+    })
+  )
+
 /** Null if it is no grammar. */
 export function readGrammar(text: string, path: string, given: Contributions['grammars'][number]): LanguageRegistration | null {
   const { patterns, repository = {}, injections, injectionSelector } = object(parseData(text, path))
   if (!Array.isArray(patterns) || !isObject(repository)) return null
   if (injections !== undefined && !isObject(injections)) return null
   if (injectionSelector !== undefined && typeof injectionSelector !== 'string') return null
+  const own = new Set(Object.keys(repository).filter((name) => name !== '__proto__' && isObject(repository[name])))
   return {
     name: given.language ?? given.scopeName,
     scopeName: given.scopeName,
-    patterns,
-    repository,
-    ...(injections ? { injections } : {}),
+    patterns: rules(patterns, own),
+    repository: named(repository, own),
+    ...(injections ? { injections: named(injections, own) } : {}),
     ...(injectionSelector ? { injectionSelector } : {}),
     ...(given.injectTo ? { injectTo: given.injectTo } : {})
   } as LanguageRegistration

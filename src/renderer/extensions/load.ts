@@ -88,7 +88,7 @@ function sync(): void {
     await colorTheme.follow(settings['workbench.colorTheme'], themes(), (t) => t.label)
     await languages()
     await iconTheme.follow(settings['workbench.iconTheme'], iconThemes(), (t) => t.id, String(isLight()))
-  })
+  }).catch((e: unknown) => say(errorText(e)))
 }
 
 async function refresh(): Promise<void> {

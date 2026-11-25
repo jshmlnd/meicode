@@ -181,7 +181,8 @@ export class Extensions {
       await remove(fresh)
       await remove(old)
     }
-    for (const folder of this.foldersOf(manifest.id)) if (!same(folder, target)) await this.discard(folder)
+    // One that is still open somewhere stays, and the newer one counts.
+    for (const folder of this.foldersOf(manifest.id)) if (!same(folder, target)) await this.discard(folder).catch(() => {})
   }
 
   /** Renamed first: either all of it is gone or nothing. */
@@ -210,8 +211,11 @@ export function registerExtensionsIpc(): void {
 
   const handleChange = (channel: string, fn: Parameters<typeof handle>[1]) =>
     handle(channel, async (ctx, ...args) => {
-      await fn(ctx, ...args)
-      allWindows().forEach((w) => send(w, 'extensions:change'))
+      try {
+        await fn(ctx, ...args)
+      } finally {
+        allWindows().forEach((w) => send(w, 'extensions:change'))
+      }
     })
   handleChange('extensions:install', (_ctx, id: string) => extensions().install(id))
   handleChange('extensions:uninstall', (_ctx, id: string) => extensions().uninstall(id))

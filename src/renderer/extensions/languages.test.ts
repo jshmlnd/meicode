@@ -3,7 +3,7 @@ import darkPlus from '@shikijs/themes/dark-plus'
 import ts from '@shikijs/langs/typescript'
 import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test } from 'vitest'
 import { Grammars, readGrammar, readRules } from './languages'
 
 const given = { language: 'vue', scopeName: 'source.vue', path: 'v.json' }
@@ -95,4 +95,61 @@ test('rules: comments, brackets and pairs', () => {
   for (const wrong of [null, 1, 'x', [], {}, { comments: 5, brackets: 'x', autoClosingPairs: {}, surroundingPairs: null }, { comments: { lineComment: 5, blockComment: ['a'] } }]) {
     expect(readRules(wrong), json(wrong)).toEqual({})
   }
+})
+
+const polluted = () => [...Object.keys(Object.prototype), ...['id', '_id', '$self', '$base'].filter((k) => k in {} || k in Object)]
+afterEach(() => {
+  // So one failing test does not take the others with it.
+  for (const key of polluted()) for (const of of [Object.prototype, Object] as Record<string, unknown>[]) delete of[key]
+})
+
+const NAMES = ['__proto__', 'constructor', 'toString', 'hasOwnProperty', 'valueOf']
+test.each(NAMES.flatMap((n) => [`#${n}`, `source.evil#${n}`, `source.ts#${n}`, n, `${n}#x`]))('a grammar that includes %s reaches nothing but itself', async (include) => {
+  const h = await make()
+  const grammars = new Grammars(h, scopes, createJavaScriptRegexEngine({ forgiving: true }))
+  const text = JSON.stringify({ patterns: [{ include }, { begin: 'x', end: 'y', patterns: [{ include }], captures: { 1: { patterns: [{ include }] } } }], repository: { a: { patterns: [{ include }] } }, injections: { 'L:source.evil': { patterns: [{ include }] } } })
+  const grammar = readGrammar(text, 'v.json', { language: 'evil', scopeName: 'source.evil', path: 'v.json' })!
+  await grammars.add(grammar, 'a.b')
+  expect(polluted()).toEqual([])
+  expect(await grammars.add(good('good') as never, 'a.b')).toBeNull()
+  expect(h.codeToTokens('x', { lang: 'good', theme: 'dark-plus' }).tokens[0]![0]!.color).toBe('#C586C0')
+  const fresh = await make()
+  expect(fresh.codeToTokens('const a', { lang: 'typescript', theme: 'dark-plus' }).tokens[0]![0]!.color).toBe('#569CD6')
+})
+
+test('a repository of such names is harmless, and a rule named constructor works', async () => {
+  const own = readGrammar('{"patterns":[{"include":"#constructor"}],"repository":{"constructor":{"match":"x","name":"keyword.control.x"},"__proto__":{"match":"y"}}}', 'v.json', given)!
+  expect(Object.getOwnPropertyNames(own.repository)).toEqual(['constructor'])
+  const h = await make()
+  const grammars = new Grammars(h, scopes, createJavaScriptRegexEngine({ forgiving: true }))
+  expect(await grammars.add(own, 'a.b')).toBeNull()
+  expect(polluted()).toEqual([])
+  expect(h.codeToTokens('x', { lang: 'vue', theme: 'dark-plus' }).tokens[0]![0]!.color).toBe('#C586C0')
+})
+
+test('only the sound parts of a grammar are taken', () => {
+  const g = readGrammar(json({
+    patterns: [null, 5, { match: 'a', name: 5, contentName: {} }, { match: 5 }, { include: 5 }, { begin: 'b', end: 'c', patterns: 'x', captures: { 1: null, 2: 'x', 3: { name: 'ok' } }, applyEndPatternLast: 1 }, { patterns: [{ patterns: [null] }] }],
+    repository: { a: null, b: { patterns: [null] }, c: { match: 'c', repository: { d: null, e: { match: 'e' } } } }
+  }), 'v.json', given)!
+  expect(g.patterns).toEqual([{ match: 'a' }, {}, {}, { begin: 'b', end: 'c', captures: { 3: { name: 'ok' } }, applyEndPatternLast: 1 }, { patterns: [{ patterns: [] }] }])
+  expect(g.repository).toEqual({ b: { patterns: [] }, c: { match: 'c', repository: { e: { match: 'e' } } } })
+})
+
+test('a bad rule that only another grammar uses does not stop the ones after it', async () => {
+  const h = await make()
+  const grammars = new Grammars(h, scopes, createJavaScriptRegexEngine({ forgiving: true }))
+  const read = (scopeName: string, body: object) => readGrammar(json(body), 'v.json', { language: scopeName.split('.')[1]!, scopeName, path: 'v.json' })!
+  await grammars.add(read('s.a', { patterns: [{ match: 'a' }], repository: { bad: { patterns: [null] } } }), 'a.b')
+  await grammars.add(read('s.b', { patterns: [{ include: 's.a#bad' }] }), 'a.b')
+  expect(await grammars.add(read('s.c', { patterns: [{ match: 'x', name: 'keyword.control.x' }] }), 'a.b')).toBeNull()
+  expect(h.codeToTokens('x', { lang: 'c', theme: 'dark-plus' }).tokens[0]![0]!.color).toBe('#C586C0')
+  const inside = readGrammar(json({ injectionSelector: 'L:source.ts', patterns: [{ match: 'const', name: 5 }] }), 'i.json', { scopeName: 'i.ts', path: 'i.json', injectTo: ['source.ts'] })!
+  h.codeToTokens('const a', { lang: 'typescript', theme: 'dark-plus' })
+  expect(await grammars.add(inside, 'a.b')).toBeNull()
+  expect(() => h.codeToTokens('const a', { lang: 'typescript', theme: 'dark-plus' })).not.toThrow()
+})
+
+test('a grammar nested without end is refused, not followed', () => {
+  expect(readGrammar(`{"patterns":${'[{"patterns":'.repeat(3000)}[]${'}]'.repeat(3000)}}`, 'v.json', given)).toBeTruthy()
 })

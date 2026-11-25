@@ -70,3 +70,53 @@ test('names that Windows takes for one: the last one wins; a file that is also a
   expect(() => unpack(vsix({ 'extension/x.json': '1', 'extension/X.json/y.json': '2' }))).toThrow('This package is damaged.')
   expect(names({ 'extension/d.json/': '', 'extension/d.json/e.json': '1' })).toEqual(['d.json/e.json', 'package.json'])
 })
+
+const headers = (zip: Uint8Array) => {
+  const view = new DataView(zip.buffer, zip.byteOffset)
+  return Array.from({ length: zip.length - 4 }, (_, i) => i).filter((i) => view.getUint32(i, true) === 0x02014b50)
+}
+
+test('sizes that are lies do not keep meicode busy', () => {
+  const zip = vsix({ 'extension/a.txt': new Uint8Array(100_000_000) })
+  new DataView(zip.buffer, zip.byteOffset).setUint32(headers(zip)[1]! + 24, 10, true)
+  const start = performance.now()
+  expect(() => unpack(zip)).toThrow('This package is damaged.')
+  expect(performance.now() - start).toBeLessThan(500)
+})
+
+test('entries that share their data are refused', () => {
+  const zip = vsix({ 'extension/a.txt': new Uint8Array(20_000_000) })
+  const at = headers(zip)[1]!
+  const one = zip.slice(at, at + 46 + 'extension/a.txt'.length)
+  const end = zip.slice(at + one.length)
+  const copies = Array.from({ length: 10 }, (_, i) => {
+    const copy = one.slice()
+    copy.set(strToU8(String(i).padStart(3, '0')), 46 + 'extension/'.length)
+    return copy
+  }).map((c) => (c.set(strToU8('.txt'), c.length - 4), c))
+  const bomb = new Uint8Array([...zip.slice(0, at), ...copies.flatMap((c) => [...c]), ...end])
+  const view = new DataView(bomb.buffer)
+  const eocd = bomb.length - 22
+  view.setUint16(eocd + 8, 11, true)
+  view.setUint16(eocd + 10, 11, true)
+  view.setUint32(eocd + 12, eocd - view.getUint32(eocd + 16, true), true)
+  const start = performance.now()
+  expect(() => unpack(bomb)).toThrow('This package is damaged.')
+  expect(performance.now() - start).toBeLessThan(1000)
+})
+
+test('a manifest of megabytes is refused', () => {
+  expect(() => unpack(vsix({}, { ...PACKAGE, description: 'x'.repeat(6_000_000) }))).toThrow('This package is too large.')
+  expect(() => unpack(vsix({ 'extension/package.nls.json': `{"a":"${'x'.repeat(6_000_000)}"}` }))).toThrow('This package is too large.')
+})
+
+test('stored and packed files, a comment at the end, and broken offsets', () => {
+  const packed = zipSync({ 'extension/package.json': strToU8(JSON.stringify(PACKAGE)), 'extension/a.txt': [strToU8('stored'), { level: 0 }], 'extension/b.txt': strToU8('packed'.repeat(100)) }, { comment: 'hello' })
+  const { files } = unpack(packed)
+  expect([...files].slice(1).map(([n, b]) => [n, new TextDecoder().decode(b)])).toEqual([['a.txt', 'stored'], ['b.txt', 'packed'.repeat(100)]])
+  for (const field of [42, 20, 28]) {
+    const broken = packed.slice()
+    new DataView(broken.buffer).setUint32(headers(broken)[0]! + field, 0x7fffffff, true)
+    expect(() => unpack(broken), String(field)).toThrow()
+  }
+})

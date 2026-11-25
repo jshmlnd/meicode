@@ -55,8 +55,9 @@ const object = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArr
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 const string = (v: unknown): string | null => (typeof v === 'string' && v ? v : null)
 const strings = (v: unknown): string[] => list(v).filter((x): x is string => typeof x === 'string').slice(0, MAX)
-const isLanguage = (v: unknown): v is string => typeof v === 'string' && /^[\w.+#-]{1,50}$/.test(v)
-const isScope = (v: unknown): v is string => typeof v === 'string' && /^[\w.+-]{1,100}$/.test(v)
+// Not a name that every object has.
+const isLanguage = (v: unknown): v is string => typeof v === 'string' && /^[\w.+#-]{1,50}$/.test(v) && !(v in Object.prototype)
+const isScope = (v: unknown): v is string => typeof v === 'string' && /^[\w.+-]{1,100}$/.test(v) && !(v in Object.prototype)
 const builtIn = (id: string) => LANGUAGE_IDS.includes(id)
 const unique = (of: string[]) => [...new Set(of)]
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`

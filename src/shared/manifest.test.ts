@@ -136,3 +136,13 @@ test('there is an end to how much one extension brings', () => {
   expect(m.description.length).toBeLessThanOrEqual(1000)
   expect(m.loaded.join().length).toBeLessThan(1000)
 })
+
+test('names that every object has are no names of languages or scopes', () => {
+  for (const name of ['__proto__', 'constructor', 'toString']) {
+    const m = read({
+      languages: [{ id: name, extensions: ['.x'] }], snippets: [{ language: name, path: 's.json' }],
+      grammars: [{ scopeName: name, path: 'g.json' }, { scopeName: 'a', language: name, path: 'g.json' }, { scopeName: 'b', path: 'g.json', injectTo: [name] }]
+    })
+    expect([m.uses.languages, m.uses.snippets, m.uses.grammars], name).toEqual([[], [], [{ scopeName: 'b', path: 'g.json' }]])
+  }
+})

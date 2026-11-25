@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
 import { expect, test } from 'vitest'
@@ -174,4 +174,17 @@ test('hundreds of pictures are quick, whatever else is installed', async () => {
   const start = performance.now()
   for (let i = 0; i < 300; i++) ext.picture('me.thing', 'a.svg')
   expect(performance.now() - start).toBeLessThan(1500)
+})
+
+test('an update counts even when the old version cannot be removed yet', async () => {
+  let version = '1.0.0'
+  const { ext, dir, on } = setup(() => pack(version))
+  await ext.install('me.thing')
+  const open = openSync(join(dir, 'me.thing-1.0.0', 't.json'), 'r')
+  version = '2.0.0'
+  await ext.install('me.thing')
+  closeSync(open)
+  expect(ids(ext)).toEqual(['Me.Thing@2.0.0'])
+  await ext.uninstall('me.thing')
+  expect(on()).toEqual([])
 })
