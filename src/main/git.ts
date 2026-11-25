@@ -28,7 +28,7 @@ const ENV = {
   ...config(SAFE)
 }
 /** For what the owner did not ask for: no hook runs. */
-const QUIET = { ...ENV, ...config({ ...SAFE, 'core.hooksPath': '/dev/null' }) }
+export const QUIET = { ...ENV, ...config({ ...SAFE, 'core.hooksPath': '/dev/null' }) }
 
 const editorText = (raw: string) => raw.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n')
 
@@ -160,6 +160,43 @@ export class Git {
   async show(ref: 'HEAD' | 'INDEX', rel: string): Promise<string | null> {
     const raw = await this.blob(ref, rel)
     return raw === null ? null : editorText(raw)
+  }
+
+  /** A file as it was in a commit. */
+  async showAt(commit: string, rel: string): Promise<string | null> {
+    if (!/^[0-9a-f]{40,64}$/.test(commit)) throw new Error('Not a commit.')
+    const { code, stdout } = await this.read(['show', `${commit}:./${rel}`])
+    return code === 0 ? editorText(stdout) : null
+  }
+
+  async commitOf(ref: string): Promise<string | null> {
+    const { code, stdout } = await this.read(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
+    return code === 0 ? stdout.trim() : null
+  }
+
+  /** Of a local branch, or a remote one like origin/main. */
+  async branchCommit(name: string): Promise<string | null> {
+    // As git itself limits names; anything else would be read as an expression.
+    if (typeof name !== 'string' || !name || /[\s~^:?*[\\]|\.\.|@\{|^-/.test(name)) return null
+    return (await this.commitOf(`refs/heads/${name}`)) ?? (await this.commitOf(`refs/remotes/${name}`))
+  }
+
+  async emptyTree(): Promise<string> {
+    return (await this.raw(['hash-object', '-t', 'tree', '--stdin'], { cwd: this.root, input: '' })).toString().trim()
+  }
+
+  async allBranches(): Promise<string[]> {
+    const out = await this.must(this.read(['for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes']))
+    return out
+      .split(/\r?\n/)
+      .filter((ref) => ref && !ref.endsWith('/HEAD'))
+      .map((ref) => ref.replace(/^refs\/(heads|remotes)\//, ''))
+  }
+
+  /** origin's main branch, as origin/main. */
+  async defaultRemoteBranch(): Promise<string | null> {
+    const { code, stdout } = await this.read(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'])
+    return code === 0 ? stdout.trim() : null
   }
 
   /** Replaces a file's staged content, keeping its line endings, BOM and mode. `expected` is the text it replaces. */

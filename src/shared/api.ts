@@ -1,4 +1,5 @@
 import type { ProviderId } from './ai'
+import type { ReviewFile } from './diff'
 import type { Issue, NewPull, Pull, PullDraft, RepoName, RepoRef, Run } from './github'
 import type { Manifest } from './manifest'
 import type { ServerId } from './servers'
@@ -41,6 +42,9 @@ export interface Repo { id: number; name: string; path: string }
 export interface Item { id: number; kind: 'todo' | 'note'; repoId: number | null; text: string; done: boolean } // text: a note's title
 export interface NotesList { repos: Repo[]; current: number | null; items: Item[] } // current: the window's repo
 
+export type ReviewScope = { kind: 'working' } | { kind: 'branch'; branch: string; base: string }
+/** base, head: commits. Without a head: the files on disk. */
+export interface ReviewDiff { base: string; head: string | null; files: ReviewFile[] }
 /** path: workspace-relative */
 export interface Change { path: string; status: 'added' | 'modified' | 'deleted' }
 export interface Skill { name: string; description: string; source: 'bundled' | 'user' | 'repo'; alwaysOn: boolean }
@@ -170,6 +174,12 @@ export interface MeicodeApi {
     repos(): Promise<RepoRef[]>
     draftPull(): Promise<PullDraft>
     createPull(p: NewPull): Promise<GitResult>
+    clone(typed: string): Promise<GitResult>; cancelClone(): void // asks for the folder
+  }
+  review: {
+    choices(): Promise<{ branch: string | null; base: string | null; branches: string[] }>
+    diff(scope: ReviewScope): Promise<ReviewDiff>
+    show(commit: string, path: string): Promise<string | null>
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

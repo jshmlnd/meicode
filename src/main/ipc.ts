@@ -5,6 +5,7 @@ import type { Eol, Settings } from '../shared/api'
 import { registerAgentIpc } from './agent'
 import { registerAiIpc } from './ai'
 import { registerExtensionsIpc } from './extensions'
+import { registerCloneIpc } from './clone'
 import * as files from './fs'
 import { registerFormatIpc } from './formatters'
 import { Git } from './git'
@@ -13,6 +14,7 @@ import { registerLspIpc } from './lsp'
 import { registerNotesIpc } from './notes'
 import { log } from './output'
 import { createPty, registerPtyEvents } from './pty'
+import { registerReviewIpc } from './review'
 import { registerSkillsIpc } from './skills'
 import { canonicalRel, resolveInWorkspace } from './paths'
 import { listFiles, searchText } from './search'
@@ -118,6 +120,8 @@ export function registerIpc(): void {
   registerFormatIpc()
   registerExtensionsIpc()
   registerGitHubIpc()
+  registerCloneIpc()
+  registerReviewIpc()
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type ElectronApplication, expect as baseExpect, type Page, test } from '@playwright/test'
@@ -340,6 +340,46 @@ test('Finish stops before the push when a step fails or the branch changes, and 
   const asked = await answers(app, 0)
   expect(await finish()).toMatchObject({ ok: true })
   expect((await asked())[0]!.buttons).toEqual(['Merge', 'Cancel'])
+  await app.close()
+  hub.close()
+})
+
+test('clone from the list and by typing, and open it here or in a new window', async () => {
+  const hub = await fakeGitHub({ repos: [{ full_name: 'o/r', private: true, description: 'Mine' }] })
+  const { bare } = repoOnGitHub({ 'hello.txt': 'hi\n' })
+  const config = join(mkdtempSync(join(tmpdir(), 'meicode-config-')), 'gitconfig')
+  writeFileSync(config, `[url "${bare.replaceAll('\\', '/')}"]\n\tinsteadOf = https://github.com/o/r.git\n\tinsteadOf = https://example.test/x/other.git\n`)
+  const { app, page } = await launch(undefined, profileDir(), { ...hub.env, GIT_CONFIG_GLOBAL: config })
+  await signIn(page, hub)
+  const parent = mkdtempSync(join(tmpdir(), 'meicode-clones-'))
+  const folder = (path: string | null) =>
+    app.evaluate(({ dialog }, path) => void (dialog.showOpenDialog = (async () => ({ canceled: !path, filePaths: path ? [path] : [] })) as never), path)
+  const choose = async (label: string | RegExp, typed?: string) => {
+    await page.getByRole('button', { name: 'Clone Repository…' }).click()
+    if (typed) await page.getByPlaceholder(/Clone a repository|Type owner/).fill(typed)
+    await page.getByRole('option', { name: label }).first().click()
+  }
+  await folder(null)
+  await choose(/o\/r.*private/)
+  await page.waitForTimeout(400)
+  await folder(parent)
+  await choose('Clone "file:///c:/x"', 'file:///c:/x')
+  await expect(page.getByText('cannot be cloned')).toBeVisible()
+
+  await answers(app, 1)
+  const opened = app.waitForEvent('window')
+  await choose(/o\/r/)
+  const second = await opened
+  await expect(second.getByRole('treeitem', { name: 'hello.txt' })).toBeVisible()
+  expect(await second.evaluate(() => window.meicode.lsp.trusted())).toBeNull()
+  expect(git(join(parent, 'r'), 'remote', 'get-url', 'origin')).toBe('https://github.com/o/r.git')
+
+  await choose(/o\/r/)
+  await expect(page.getByText('already exists')).toBeVisible()
+  await answers(app, 0)
+  await choose('Clone "https://example.test/x/other.git"', 'https://example.test/x/other.git')
+  await expect(page.getByRole('treeitem', { name: 'hello.txt' })).toBeVisible()
+  expect(existsSync(join(parent, 'other', 'hello.txt'))).toBe(true)
   await app.close()
   hub.close()
 })

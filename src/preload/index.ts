@@ -138,7 +138,14 @@ const api: MeicodeApi = {
     overview: call('github:overview'),
     repos: call('github:repos'),
     draftPull: call('github:draftPull'),
-    createPull: call('github:createPull')
+    createPull: call('github:createPull'),
+    clone: call('github:clone'),
+    cancelClone: () => ipcRenderer.send('github:cancelClone')
+  },
+  review: {
+    choices: call('review:choices'),
+    diff: call('review:diff'),
+    show: call('review:show')
   },
   pty: {
     create: call('pty:create'),

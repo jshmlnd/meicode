@@ -11,10 +11,11 @@ interface GitHubState extends State {
   overview: Overview | null
   error: string | null
   busy: boolean
+  cloning: boolean
 }
 
 export const useGitHub = create<GitHubState>()(() => ({
-  signedIn: false, repo: null, configured: false, signing: null, overview: null, error: null, busy: false
+  signedIn: false, repo: null, configured: false, signing: null, overview: null, error: null, busy: false, cloning: false
 }))
 const { setState: set, getState: get } = useGitHub
 

@@ -5,6 +5,7 @@ import { closeActive, cycle, open, saveActive, split, togglePreview } from './ed
 import { formatActive } from './editor/format'
 import { installFile } from './extensions/ExtensionsView'
 import { pickColorTheme, pickIconTheme } from './extensions/load'
+import { cancelClone, pickClone } from './github/clone'
 import { revealActive } from './explorer/Explorer'
 import { restartServers } from './lsp/manager'
 import { quickOpen, showCommands } from './palette/Palette'
@@ -47,6 +48,8 @@ export function registerDefaultCommands(): () => void {
     { id: 'git.push', title: 'Git: Push', run: () => void push() },
     { id: 'git.publish', title: 'Git: Publish Branch', run: () => void publish() },
     { id: 'git.stash', title: 'Git: Stash', run: () => void stash() },
+    { id: 'git.clone', title: 'Git: Clone…', run: () => void pickClone() },
+    { id: 'git.cancelClone', title: 'Git: Cancel Clone', run: cancelClone },
     { id: 'git.popStash', title: 'Git: Pop Stash', run: () => void popStash() },
     { id: 'workflow.open', title: 'Workflow: Open', run: openWorkflow },
     { id: 'workflow.start', title: 'Workflow: Start Branch…', run: () => void startBranch() },
