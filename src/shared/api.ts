@@ -1,5 +1,5 @@
 import type { ProviderId } from './ai'
-import type { Issue, Pull, RepoName, RepoRef, Run } from './github'
+import type { Issue, NewPull, Pull, PullDraft, RepoName, RepoRef, Run } from './github'
 import type { Manifest } from './manifest'
 import type { ServerId } from './servers'
 import type { Flow } from './workflow'
@@ -34,7 +34,7 @@ export interface GitFileStatus { path: string; index: StatusCode; worktree: Stat
 export interface GitStatus { head: string | null; branch: string | null; upstream: string | null; ahead: number; behind: number; files: GitFileStatus[] }
 export interface BlameLine { line: number; sha: string; author: string; authorTime: number; summary: string } // line 1-based
 export type GitResult =
-  | { ok: true; output: string; warnings?: string[] }
+  | { ok: true; output: string; warnings?: string[]; url?: string } // url: the pull request that was opened
   | { ok: false; code: 'noUpstream' | 'failed' | 'cancelled'; output: string }
 /** Where an item was written. `name` is the folder's name. */
 export interface Repo { id: number; name: string; path: string }
@@ -168,6 +168,8 @@ export interface MeicodeApi {
     onChange(cb: (error: string | null) => void): Unsubscribe // signed in or out, or why a sign-in of this window failed
     overview(): Promise<{ login: string; pulls: Pull[]; issues: Issue[]; runs: Run[] }>
     repos(): Promise<RepoRef[]>
+    draftPull(): Promise<PullDraft>
+    createPull(p: NewPull): Promise<GitResult>
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

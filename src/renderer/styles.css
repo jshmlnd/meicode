@@ -128,6 +128,9 @@ kbd { font: inherit; color: var(--fg-muted); }
 .github-row { display: block; width: 100%; padding: 3px 12px; border-radius: 0; text-align: left; }
 .github-row > span, .github-row > small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .github-row small { color: var(--fg-muted); }
+.github-into { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.github-into select { flex: 1; min-width: 0; }
+.github-into input { accent-color: var(--accent); }
 .run-ok { color: var(--added); }
 .run-failed { color: var(--deleted); }
 .run-running { color: var(--modified); }

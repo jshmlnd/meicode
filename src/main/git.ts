@@ -233,6 +233,24 @@ export class Git {
     return (await this.read(['branch', '--show-current'])).stdout.trim()
   }
 
+  /** Where the current branch is pushed to. */
+  async upstream(): Promise<{ remote: string; branch: string } | null> {
+    const branch = await this.currentBranch()
+    if (!branch) return null
+    const format = '--format=%(upstream:remotename)%0a%(upstream:remoteref)'
+    const [remote, ref] = (await this.must(this.read(['for-each-ref', format, `refs/heads/${branch}`]))).split(/\r?\n/)
+    return remote && ref ? { remote, branch: ref.replace('refs/heads/', '') } : null
+  }
+
+  /** The subjects of the commits that are here and not on `base`, newest first; as origin has it, if it does. */
+  async subjects(base: string): Promise<string[]> {
+    const refs = [`refs/remotes/origin/${base}`, `refs/heads/${base}`]
+    const found = await Promise.all(refs.map((ref) => this.read(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])))
+    const commit = found.find((r) => r.code === 0)?.stdout.trim()
+    if (!commit) throw new Error(`There is no branch ${base} here.`)
+    return (await this.must(this.read(['log', '--format=%s', '-n', '50', `${commit}..HEAD`, '--']))).split(/\r?\n/).filter(Boolean)
+  }
+
   async cannotFinish(target: string): Promise<string | null> {
     const branch = await this.currentBranch()
     if (!branch) return 'You are not on a branch.'

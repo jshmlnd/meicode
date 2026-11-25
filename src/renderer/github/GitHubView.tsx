@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
 import type { Run } from '../../shared/github'
 import { open } from '../editor/actions'
 import { useStore } from '../store'
+import { CreatePull } from './CreatePull'
 import { cancelSignIn, refreshGitHub, signIn, useGitHub } from './github'
 
 /** In the owner's browser. */
@@ -13,6 +14,7 @@ const STATES: Record<Run['state'], string> = { running: 'Running', ok: 'Passed',
 export function GitHubView() {
   const { signedIn, repo, configured, signing, overview, error, busy } = useGitHub()
   const branch = useStore((s) => s.git?.branch)
+  const [creating, setCreating] = useState(false)
   const problem = error && (
     <p className="agent-error github-note" role="alert">
       {error}
@@ -39,6 +41,12 @@ export function GitHubView() {
       {problem}
       {!repo && <p className="empty">The remote origin is not on github.com.</p>}
       {repo && !overview && busy && <p className="empty">Loading…</p>}
+      {repo && branch && !creating && (
+        <button className="primary publish" onClick={() => setCreating(true)}>
+          Create Pull Request…
+        </button>
+      )}
+      {repo && creating && <CreatePull key={branch} onDone={() => setCreating(false)} />}
       {overview && (
         <ThinScrollbar label="GitHub" className="fill">
           <List title="Pull Requests" none="No open pull requests">

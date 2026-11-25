@@ -136,7 +136,9 @@ const api: MeicodeApi = {
     signOut: call('github:signOut'),
     onChange: on('github:change'),
     overview: call('github:overview'),
-    repos: call('github:repos')
+    repos: call('github:repos'),
+    draftPull: call('github:draftPull'),
+    createPull: call('github:createPull')
   },
   pty: {
     create: call('pty:create'),

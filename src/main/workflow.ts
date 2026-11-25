@@ -2,8 +2,10 @@ import { realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { dialog } from 'electron'
 import type { GitResult } from '../shared/api'
-import { branchOf, type Flow, parseFlow, type Step, stepsFor, WORKFLOW_FILE } from '../shared/workflow'
+import type { NewPull, PullDraft } from '../shared/github'
+import { branchOf, type Flow, parseFlow, type Step, stepsFor, targetsOf, WORKFLOW_FILE } from '../shared/workflow'
 import * as files from './fs'
+import { github, repoOn, requireRepo, signedIn } from './github'
 import { gitOf, handle, rootOf } from './ipc'
 import { repoOf, store } from './notes'
 import { restage, runInTerminal } from './steps'
@@ -127,20 +129,79 @@ export async function push(ctx: WindowContext, setUpstream: boolean): Promise<Gi
   return passed.stop ?? withWarnings(await gitOf(ctx).push(setUpstream), passed.warnings)
 }
 
+const failed = (output: string): GitResult => ({ ok: false, code: 'failed', output })
+
+/** What a pull request of the current branch into `base` could say. */
+async function pullText(ctx: WindowContext, branch: string, base: string): Promise<{ title: string; body: string }> {
+  const subjects = await gitOf(ctx).subjects(base).catch((): string[] => [])
+  if (subjects.length === 1) return { title: subjects[0]!, body: '' }
+  return { title: branch, body: subjects.map((s) => `- ${s}`).join('\n') }
+}
+
+async function draftPull(ctx: WindowContext): Promise<PullDraft> {
+  const repo = await requireRepo(ctx)
+  const git = gitOf(ctx)
+  const [status, branches, flow, usual] = await Promise.all([
+    git.status(), git.branches(), loadFlow(ctx).catch(() => null), github.defaultBranch(repo)
+  ])
+  const branch = status?.branch
+  if (!branch) throw new Error('You are not on a branch.')
+  const entry = flow && branchOf(flow, branch)
+  const targets = entry ? targetsOf(flow, entry.name).filter((t) => !t.includes('*')) : []
+  const bases = [...new Set([...targets, usual, ...branches.map((b) => b.name)])].filter((b) => b && b !== branch)
+  const base = bases[0] ?? ''
+  return { ...(await pullText(ctx, branch, base)), base, bases }
+}
+
+/** Pushes the current branch, with the push steps, and opens a pull request of it; or finds the one that is open. */
+async function openPull(ctx: WindowContext, p: NewPull): Promise<GitResult> {
+  const repo = await requireRepo(ctx)
+  const git = gitOf(ctx)
+  const branch = (await git.status())?.branch
+  if (!branch) return failed('You are not on a branch.')
+  if (branch === p.base) return failed(`You are on ${p.base}.`)
+  if (!p.title.trim()) return failed('A pull request needs a title.')
+  const before = await git.upstream()
+  if (before && before.remote !== 'origin') return failed(`${branch} is pushed to ${before.remote}, not to origin.`)
+  const open = (await github.pulls(repo, before?.branch ?? branch)).find((other) => other.base === p.base)
+  // It may just not have been fetched; GitHub says if it is not there.
+  const subjects = await git.subjects(p.base).catch(() => null)
+  if (subjects?.length === 0) return failed(`${branch} has nothing that is not on ${p.base}.`)
+  const pushed = await push(ctx, !before)
+  if (!pushed.ok) return pushed
+  const switched = await switchedFrom(ctx, branch)
+  if (switched) return switched
+  if (open) return { ...pushed, url: open.url }
+  try {
+    const head = (await git.upstream())?.branch ?? branch
+    return { ...pushed, url: (await github.createPull(repo, { ...p, title: p.title.trim(), head })).url }
+  } catch (e) {
+    return failed(`${branch} was pushed, but no pull request was opened. ${(e as Error).message}`)
+  }
+}
+
 async function finish(ctx: WindowContext, target: string): Promise<GitResult> {
   const git = gitOf(ctx)
   const problem = await git.cannotFinish(target)
-  if (problem) return { ok: false, code: 'failed', output: problem }
+  if (problem) return failed(problem)
   const flow = await loadFlow(ctx)
   const { branch } = (await git.status())!
-  const answer = await ask(
-    ctx, `Merge ${branch} into ${target}?`, ['Merge', 'Cancel'], 'This happens on your computer. Nothing is pushed.'
-  )
-  if (answer !== 0) return CANCELLED
+  const canPull = signedIn() && (await repoOn(ctx)) !== null
+  const answer = canPull
+    ? await ask(
+        ctx, `Finish ${branch} into ${target}?`, ['Open Pull Request', 'Merge Here', 'Cancel'],
+        'A pull request pushes the branch to GitHub. Merging happens on your computer, and nothing is pushed.'
+      )
+    : (await ask(ctx, `Merge ${branch} into ${target}?`, ['Merge', 'Cancel'], 'This happens on your computer. Nothing is pushed.')) + 1
+  if (answer === 2) return CANCELLED
   const passed = await passSteps(ctx, flow ? stepsFor(flow, 'merge', target) : [])
   const stop = passed.stop ?? (await switchedFrom(ctx, branch))
   if (stop) return stop
-  if (!(await git.isClean())) return { ok: false, code: 'failed', output: 'The steps changed files. Commit them, then finish again.' }
+  if (!(await git.isClean())) return failed('The steps changed files. Commit them, then finish again.')
+  if (answer === 0) {
+    const opened = await openPull(ctx, { ...(await pullText(ctx, branch!, target)), base: target, draft: false })
+    return opened.ok ? { ...opened, warnings: [...(passed.warnings ?? []), ...(opened.warnings ?? [])] } : opened
+  }
   return withWarnings(await git.finish(target), passed.warnings)
 }
 
@@ -154,5 +215,7 @@ export function registerWorkflowIpc(): void {
     )
   })
   handle('workflow:start', (ctx, branch: string, base: string) => gitOf(ctx).start(branch, base))
+  handle('github:draftPull', (ctx) => draftPull(ctx))
+  handle('github:createPull', (ctx, p: NewPull) => openPull(ctx, p))
   handle('workflow:finish', (ctx, target: string) => finish(ctx, target))
 }

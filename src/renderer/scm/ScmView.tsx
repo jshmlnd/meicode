@@ -67,7 +67,7 @@ export function ScmView() {
         <button className="primary" disabled={!canCommit} onClick={() => void commit()}>
           {busy ? `${busy}…` : 'Commit'}
         </button>
-        {['Pull', 'Push', 'Publish', 'Commit', 'Finish'].includes(busy ?? '') && <button onClick={cancel}>Cancel {busy}</button>}
+        {['Pull', 'Push', 'Publish', 'Commit', 'Finish', 'Open Pull Request'].includes(busy ?? '') && <button onClick={cancel}>Cancel {busy}</button>}
       </div>
       <ThinScrollbar label="Changes" className="fill">
         {conflicts.length > 0 && (

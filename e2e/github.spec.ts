@@ -184,3 +184,162 @@ test('without a folder, a repo or GitHub it says so', async () => {
   expect(hub.paths().filter((p) => p.includes('/repos/o/r'))).toEqual([])
   hub.close()
 })
+
+/** What the main process asked, and the answers it gets. */
+async function answers(app: ElectronApplication, ...list: number[]) {
+  await app.evaluate(({ dialog }, list) => {
+    const asked: { message: string; buttons: string[] }[] = ((globalThis as { asked?: object[] }).asked = []) as never
+    dialog.showMessageBox = (async (_w: unknown, o: { message: string; buttons: string[]; cancelId: number }) => {
+      asked.push({ message: o.message, buttons: o.buttons })
+      return { response: list.shift() ?? o.cancelId }
+    }) as never
+  }, list)
+  return () => app.evaluate(() => (globalThis as { asked?: { message: string; buttons: string[] }[] }).asked!)
+}
+const commit = (repo: string, file: string, message: string) => {
+  writeFileSync(join(repo, file), message)
+  git(repo, 'add', '-A')
+  git(repo, 'commit', '-q', '-m', message)
+}
+const remote = (bare: string, ref: string) => {
+  try {
+    return git(bare, 'rev-parse', '--verify', '-q', ref)
+  } catch {
+    return ''
+  }
+}
+const FLOW = (steps: object[] = []) => ({
+  branches: [{ name: 'main', protected: true }, { name: 'feature/*', protected: false }],
+  edges: [{ from: 'feature/*', to: 'main' }], steps
+})
+
+test('create a pull request of a branch that is not pushed yet, and find it again', async () => {
+  const hub = await fakeGitHub()
+  const { repo, bare } = repoOnGitHub()
+  git(repo, 'switch', '-q', '-c', 'feat')
+  commit(repo, 'b.txt', 'Add b')
+  const { app, page } = await launch(repo, profileDir(), hub.env)
+  const links = await watchLinks(app)
+  await signIn(page, hub)
+  await show(page)
+  await view(page).getByRole('button', { name: 'Create Pull Request…' }).click()
+  const title = view(page).getByRole('textbox', { name: 'Title' })
+  await expect(title).toHaveValue('Add b')
+  await expect(view(page).getByRole('combobox', { name: 'Into' })).toHaveValue('main')
+  await title.fill('Add the file b')
+  await view(page).getByRole('textbox', { name: 'Text' }).fill('Because.\n\nReally "so".')
+  await view(page).getByRole('checkbox', { name: 'Draft' }).check()
+  await view(page).getByRole('button', { name: 'Create', exact: true }).click()
+  await expect.poll(links).toEqual([`${hub.url}/o/r/pull/100`])
+  expect(remote(bare, 'feat')).toBe(git(repo, 'rev-parse', 'HEAD'))
+  const made = hub.requests.filter((r) => r.method === 'POST' && r.path === '/repos/o/r/pulls')
+  expect(made.map((r) => r.body)).toEqual([{ title: 'Add the file b', body: 'Because.\n\nReally "so".', base: 'main', draft: true, head: 'o:feat' }])
+  await expect(view(page).getByRole('region', { name: 'Pull Requests' })).toContainText('Add the file b')
+
+  commit(repo, 'c.txt', 'Add c')
+  await view(page).getByRole('button', { name: 'Create Pull Request…' }).click()
+  await view(page).getByRole('button', { name: 'Create', exact: true }).click()
+  await expect.poll(links).toHaveLength(2)
+  expect((await links())[1]).toBe(`${hub.url}/o/r/pull/100`)
+  expect(remote(bare, 'feat')).toBe(git(repo, 'rev-parse', 'HEAD'))
+  expect(hub.requests.filter((r) => r.method === 'POST' && r.path === '/repos/o/r/pulls')).toHaveLength(1)
+  await app.close()
+  hub.close()
+})
+
+test('a pull request that cannot be created says why and leaves nothing half done', async () => {
+  const hub = await fakeGitHub()
+  const { repo, bare } = repoOnGitHub()
+  git(repo, 'switch', '-q', '-c', 'feat')
+  const { app, page } = await launch(repo, profileDir(), hub.env)
+  await signIn(page, hub)
+  await show(page)
+  await page.evaluate(() => window.meicode.git.status())
+  const create = (p: object) => page.evaluate((p) => window.meicode.github.createPull({ title: 'T', body: '', base: 'main', draft: false, ...p }), p)
+  const says = async (p: object, output: RegExp) => {
+    expect(await create(p)).toMatchObject({ ok: false, output: expect.stringMatching(output) })
+    expect(hub.state.pulls).toEqual([])
+  }
+  await says({}, /feat has nothing that is not on main/)
+  expect(remote(bare, 'feat')).toBe('')
+  commit(repo, 'b.txt', 'Add b')
+  await says({ title: '  ' }, /needs a title/)
+  await says({ base: 'feat' }, /You are on feat/)
+  expect(remote(bare, 'feat')).toBe('')
+  writeFileSync(join(bare, 'hooks', 'pre-receive'), '#!/bin/sh\necho "not today" >&2\nexit 1\n')
+  await says({}, /not today/)
+  writeFileSync(join(bare, 'hooks', 'pre-receive'), '#!/bin/sh\nexit 0\n')
+  await says({ base: 'nowhere' }, /feat was pushed, but no pull request was opened. Validation Failed: base is invalid/)
+  hub.answers['/repos/o/r/pulls'] = (res) => res.writeHead(503).end()
+  await expect(create({}).catch((e: Error) => e.message)).resolves.toContain('GitHub answered with error 503.')
+  delete hub.answers['/repos/o/r/pulls']
+  git(repo, 'switch', '-q', '--detach')
+  await says({}, /You are not on a branch/)
+  await app.close()
+  hub.close()
+})
+
+test('Finish opens a pull request, after the steps', async () => {
+  const hub = await fakeGitHub()
+  const steps = [{ on: 'merge', into: 'main', run: 'echo merged>merge.log', required: true }, { on: 'push', run: 'echo pushed>push.log', required: true }]
+  const { repo, bare } = repoOnGitHub({ '.meicode/workflow.json': JSON.stringify(FLOW(steps)), '.gitignore': '*.log\n' })
+  git(repo, 'switch', '-q', '-c', 'feature/x')
+  commit(repo, 'b.txt', 'One')
+  commit(repo, 'c.txt', 'Two')
+  const { app, page } = await launch(repo, profileDir(), hub.env)
+  const links = await watchLinks(app)
+  await signIn(page, hub)
+  const asked = await answers(app, 0, 0, 0)
+  const finish = () => page.evaluate(() => window.meicode.workflow.finish('main'))
+  expect(await finish()).toMatchObject({ ok: true, url: `${hub.url}/o/r/pull/100` })
+  expect((await asked())[0]).toEqual({ message: 'Finish feature/x into main?', buttons: ['Open Pull Request', 'Merge Here', 'Cancel'] })
+  expect(readFileSync(join(repo, 'merge.log'), 'utf8') + readFileSync(join(repo, 'push.log'), 'utf8')).toContain('merged')
+  expect(hub.requests.find((r) => r.method === 'POST' && r.path === '/repos/o/r/pulls')!.body).toEqual({ title: 'feature/x', body: '- Two\n- One', base: 'main', draft: false, head: 'o:feature/x' })
+  expect(remote(bare, 'feature/x')).toBe(git(repo, 'rev-parse', 'HEAD'))
+  expect(git(repo, 'branch', '--show-current')).toBe('feature/x')
+
+  await answers(app, 2)
+  expect(await finish()).toMatchObject({ ok: false, code: 'cancelled' })
+  writeFileSync(join(repo, 'b.txt'), 'unsaved work')
+  expect(await finish()).toMatchObject({ ok: false, output: 'Commit or stash your changes first.' })
+  git(repo, 'checkout', '-q', '.')
+  await answers(app, 1)
+  expect(await finish()).toMatchObject({ ok: true })
+  expect(git(repo, 'branch', '--show-current')).toBe('main')
+  expect(git(repo, 'log', '-1', '--format=%s')).toBe("Merge branch 'feature/x' into main")
+  expect(await links()).toEqual([])
+  await app.close()
+  hub.close()
+})
+
+test('Finish stops before the push when a step fails or the branch changes, and merges without GitHub', async () => {
+  const hub = await fakeGitHub()
+  const { repo, bare } = repoOnGitHub({ '.meicode/workflow.json': JSON.stringify(FLOW([{ on: 'merge', into: 'main', run: 'exit 3', required: true }])) })
+  git(repo, 'switch', '-q', '-c', 'feature/x')
+  commit(repo, 'b.txt', 'One')
+  const { app, page } = await launch(repo, profileDir(), hub.env)
+  await signIn(page, hub)
+  const finish = () => page.evaluate(() => window.meicode.workflow.finish('main'))
+  await answers(app, 0, 0)
+  expect(await finish()).toMatchObject({ ok: false, output: expect.stringContaining('Required step failed: exit 3') })
+  expect(remote(bare, 'feature/x')).toBe('')
+
+  commit(repo, '.meicode/workflow.json', JSON.stringify(FLOW([{ on: 'merge', into: 'main', run: 'git switch -q main', required: true }])))
+  await answers(app, 0, 0)
+  expect(await finish()).toMatchObject({ ok: false, output: expect.stringContaining('You switched to main meanwhile') })
+  expect(remote(bare, 'feature/x')).toBe('')
+  git(repo, 'switch', '-q', 'feature/x')
+  commit(repo, '.meicode/workflow.json', JSON.stringify(FLOW()))
+
+  hub.answers['/repos/o/r/pulls'] = (res) => (hub.requests.at(-1)!.method === 'POST' ? res.writeHead(503).end() : res.end('[]'))
+  await answers(app, 0)
+  expect(await finish()).toMatchObject({ ok: false, output: 'feature/x was pushed, but no pull request was opened. GitHub answered with error 503.' })
+  expect(remote(bare, 'feature/x')).toBe(git(repo, 'rev-parse', 'HEAD'))
+
+  await page.evaluate(() => window.meicode.github.signOut())
+  const asked = await answers(app, 0)
+  expect(await finish()).toMatchObject({ ok: true })
+  expect((await asked())[0]!.buttons).toEqual(['Merge', 'Cancel'])
+  await app.close()
+  hub.close()
+})
