@@ -42,6 +42,8 @@ export interface Repo { id: number; name: string; path: string }
 export interface Item { id: number; kind: 'todo' | 'note'; repoId: number | null; text: string; done: boolean } // text: a note's title
 export interface NotesList { repos: Repo[]; current: number | null; items: Item[] } // current: the window's repo
 
+/** A version of a file. before: as it was on disk before meicode wrote it. */
+export interface Version { id: number; time: number; size: number; source: 'before' | 'save' | 'agent' | 'restore' }
 export type ReviewScope = { kind: 'working' } | { kind: 'branch'; branch: string; base: string }
 /** base, head: commits. Without a head: the files on disk. */
 export interface ReviewDiff { base: string; head: string | null; files: ReviewFile[] }

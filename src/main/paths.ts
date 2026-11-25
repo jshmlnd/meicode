@@ -12,16 +12,21 @@ export function resolveInWorkspace(root: string, rel: string): string {
   throw new Error('outside workspace')
 }
 
-/** Like resolveInWorkspace, for the agent: no link leads it out, and git's own folder, where files can run commands, is closed. */
-export function agentPath(root: string, rel: string): string {
-  let existing = resolveInWorkspace(root, rel)
+/** The path as the disk spells it, behind links. What is not there keeps its given name. */
+export function realPath(abs: string): string {
+  let existing = resolve(abs)
   let rest = ''
   while (!lstatSync(existing, { throwIfNoEntry: false }) && dirname(existing) !== existing) {
     rest = join(basename(existing), rest)
     existing = dirname(existing)
   }
+  return join(realpathSync.native(existing), rest)
+}
+
+/** Like resolveInWorkspace, for the agent: no link leads it out, and git's own folder, where files can run commands, is closed. */
+export function agentPath(root: string, rel: string): string {
   const realRoot = realpathSync.native(root)
-  const abs = join(realpathSync.native(existing), rest)
+  const abs = realPath(resolveInWorkspace(root, rel))
   // Windows ignores dots and spaces at the end of a name.
   if (abs.split(sep).some((part) => part.replace(/[. ]+$/, '').toLowerCase() === '.git')) {
     throw new Error('The .git folder is off limits.')

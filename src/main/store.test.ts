@@ -111,7 +111,10 @@ test('a damaged file is reported and left alone', () => {
 test('a file with one bad page is reported and left alone', () => {
   const f = file()
   const s = new Store(f)
-  for (let i = 0; i < 200; i++) s.add('todo', null, `item ${i} ${'x'.repeat(100)}`)
+  // One write to the disk instead of 200.
+  s.transaction(() => {
+    for (let i = 0; i < 200; i++) s.add('todo', null, `item ${i} ${'x'.repeat(100)}`)
+  })
   s.close()
   const bytes = readFileSync(f)
   bytes.fill(0xff, bytes.length - 4096, bytes.length - 4000)
@@ -229,4 +232,19 @@ test('disabled extensions are remembered, whatever case their id has', () => {
   expect(s.disabled()).toEqual(['me.thing'])
   s.setDisabled('ME.THING', false)
   expect(s.disabled()).toEqual([])
+})
+
+test('a transaction is all or nothing', () => {
+  const f = file()
+  const s = new Store(f)
+  expect(s.transaction(() => s.add('todo', null, 'kept'))).toBeGreaterThan(0)
+  expect(() =>
+    s.transaction(() => {
+      s.add('todo', null, 'not kept')
+      throw new Error('stop')
+    })
+  ).toThrow('stop')
+  expect(s.list().items.map((i) => i.text)).toEqual(['kept'])
+  s.transaction(() => s.add('todo', null, 'works again'))
+  expect(new Store(f).list().items).toHaveLength(2)
 })

@@ -46,7 +46,19 @@ CREATE TABLE IF NOT EXISTS always_on (
 );
 CREATE TABLE IF NOT EXISTS disabled_extensions (
   id TEXT PRIMARY KEY
-);`
+);
+-- Versions of files; the contents lie in a folder, by their hash.
+CREATE TABLE IF NOT EXISTS history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  path TEXT NOT NULL COLLATE NOCASE,
+  time INTEGER NOT NULL,
+  hash TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  source TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS history_path ON history (path, id);
+CREATE INDEX IF NOT EXISTS history_hash ON history (hash);
+CREATE INDEX IF NOT EXISTS history_time ON history (time);`
 
 /** The database of notes and TODOs, shared by every window. */
 export class Store {
@@ -67,8 +79,22 @@ export class Store {
     }
   }
 
-  private rows<T>(sql: string, ...args: (string | number | null | Uint8Array)[]): T[] {
+  rows<T>(sql: string, ...args: (string | number | null | Uint8Array)[]): T[] {
     return this.db.prepare(sql).all(...args) as T[]
+  }
+
+  /** All of it or nothing, with no other program in between. */
+  transaction<T>(run: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const result = run()
+      this.db.exec('COMMIT')
+      return result
+    } catch (e) {
+      // A full disk has already ended it.
+      if (this.db.isTransaction) this.db.exec('ROLLBACK')
+      throw e
+    }
   }
 
   /** The repo at `path`; a re-cloned repo takes over the entry of its old folder. */
