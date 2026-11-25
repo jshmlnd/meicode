@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
 import type { GitFileStatus } from '../../shared/api'
 import { open } from '../editor/actions'
+import { ReviewList } from '../review/ReviewList'
+import { pickReview } from '../review/state'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
 import { finishBranch, startBranch } from '../workflow/actions'
@@ -49,6 +51,7 @@ export function ScmView() {
         <button disabled={!!busy} onClick={() => void finishBranch()}>
           Finish
         </button>
+        <button onClick={() => void pickReview()}>Review…</button>
       </div>
       {needsPublish && (
         <button className="primary publish" disabled={!!busy} onClick={() => void publish()}>
@@ -103,6 +106,7 @@ export function ScmView() {
           action="Stage"
           run={(paths) => attempt('Stage', () => window.meicode.git.stage(paths))}
         />
+        <ReviewList />
       </ThinScrollbar>
     </div>
   )

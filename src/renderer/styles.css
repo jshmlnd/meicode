@@ -134,6 +134,16 @@ kbd { font: inherit; color: var(--fg-muted); }
 .run-ok { color: var(--added); }
 .run-failed { color: var(--deleted); }
 .run-running { color: var(--modified); }
+.review-note { margin: 0; padding: 2px 12px; color: var(--fg-muted); overflow-wrap: anywhere; }
+.review-note.agent-error { color: var(--deleted); }
+.review-row { display: flex; align-items: flex-start; padding-right: 8px; }
+.review-row:hover { background: var(--bg-hover); }
+.review-open { flex: 1; min-width: 0; padding: 3px 4px 3px 12px; border-radius: 0; text-align: left; overflow-wrap: anywhere; }
+.review-open > span, .review-open > small { display: block; }
+.review-open small { color: var(--fg-muted); }
+.review-high { color: var(--deleted); }
+.review-medium { color: light-dark(#7a5c00, #cca700); }
+.review-low { color: var(--modified); }
 .terminals { display: flex; height: 100%; }
 .terminal-hosts { position: relative; flex: 1; min-width: 0; }
 .terminal-host { position: absolute; inset: 4px 0 4px 12px; overflow: hidden; }
