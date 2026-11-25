@@ -9,6 +9,7 @@ import { registerCloneIpc } from './clone'
 import * as files from './fs'
 import { registerFormatIpc } from './formatters'
 import { Git } from './git'
+import { noteRename, noteVersion, registerHistoryIpc } from './history'
 import { registerGitHubIpc } from './github'
 import { registerLspIpc } from './lsp'
 import { registerNotesIpc } from './notes'
@@ -122,6 +123,7 @@ export function registerIpc(): void {
   registerGitHubIpc()
   registerCloneIpc()
   registerReviewIpc()
+  registerHistoryIpc()
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)
@@ -129,10 +131,13 @@ export function registerIpc(): void {
   handle('search:files', (ctx) => listFiles(rootOf(ctx)))
 
   handle('fs:read', (ctx, rel: string) => files.readFile(inside(ctx, rel)))
-  handle('fs:write', (ctx, rel: string, text: string, eol: Eol, bom: boolean, expectedStamp?: string) => {
+  handle('fs:write', async (ctx, rel: string, text: string, eol: Eol, bom: boolean, expectedStamp?: string) => {
     const abs = inside(ctx, rel)
     noteSave(abs)
-    return files.writeFile(abs, text, eol, bom, expectedStamp)
+    await noteVersion(ctx, abs, 'before')
+    const result = await files.writeFile(abs, text, eol, bom, expectedStamp)
+    if ('stamp' in result) await noteVersion(ctx, abs, 'save')
+    return result
   })
   handle('fs:readDir', (ctx, rel: string) => files.readDir(inside(ctx, rel), rel))
   const named = async (ctx: WindowContext, rel: string, make: (abs: string) => Promise<void>) => {
@@ -143,7 +148,15 @@ export function registerIpc(): void {
   handle('fs:createFile', (ctx, rel: string) => named(ctx, rel, files.createFile))
   handle('fs:createDir', (ctx, rel: string) => named(ctx, rel, files.createDir))
   handle('fs:rename', (ctx, from: string, to: string) =>
-    named(ctx, to, (abs) => files.rename(insideNotRoot(ctx, from), abs))
+    named(ctx, to, async (abs) => {
+      const old = insideNotRoot(ctx, from)
+      await files.rename(old, abs)
+      await noteRename(ctx, old, abs)
+    })
   )
-  handle('fs:trash', (ctx, rel: string) => shell.trashItem(insideNotRoot(ctx, rel)))
+  handle('fs:trash', async (ctx, rel: string) => {
+    const abs = insideNotRoot(ctx, rel)
+    await noteVersion(ctx, abs, 'before')
+    await shell.trashItem(abs)
+  })
 }

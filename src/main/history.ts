@@ -1,10 +1,17 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
-import { join, sep } from 'node:path'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { dirname, join, sep } from 'node:path'
+import { app } from 'electron'
 import type { Version } from '../shared/api'
-import { realPath } from './paths'
+import * as files from './fs'
+import { handle, rootOf } from './ipc'
+import { store } from './notes'
+import { log } from './output'
+import { realPath, resolveInWorkspace, toRel } from './paths'
 import type { Store } from './store'
+import { allWindows, send, type WindowContext } from './windows'
+import { noteSave } from './workflow'
 
 const DAY = 86_400_000
 export const MAX_FILE = 10_000_000
@@ -177,4 +184,74 @@ export class History {
     }, 1000)
     this.timer.unref()
   }
+}
+
+let opened: History | undefined
+const history = (): History => (opened ??= new History({ dir: join(app.getPath('userData'), 'history'), store: store() }))
+
+const changed = () => allWindows().forEach((w) => send(w, 'history:change'))
+
+const told = new Set<string>()
+/** Whatever goes wrong with the history, a save must not. */
+async function quietly(ctx: WindowContext, run: () => unknown): Promise<void> {
+  try {
+    if (await run()) changed()
+  } catch (e) {
+    const { message, code, errcode, syscall } = e as Error & { code?: string; errcode?: number; syscall?: string }
+    // Without names of files, which differ every time.
+    const reason = code ? [code, errcode, syscall].join() : message
+    if (told.has(reason)) return
+    told.add(reason)
+    log(ctx, 'History', `Local History could not keep a version. ${message}`)
+  }
+}
+
+/** Call before and after meicode writes a file. */
+export const noteVersion = (ctx: WindowContext, abs: string, source: Version['source']): Promise<void> =>
+  quietly(ctx, () => history().keep(abs, source))
+
+export const noteRename = (ctx: WindowContext, from: string, to: string): Promise<void> =>
+  quietly(ctx, () => {
+    history().rename(from, to)
+    return true
+  })
+
+async function restore(ctx: WindowContext, abs: string, path: string, id: number): Promise<void> {
+  const bytes = history().read(abs, id)
+  if ((await stat(abs).catch(() => null))?.isDirectory()) throw new Error(`${path} is a folder now.`)
+  await noteVersion(ctx, abs, 'before')
+  await mkdir(dirname(abs), { recursive: true })
+  noteSave(abs)
+  await writeFile(abs, bytes)
+  await noteVersion(ctx, abs, 'restore')
+}
+
+export function registerHistoryIpc(): void {
+  const inside = (ctx: WindowContext, path: string) => resolveInWorkspace(rootOf(ctx), path)
+  handle('history:list', async (ctx, path: string) => {
+    const abs = inside(ctx, path)
+    const size = (await stat(abs).catch(() => null))?.size ?? 0
+    return { versions: history().list(abs), tooLarge: size > MAX_FILE }
+  })
+  handle('history:content', (ctx, path: string, id: number) => files.decode(history().read(inside(ctx, path), id), ''))
+  handle('history:restore', (ctx, path: string, id: number) => restore(ctx, inside(ctx, path), path, id))
+  handle('history:forget', (ctx, path: string) => {
+    history().forget(inside(ctx, path))
+    changed()
+  })
+  handle('history:clear', () => {
+    history().clear()
+    changed()
+  })
+  handle('history:gone', (ctx) => {
+    const root = realPath(rootOf(ctx))
+    return history().gone(root).map(({ path, time }) => ({ path: toRel(root, path), time }))
+  })
+  setTimeout(() => {
+    try {
+      history().clean()
+    } catch {
+      // Without a database there is nothing to clean.
+    }
+  }, 10_000).unref()
 }

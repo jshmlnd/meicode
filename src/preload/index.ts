@@ -147,6 +147,15 @@ const api: MeicodeApi = {
     diff: call('review:diff'),
     show: call('review:show')
   },
+  history: {
+    list: call('history:list'),
+    content: call('history:content'),
+    restore: call('history:restore'),
+    forget: call('history:forget'),
+    clear: call('history:clear'),
+    gone: call('history:gone'),
+    onChange: on('history:change')
+  },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),

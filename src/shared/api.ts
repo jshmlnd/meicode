@@ -183,6 +183,15 @@ export interface MeicodeApi {
     diff(scope: ReviewScope): Promise<ReviewDiff>
     show(commit: string, path: string): Promise<string | null>
   }
+  history: {
+    /** tooLarge: the file gets no versions. */
+    list(path: string): Promise<{ versions: Version[]; tooLarge: boolean }>
+    content(path: string, id: number): Promise<FileContent>
+    restore(path: string, id: number): Promise<void>
+    forget(path: string): Promise<void>; clear(): Promise<void>
+    gone(): Promise<{ path: string; time: number }[]> // files with versions that are not there
+    onChange(cb: () => void): Unsubscribe
+  }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }
   output: { onAppend(cb: (channel: string, text: string) => void): Unsubscribe }
