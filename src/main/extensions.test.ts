@@ -90,6 +90,12 @@ test('a failed install leaves what was there', async () => {
   expect(on()).toEqual(['me.thing-1.0.0'])
 })
 
+test('what would bring nothing is not installed', async () => {
+  const { ext, on } = setup()
+  await expect(ext.add(pack('1.0.0', { 'package.json': '{"publisher":"a","name":"b","version":"1.0.0","main":"x.js"}' }))).rejects.toThrow('meicode can use nothing of this extension.')
+  expect(() => on()).toThrow()
+})
+
 test('a package from a file needs no name', async () => {
   const { ext } = setup()
   await ext.add(pack('3.0.0'))

@@ -5,7 +5,8 @@ import { Icon, type IconName } from '../ui/Icon'
 const VIEWS: [SideView, string, IconName][] = [
   ['explorer', 'Explorer', 'files'],
   ['search', 'Search', 'search'],
-  ['scm', 'Source Control', 'branch']
+  ['scm', 'Source Control', 'branch'],
+  ['extensions', 'Extensions', 'extensions']
 ]
 
 export function ActivityBar() {

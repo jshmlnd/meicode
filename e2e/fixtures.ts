@@ -11,13 +11,13 @@ test.afterEach(() => {
 })
 
 /** A given profile is reused; otherwise the run gets its own. */
-export async function launch(folder?: string, profile?: string, env?: Record<string, string>): Promise<{ app: ElectronApplication; page: Page }> {
+export async function launch(folder?: string, profile?: string, env?: Record<string, string>, args: string[] = []): Promise<{ app: ElectronApplication; page: Page }> {
   // A throwaway profile keeps test runs out of the real settings and recent folders.
   profile ??= mkdtempSync(join(tmpdir(), 'meicode-profile-'))
   const app = await _electron.launch({
     // MEICODE_EXE runs the tests against a packaged build.
     executablePath: process.env['MEICODE_EXE'],
-    args: [...(process.env['MEICODE_EXE'] ? [] : ['.']), `--user-data-dir=${profile}`, ...(folder ? ['--folder', folder] : [])],
+    args: [...(process.env['MEICODE_EXE'] ? [] : ['.']), `--user-data-dir=${profile}`, ...args, ...(folder ? ['--folder', folder] : [])],
     env: { ...(process.env as Record<string, string>), MEICODE_E2E: '1', ...env }
   })
   running.push(app.process())

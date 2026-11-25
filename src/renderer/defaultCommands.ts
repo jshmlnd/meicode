@@ -3,6 +3,7 @@ import { forgetCommand, pickCheckpoint } from './agent/restore'
 import { registerCommand } from './commands'
 import { closeActive, cycle, open, saveActive, split, togglePreview } from './editor/actions'
 import { formatActive } from './editor/format'
+import { installFile } from './extensions/ExtensionsView'
 import { revealActive } from './explorer/Explorer'
 import { restartServers } from './lsp/manager'
 import { quickOpen, showCommands } from './palette/Palette'
@@ -31,6 +32,8 @@ export function registerDefaultCommands(): () => void {
     { id: 'view.explorer', title: 'View: Show Explorer', keybinding: 'Ctrl+Shift+E', run: () => state().showSideView('explorer') },
     { id: 'view.search', title: 'View: Show Search', keybinding: 'Ctrl+Shift+F', run: showSearch },
     { id: 'view.scm', title: 'View: Show Source Control', keybinding: 'Ctrl+Shift+G', run: () => state().showSideView('scm') },
+    { id: 'view.extensions', title: 'View: Show Extensions', keybinding: 'Ctrl+Shift+X', run: () => state().showSideView('extensions') },
+    { id: 'extensions.file', title: 'Extensions: Install from VSIX…', run: () => void installFile() },
     { id: 'view.right', title: 'View: Toggle AI, Notes & TODO', keybinding: 'Ctrl+Alt+B', run: () => state().toggleRight() },
     { id: 'view.agent', title: 'View: Show AI', keybinding: 'Ctrl+Alt+I', run: () => state().showRight('agent') },
     { id: 'view.notes', title: 'View: Show Notes', run: () => state().showRight('notes') },

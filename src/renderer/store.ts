@@ -1,9 +1,9 @@
 import { create } from 'zustand'
-import type { GitStatus, NotesList, SearchMatch, Settings } from '../shared/api'
+import type { GitStatus, Installed, NotesList, SearchMatch, Settings } from '../shared/api'
 import type { PaletteState } from './palette/Palette'
 import type { EditorState } from './editor/tabs'
 
-export type SideView = 'explorer' | 'search' | 'scm'
+export type SideView = 'explorer' | 'search' | 'scm' | 'extensions'
 export type RightTab = 'agent' | 'notes' | 'todo' | 'outline'
 export type PanelTab = 'problems' | 'output' | 'debug' | 'terminal'
 
@@ -33,6 +33,8 @@ export interface State {
   needsPublish: boolean
   notes: NotesList | null
   notesError: string | null
+  extensions: Installed[]
+  extensionsError: string | null
   rightOpen: boolean
   rightTab: RightTab
   toggleSideView(v: SideView): void
@@ -70,6 +72,8 @@ export const useStore = create<State>()((set, get) => ({
   needsPublish: false,
   notes: null,
   notesError: null,
+  extensions: [],
+  extensionsError: null,
   rightOpen: true,
   rightTab: 'todo',
 

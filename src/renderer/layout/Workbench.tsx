@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Group, Panel, type PanelImperativeHandle, Separator, useDefaultLayout } from 'react-resizable-panels'
 import { EditorArea } from '../editor/EditorArea'
 import { Explorer } from '../explorer/Explorer'
+import { ExtensionsView } from '../extensions/ExtensionsView'
 import { RightBar } from '../notes/RightBar'
 import { BottomPanel } from '../panel/Panel'
 import { SearchView } from '../search/SearchView'
@@ -11,7 +12,7 @@ import { ActivityBar } from './ActivityBar'
 import { StatusBar } from './StatusBar'
 import { Welcome } from './Welcome'
 
-const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control' }
+const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', extensions: 'Extensions' }
 
 export function Workbench() {
   const root = useStore((s) => s.root)
@@ -58,8 +59,11 @@ export function Workbench() {
                   </div>
                 </>
               ) : (
-                <Welcome />
+                sideView !== 'extensions' && <Welcome />
               )}
+              <div className="column" hidden={sideView !== 'extensions'}>
+                <ExtensionsView />
+              </div>
             </aside>
           </Panel>
           <Separator className="sash" />

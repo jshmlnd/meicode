@@ -1,4 +1,4 @@
-import { strFromU8, unzipSync } from 'fflate'
+import { strFromU8, unzipSync } from 'fflate/browser' // its Node entry clashes with the bundle's own require
 import { parseJsonc } from '../shared/jsonc'
 import { isHarmless, type Manifest, readManifest, safePath } from '../shared/manifest'
 

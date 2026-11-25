@@ -151,6 +151,7 @@ export class Extensions {
 
   private async put(bytes: Uint8Array, expected?: string): Promise<void> {
     const { manifest, files } = unpack(bytes)
+    if (manifest.loaded.length === 0) throw new Error('meicode can use nothing of this extension.')
     if (expected && !same(manifest.id, expected)) throw new Error(`This package is ${manifest.id}, not ${expected}.`)
     const target = folderOf(manifest)
     const fresh = join(this.dir, `.new-${randomUUID()}`)
