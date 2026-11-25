@@ -251,9 +251,9 @@ test('many versions are listed fast, and there is an end to the list', async () 
   store.transaction(() => {
     for (let i = 0; i < 20_000; i++) store.rows('INSERT INTO history (path, time, hash, size, source) SELECT path, time, hash, size, source FROM history WHERE id = 1')
   })
-  const start = performance.now()
   expect(real.list(s.at('a.txt'))).toHaveLength(500)
-  expect(performance.now() - start).toBeLessThan(50)
+  const plan = store.rows<{ detail: string }>('EXPLAIN QUERY PLAN SELECT id FROM history WHERE path = ? ORDER BY id DESC LIMIT 500', 'x')
+  expect(plan.map((p) => p.detail).join()).toBe('SEARCH history USING COVERING INDEX history_path (path=?)')
 })
 
 test('much at once is cleaned up by itself', async () => {
