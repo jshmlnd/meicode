@@ -239,3 +239,26 @@ test('a file changed outside counts as saved', async () => {
   stop()
   expect(seen).toEqual(['change', 'save'])
 })
+
+test('a language from an extension reaches open documents, and leaves the others alone', async () => {
+  const { monaco } = await import('../monaco/setup')
+  const { setExtraLanguages } = await import('../../shared/languages')
+  disk['b.ts'] = { kind: 'text', text: 'x', eol: '\n', bom: false, stamp: '1' }
+  disk['later.txt'] = { kind: 'text', text: 'x', eol: '\n', bom: false, stamp: '1' }
+  monaco.languages.register({ id: 'typescript' })
+  const [a] = [await openText('later.txt'), await openText('b.ts')]
+  const told: string[] = []
+  const stop = m.onDocEvent((e) => void told.push(`${e.type} ${e.doc} ${e.model.getLanguageId()}`))
+  setExtraLanguages([{ id: 'notes', extensions: ['txt'], filenames: [] }])
+  m.refreshLanguages()
+  expect([a.getLanguageId(), told]).toEqual(['plaintext', []])
+  monaco.languages.register({ id: 'notes' })
+  m.refreshLanguages()
+  m.refreshLanguages()
+  expect(a.getLanguageId()).toBe('notes')
+  expect(told).toEqual(['close later.txt plaintext', 'open later.txt notes'])
+  setExtraLanguages([])
+  m.refreshLanguages()
+  expect(a.getLanguageId()).toBe('plaintext')
+  stop()
+})

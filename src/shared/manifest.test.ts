@@ -72,7 +72,7 @@ test('built-in languages keep their grammar and rules, and may get more file typ
     ],
     grammars: [
       { language: 'python', scopeName: 'source.python', path: './p.json' },
-      { language: 'vue', scopeName: 'source.vue', path: './v.tmLanguage', embeddedLanguages: { 'source.ts': 'typescriptreact', x: 1 } },
+      { language: 'vue', scopeName: 'source.vue', path: './v.tmLanguage' },
       { scopeName: 'vue.inject', path: './i.json', injectTo: ['source.ts', 3] },
       { scopeName: 'vue.part', path: './q.json' }
     ]
@@ -83,7 +83,7 @@ test('built-in languages keep their grammar and rules, and may get more file typ
     { id: 'go', extensions: [], filenames: [] }
   ])
   expect(m.uses.grammars).toEqual([
-    { language: 'vue', scopeName: 'source.vue', path: 'v.tmLanguage', embeddedLanguages: { 'source.ts': 'tsx' } },
+    { language: 'vue', scopeName: 'source.vue', path: 'v.tmLanguage' },
     { scopeName: 'vue.inject', path: 'i.json', injectTo: ['source.ts'] },
     { scopeName: 'vue.part', path: 'q.json' }
   ])

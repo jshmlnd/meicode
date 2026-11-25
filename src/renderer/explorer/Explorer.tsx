@@ -11,7 +11,7 @@ import { Icon } from '../ui/Icon'
 import { ContextMenu } from '../ui/ContextMenu'
 import { NameInput } from '../ui/NameInput'
 import { Tree, type TreeNode } from '../ui/tree'
-import { fileIcon, folderIcon, iconUrl } from './icons'
+import { fileIconUrl, folderIconUrl } from './icons'
 import { dirsToRefresh, parentDir, sortEntries } from './tree'
 
 type Editing = { kind: 'rename'; path: string } | { kind: 'file' | 'folder'; parent: string }
@@ -29,6 +29,8 @@ export function revealActive(): void {
 export function Explorer() {
   const root = useStore((s) => s.root)!
   const active = useStore((s) => activeTab(s.editor))
+  // Draws the tree again.
+  useStore((s) => s.icons)
   const activePath = active?.kind === 'file' ? active.path : undefined
   const [dirs, setDirs] = useState<Record<string, DirEntry[]>>({})
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
@@ -206,7 +208,7 @@ export function Explorer() {
             if (!node.children) open({ kind: 'file', path: node.id })
           }}
           onKey={onKey}
-          iconFor={(node, open) => iconUrl(node.children ? folderIcon(node.name, open) : fileIcon(node.name))}
+          iconFor={(node, open) => (node.children ? folderIconUrl(node.name, open) : fileIconUrl(node.name))}
           onContextMenu={(node, e) => setMenu({ x: e.clientX, y: e.clientY, node })}
           onDropInto={(dragged, node) => dropInto(dragged, node.children ? node.id : parentDir(node.id))}
           renderName={(node) =>

@@ -1,5 +1,7 @@
 import drawings from '@iconify-json/catppuccin/icons.json'
 import { languageForPath } from '../../shared/languages'
+import { iconFor, type IconTheme } from '../extensions/iconTheme'
+import { useStore } from '../store'
 // From catppuccin/vscode-icons v1.26.0, MIT, © 2023 Catppuccin, © 2023 thang-nm.
 import theme from './catppuccin.json'
 
@@ -48,3 +50,42 @@ export function iconUrl(name: string): string {
   }
   return url
 }
+
+const BLANK = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>'
+/** The extension's icon theme in use. Pictures: their URLs; null for one that cannot be read. */
+let chosen: { extension: string; theme: IconTheme; pictures: Map<string, string | null> } | null = null
+let redraw: number | undefined
+
+export function setIconTheme(extension: string, theme: IconTheme | null): void {
+  chosen = theme && { extension, theme, pictures: new Map() }
+  drawSoon()
+}
+
+/** Pictures come one by one; the tree is drawn once for all of a frame. */
+function drawSoon(): void {
+  redraw ??= requestAnimationFrame(() => {
+    redraw = undefined
+    useStore.setState((s) => ({ icons: s.icons + 1 }))
+  })
+}
+
+function themed(name: string, kind: 'file' | 'folder', open: boolean): string | null {
+  if (!chosen) return null
+  const { extension, theme, pictures } = chosen
+  const path = iconFor(theme, name, kind, open, languageForPath(name))
+  if (!path) return null
+  const known = pictures.get(path)
+  if (known !== undefined) return known
+  pictures.set(path, BLANK)
+  void window.meicode.extensions
+    .picture(extension, path)
+    .catch(() => null)
+    .then((url) => {
+      pictures.set(path, url)
+      drawSoon()
+    })
+  return BLANK
+}
+
+export const fileIconUrl = (name: string): string => themed(name, 'file', false) ?? iconUrl(fileIcon(name))
+export const folderIconUrl = (name: string, open: boolean): string => themed(name, 'folder', open) ?? iconUrl(folderIcon(name, open))

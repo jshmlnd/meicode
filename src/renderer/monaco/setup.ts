@@ -4,16 +4,16 @@ import 'monaco-editor/features/register.all'
 // Bracket, comment and indentation rules per language; Shiki replaces their tokenizers below.
 import 'monaco-editor/languages/definitions/register.all'
 import darkPlus from '@shikijs/themes/dark-plus'
-import { createHighlighterCore, type LanguageInput } from 'shiki/core'
+import { createHighlighterCore, type LanguageRegistration } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import { registerCompletions } from '../agent/completions'
-import type { Theme } from '../extensions/theme'
-import { cssColor } from '../cssColor'
+import { Grammars } from '../extensions/languages'
+import { OWN, type Theme } from '../extensions/theme'
 import { LANGUAGE_IDS } from '../../shared/languages'
-import { connectEditorTheme } from './theme'
+import { connectEditorTheme, setGrammars } from './ready'
 import { connectTokens, useTheme } from './tokens'
 
-const GRAMMARS: Record<string, LanguageInput> = {
+const GRAMMARS: Record<string, () => Promise<{ default: LanguageRegistration[] }>> = {
   javascript: () => import('@shikijs/langs/javascript'),
   jsx: () => import('@shikijs/langs/jsx'),
   typescript: () => import('@shikijs/langs/typescript'),
@@ -81,11 +81,13 @@ const overrides = (accent: string, background: string) => ({
 
 async function setup(): Promise<typeof monaco> {
   self.MonacoEnvironment = { getWorker: () => new EditorWorker() }
+  const langs = (await Promise.all(LANGUAGE_IDS.map((id) => GRAMMARS[id]!()))).flatMap((m) => m.default)
+  // It skips patterns it cannot translate. The WASM engine would need looser content rules.
+  const engine = createJavaScriptRegexEngine({ forgiving: true })
   const highlighter = await createHighlighterCore({
-    themes: [{ ...darkPlus, name: THEME, colors: { ...darkPlus.colors, ...overrides(cssColor('--accent'), cssColor('--bg')) } }],
-    langs: LANGUAGE_IDS.map((id) => GRAMMARS[id]!),
-    // It skips patterns it cannot translate. The WASM engine would need looser content rules.
-    engine: createJavaScriptRegexEngine({ forgiving: true })
+    themes: [{ ...darkPlus, name: THEME, colors: { ...darkPlus.colors, ...overrides(OWN['--accent']!, OWN['--bg']!) } }],
+    langs,
+    engine
   })
   connectTokens(highlighter, LANGUAGE_IDS)
   for (const [id, rules] of Object.entries(MISSING_RULES)) monaco.languages.setLanguageConfiguration(id, rules)
@@ -97,6 +99,7 @@ async function setup(): Promise<typeof monaco> {
     useTheme(name)
   })
   registerCompletions(monaco.languages)
+  setGrammars(new Grammars(highlighter, new Set(langs.map((l) => l.scopeName)), engine))
   return monaco
 }
 

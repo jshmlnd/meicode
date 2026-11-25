@@ -1,9 +1,12 @@
+import type { Grammars } from '../extensions/languages'
 import type { Theme } from '../extensions/theme'
+
+/** Monaco loads with the first editor; what extensions bring waits here for it. */
+export const { promise: grammarsReady, resolve: setGrammars } = Promise.withResolvers<Grammars>()
 
 let wanted: Theme | null = null
 let use: ((theme: Theme | null) => Promise<void>) | undefined
 
-/** Monaco loads with the first editor, so until then a theme only waits for it. */
 export async function setEditorTheme(theme: Theme | null): Promise<void> {
   await use?.(theme)
   wanted = theme

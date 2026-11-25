@@ -4,7 +4,7 @@ import { registerCommand } from './commands'
 import { closeActive, cycle, open, saveActive, split, togglePreview } from './editor/actions'
 import { formatActive } from './editor/format'
 import { installFile } from './extensions/ExtensionsView'
-import { pickColorTheme } from './extensions/load'
+import { pickColorTheme, pickIconTheme } from './extensions/load'
 import { revealActive } from './explorer/Explorer'
 import { restartServers } from './lsp/manager'
 import { quickOpen, showCommands } from './palette/Palette'
@@ -58,7 +58,8 @@ export function registerDefaultCommands(): () => void {
     { id: 'workspace.open', title: 'File: Open Folder…', run: () => void window.meicode.workspace.openFolder() },
     { id: 'workspace.newWindow', title: 'File: New Window', run: () => void window.meicode.workspace.newWindow() },
     { id: 'settings.open', title: 'Preferences: Open Settings (JSON)', keybinding: 'Ctrl+,', run: () => open({ kind: 'settings' }) },
-    { id: 'settings.colorTheme', title: 'Preferences: Color Theme…', run: pickColorTheme }
+    { id: 'settings.colorTheme', title: 'Preferences: Color Theme…', run: pickColorTheme },
+    { id: 'settings.iconTheme', title: 'Preferences: File Icon Theme…', run: pickIconTheme }
   ].map(registerCommand)
   return () => offs.forEach((off) => off())
 }

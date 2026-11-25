@@ -38,6 +38,8 @@ export interface State {
   extensionsError: string | null
   /** The extension's color theme in use. */
   theme: Theme | null
+  /** Goes up when file icons change. */
+  icons: number
   rightOpen: boolean
   rightTab: RightTab
   toggleSideView(v: SideView): void
@@ -78,6 +80,7 @@ export const useStore = create<State>()((set, get) => ({
   extensions: [],
   extensionsError: null,
   theme: null,
+  icons: 0,
   rightOpen: true,
   rightTab: 'todo',
 

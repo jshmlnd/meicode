@@ -197,6 +197,18 @@ export function release(key: string): void {
   changed()
 }
 
+/** After extensions came or went. Language servers see such a document closed and opened. */
+export function refreshLanguages(): void {
+  const known = new Set(monaco.languages.getLanguages().map((l) => l.id))
+  for (const [doc, { model }] of docs) {
+    const id = language(doc)
+    if (model.getLanguageId() === id || !known.has(id)) continue
+    tell({ type: 'close', doc, model })
+    monaco.editor.setModelLanguage(model, id)
+    tell({ type: 'open', doc, model })
+  }
+}
+
 export function renameDocs(from: string, to: string): void {
   for (const [key, doc] of [...docs]) {
     const next = renamed(key, from, to)

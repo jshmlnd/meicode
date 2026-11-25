@@ -34,7 +34,28 @@ const byExtension = new Map(
   )
 )
 
+let extraNames = new Map<string, string>()
+let extraExtensions = new Map<string, string>()
+
+/** Languages from extensions; the first one to name a file type has it. */
+export function setExtraLanguages(list: { id: string; extensions: string[]; filenames: string[] }[]): void {
+  const map = (part: 'extensions' | 'filenames') =>
+    new Map(list.flatMap((l) => l[part].map((name) => [name.toLowerCase(), l.id] as const)).reverse())
+  extraNames = map('filenames')
+  extraExtensions = map('extensions')
+}
+
 export function languageForPath(path: string): string {
   const ext = /[^/]*\.([^./]+)$/.exec(path)?.[1]
-  return (ext && byExtension.get(ext.toLowerCase())) || 'plaintext'
+  const own = ext && byExtension.get(ext.toLowerCase())
+  if (own) return own
+  const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase()
+  const extra = extraNames.get(name)
+  if (extra) return extra
+  // Longest extension first: 'd.x' before 'x'.
+  for (let dot = name.indexOf('.'); dot >= 0; dot = name.indexOf('.', dot + 1)) {
+    const id = extraExtensions.get(name.slice(dot + 1))
+    if (id) return id
+  }
+  return 'plaintext'
 }

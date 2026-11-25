@@ -1,7 +1,7 @@
 import { createHighlighterCore } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import { expect, test } from 'vitest'
-import { LANGUAGE_IDS, languageForPath, SPEC_LANGUAGES } from './languages'
+import { LANGUAGE_IDS, languageForPath, setExtraLanguages, SPEC_LANGUAGES } from './languages'
 
 const TABLE = `
 a.js javascript|a.mjs javascript|a.cjs javascript|a.jsx jsx|a.ts typescript|a.mts typescript|a.tsx tsx|a.php php
@@ -14,6 +14,17 @@ a.unknownext plaintext|Makefile plaintext|src/x/A.TSX tsx|my.dir/noext plaintext
   .map((row) => row.split(' ') as [string, string])
 
 test.each(TABLE)('%s is %s', (path, id) => expect(languageForPath(path)).toBe(id))
+
+test('languages of extensions come after the built-in ones', () => {
+  setExtraLanguages([
+    { id: 'vue', extensions: ['vue', 'd.vue', 'ts'], filenames: ['vuefile', 'a.json'] },
+    { id: 'other', extensions: ['vue', 'x'], filenames: ['VUEFILE', 'makefile'] }
+  ])
+  const ids = ['a.vue', 'src/A.D.VUE', 'a.ts', 'x/Vuefile', 'a.json', 'a.b.x', '.x', 'src.x/y', 'Makefile'].map(languageForPath)
+  expect(ids).toEqual(['vue', 'vue', 'typescript', 'vue', 'json', 'other', 'other', 'plaintext', 'other'])
+  setExtraLanguages([])
+  expect(languageForPath('a.vue')).toBe('plaintext')
+})
 
 test('the 23 languages of the spec', () => {
   expect(SPEC_LANGUAGES).toEqual([

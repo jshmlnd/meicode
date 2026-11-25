@@ -4,7 +4,7 @@ export interface Contributions {
   themes: { label: string; uiTheme: 'vs' | 'vs-dark' | 'hc-black' | 'hc-light'; path: string }[]
   iconThemes: { id: string; label: string; path: string }[]
   snippets: { language: string; path: string }[]
-  grammars: { language?: string; scopeName: string; path: string; injectTo?: string[]; embeddedLanguages?: Record<string, string> }[]
+  grammars: { language?: string; scopeName: string; path: string; injectTo?: string[] }[]
   languages: { id: string; extensions: string[]; filenames: string[]; configuration?: string }[]
 }
 export interface Manifest {
@@ -127,14 +127,7 @@ export function readManifest(json: unknown, nls?: unknown): Manifest {
     if (!path || !isScope(scopeName) || (e['language'] !== undefined && !isLanguage(e['language']))) return null
     const injectTo = strings(e['injectTo']).filter(isScope)
     const language = isLanguage(e['language']) && !injectTo.length ? ownLanguage(e['language']) : undefined
-    const embedded = Object.entries(object(e['embeddedLanguages'])).filter((x): x is [string, string] => isScope(x[0]) && isLanguage(x[1]))
-    return {
-      ...(language ? { language } : {}),
-      scopeName,
-      path,
-      ...(injectTo.length ? { injectTo } : {}),
-      ...(embedded.length ? { embeddedLanguages: Object.fromEntries(embedded.slice(0, MAX).map(([k, v]) => [k, ownLanguage(v)])) } : {})
-    }
+    return { ...(language ? { language } : {}), scopeName, path, ...(injectTo.length ? { injectTo } : {}) }
   })
   const taken = grammars.filter((g) => g.language && builtIn(g.language))
   ignored.push(...unique(taken.map((g) => `grammar for ${g.language} (built in)`)))

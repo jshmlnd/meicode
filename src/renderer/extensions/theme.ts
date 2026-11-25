@@ -1,7 +1,8 @@
 import type { ITheme } from '@xterm/xterm'
 import { parseJsonc } from '../../shared/jsonc'
 import { type Contributions, safePath } from '../../shared/manifest'
-import { setEditorTheme } from '../monaco/theme'
+import { errorText } from '../errors'
+import { setEditorTheme } from '../monaco/ready'
 import { useStore } from '../store'
 import { parsePlist } from './plist'
 
@@ -65,7 +66,7 @@ export async function readTheme(read: (path: string) => Promise<string>, path: s
         if (depth === MAX_DEPTH) throw new Error(`${target} is included too deep.`)
         return await load(target, depth + 1)
       } catch (e) {
-        problems.push((e as Error).message)
+        problems.push(errorText(e))
         return none
       }
     }
@@ -152,13 +153,16 @@ export function windowColors(theme: Theme): Record<string, string> {
   return v
 }
 
+/** meicode's own, whatever the window shows now. */
+export const OWN = windowColors({ base: 'vs-dark', type: 'dark', colors: {}, tokenColors: [], problems: [] })
+
 const ANSI = ['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White']
 const NAMES = [...ANSI, ...ANSI.map((name) => `Bright${name}`)]
 /** xterm's own are made for a dark background. */
 const LIGHT = ['#000000', '#cd3131', '#107c10', '#8f6a00', '#0451a5', '#bc05bc', '#0598bc', '#555555', '#666666', '#cd3131', '#128a3f', '#8a7000', '#0451a5', '#bc05bc', '#0598bc', '#767676']
 
 export function terminalColors(theme: Theme | null): ITheme {
-  if (!theme) return { background: '#1e1c1e', foreground: '#cccccc', cursor: '#ff2990' }
+  if (!theme) return { background: OWN['--bg'], foreground: OWN['--fg'], cursor: OWN['--accent'] }
   const v = windowColors(theme)
   const { colors } = theme
   const background = flat(colors['terminal.background'] ?? v['--bg']!, v['--bg']!)

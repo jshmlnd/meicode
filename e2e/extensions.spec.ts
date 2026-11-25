@@ -208,7 +208,7 @@ const THEMES: FakeExtension = {
     'odd.json': '{"include": "./gone.json", "colors": {"editor.background": "#111111"}, "tokenColors": [{"scope": ["string"], "settings": {"foreground": "#00ffff"}}, null, {"scope": "x"}, {"settings": {"foreground": "red"}}]}'
   }
 }
-const token = (page: Page, text: string) => page.locator('.code-view:not([hidden]) .view-line span > span').filter({ hasText: new RegExp(`^${text}$`) }).first()
+const token = (page: Page, text: string) => page.locator('.code-view:not([hidden]) .view-line span > span').filter({ hasText: new RegExp(`^${text.replaceAll(' ', '.')}$`) }).first()
 /** The page reads only what it needs of the terminal. */
 const terminalBackground = (page: Page) => page.locator('.terminal-host .xterm-scrollable-element').first()
 
@@ -322,5 +322,160 @@ test('an open settings.json follows a change of theme, and keeps unsaved edits',
   await command(page, 'Preferences: Color Theme', 'Night')
   await expect(page.getByText('settings.json has a mistake. Correct it first.')).toBeVisible()
   expect(readFileSync(join(profile, 'settings.json'), 'utf8')).toBe('{broken')
+  await app.close()
+})
+
+const svg = (color: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" fill="${color}"/></svg>`
+const ICONS: FakeExtension = {
+  manifest: {
+    publisher: 'me', name: 'icons', version: '1.0.0', displayName: 'Icons',
+    contributes: {
+      iconThemes: [{ id: 'mine', label: 'My Icons', path: './theme/icons.json' }, { id: 'font', label: 'Font Icons', path: './theme/font.json' }, { id: 'broken', label: 'Broken Icons', path: './gone.json' }],
+      themes: [{ label: 'Day', uiTheme: 'vs', path: './day.json' }]
+    }
+  },
+  files: {
+    'day.json': '{}',
+    'theme/icons.json': JSON.stringify({
+      iconDefinitions: { f: { iconPath: './../svg/file.svg' }, t: { iconPath: '../svg/ts.svg' }, l: { iconPath: '../svg/light.svg' }, d: { iconPath: '../svg/folder.svg' }, o: { iconPath: '../svg/open.svg' }, gone: { iconPath: '../svg/gone.svg' } },
+      file: 'f', folder: 'd', folderExpanded: 'o', fileExtensions: { ts: 't', md: 'gone' }, light: { fileExtensions: { ts: 'l' } }
+    }),
+    'theme/font.json': JSON.stringify({ iconDefinitions: { f: { fontCharacter: 'x' } }, file: 'f' }),
+    'svg/file.svg': svg('red'), 'svg/ts.svg': svg('blue'), 'svg/light.svg': svg('white'), 'svg/folder.svg': svg('green'), 'svg/open.svg': svg('lime')
+  }
+}
+
+test('an icon theme draws the tree, and asks for each picture once', async () => {
+  const profile = profileDir()
+  installed(profile, ICONS)
+  const many = Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`n${i}.ts`, '']))
+  const repo = tempRepo({ ...many, 'a.md': '', 'b.txt': '', 'sub/c.ts': '' })
+  const { app, page } = await launch(repo, profile)
+  const iconOf = (name: string) => page.getByRole('treeitem', { name, exact: true }).locator('.zjkm-tree__icon').first()
+  const shows = (name: string, text: string) =>
+    expect.poll(async () => {
+      const src = (await iconOf(name).getAttribute('src')) ?? ''
+      return src.includes('base64,') ? Buffer.from(src.split('base64,')[1]!, 'base64').toString() : src
+    }, { message: name }).toContain(text)
+  await expect(iconOf('a.md')).toBeVisible()
+  const own = await iconOf('a.md').getAttribute('src')
+  const ownTs = await iconOf('n1.ts').getAttribute('src')
+
+  await app.evaluate(({ ipcMain }) => {
+    const counts: Record<string, number> = ((globalThis as { counts?: object }).counts = {})
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...args: unknown[]) => unknown> })._invokeHandlers
+    const before = handlers.get('extensions:picture')!
+    handlers.set('extensions:picture', (e, id, path) => ((counts[path as string] = (counts[path as string] ?? 0) + 1), before(e, id, path)))
+  })
+  await command(page, 'Preferences: File Icon Theme', 'My Icons')
+  await shows('n1.ts', 'blue')
+  await shows('n149.ts', 'blue')
+  await shows('b.txt', 'red')
+  await shows('sub', 'green')
+  await page.getByRole('treeitem', { name: 'sub', exact: true }).click()
+  await shows('sub', 'lime')
+  await expect(iconOf('a.md')).toHaveAttribute('src', own!)
+  const counts = await app.evaluate(() => (globalThis as { counts?: Record<string, number> }).counts!)
+  expect(Object.values(counts).every((n) => n === 1)).toBe(true)
+  expect(Object.keys(counts).sort()).toEqual(['svg/file.svg', 'svg/folder.svg', 'svg/gone.svg', 'svg/open.svg', 'svg/ts.svg'])
+
+  await command(page, 'Preferences: Color Theme', 'Day')
+  await shows('n1.ts', 'white')
+  await command(page, 'Preferences: File Icon Theme', 'Font Icons')
+  await expect(page.getByText('It has no pictures. Icon fonts cannot be shown.').first()).toBeVisible()
+  await command(page, 'Preferences: File Icon Theme', 'Broken Icons')
+  await expect(page.getByText('Could not use the icon theme Broken Icons').first()).toBeVisible()
+  await shows('n1.ts', 'white')
+  await command(page, 'Preferences: File Icon Theme', 'meicode Icons')
+  await expect(iconOf('n1.ts')).toHaveAttribute('src', ownTs!)
+  expect(settingsOf(profile)['workbench.iconTheme']).toBeNull()
+
+  await command(page, 'Preferences: File Icon Theme', 'My Icons')
+  await shows('n1.ts', 'white')
+  await page.evaluate(() => window.meicode.extensions.uninstall('me.icons'))
+  await expect(iconOf('n1.ts')).toHaveAttribute('src', ownTs!)
+  await expect(page.getByText('The icon theme mine is not installed.').first()).toBeVisible()
+  await app.close()
+})
+
+const VUE: FakeExtension = {
+  manifest: {
+    publisher: 'me', name: 'lang', version: '1.0.0', displayName: 'Lang',
+    contributes: {
+      languages: [{ id: 'mylang', aliases: ['My Lang'], extensions: ['.mylang'], configuration: './rules.json' }],
+      grammars: [
+        { language: 'mylang', scopeName: 'source.mylang', path: './mylang.tmLanguage.json', embeddedLanguages: { 'source.ts': 'typescript' } },
+        { scopeName: 'mark.injection', path: './mark.json', injectTo: ['source.ts'] },
+        { scopeName: 'bad.one', path: './bad.json' }
+      ],
+      snippets: [{ language: 'mylang', path: './snippets.json' }, { language: 'typescript', path: './snippets.json' }]
+    }
+  },
+  files: {
+    'rules.json': '{ // rules\n "comments": { "lineComment": ";;" }, "brackets": [["<<", ">>"]], "autoClosingPairs": [["[", "]"]] }',
+    'mylang.tmLanguage.json': JSON.stringify({
+      scopeName: 'source.mylang',
+      patterns: [
+        { match: ';;.*', name: 'comment.line.x' },
+        { begin: '<ts>', end: '</ts>', patterns: [{ include: 'source.ts' }] },
+        { match: 'hello', name: 'keyword.control.x' }
+      ]
+    }),
+    'mark.json': JSON.stringify({ injectionSelector: 'L:source.ts -string', patterns: [{ match: 'MARK', name: 'keyword.control.x' }] }),
+    'bad.json': JSON.stringify({ patterns: [null] }),
+    'snippets.json': JSON.stringify({ Greet: { prefix: 'greetme', body: ['greet(${1:name}, $2)', '\tend$0'], description: 'Says hello' } })
+  }
+}
+
+test('a language, its grammar and snippets, while its file is open', async () => {
+  const profile = profileDir()
+  const repo = tempRepo({ 'a.mylang': 'hello world <ts>null</ts>\n;; note\n', 'b.ts': 'const MARK = 1\n' })
+  const { app, page } = await launch(repo, profile)
+  await page.getByRole('treeitem', { name: 'a.mylang', exact: true }).click()
+  await expect(token(page, 'hello world <ts>null</ts>')).toBeVisible()
+  const file = join(profile, 'a.vsix')
+  writeFileSync(file, vsix(VUE))
+  await answer(app, file)
+  await page.evaluate(() => window.meicode.extensions.installFile())
+  await expect(token(page, 'hello')).toHaveCSS('color', 'rgb(197, 134, 192)')
+  await expect(token(page, 'null')).toHaveCSS('color', 'rgb(86, 156, 214)')
+  await expect(token(page, ';; note')).toHaveCSS('color', 'rgb(106, 153, 85)')
+
+  const text = () => page.locator('.code-view:not([hidden]) .view-lines').innerText().then((t) => t.replaceAll('\u00a0', ' '))
+  await page.locator('.code-view:not([hidden]) .view-lines').click()
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.press('Control+/')
+  await expect.poll(text).toContain(';; hello world')
+  await page.keyboard.press('Control+/')
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('greetm')
+  await expect(page.locator('.suggest-widget').getByText('greetme').first()).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect.poll(text).toContain('greet(name, )')
+  await page.keyboard.type('you')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('two')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('[')
+  await expect.poll(text).toContain('greet(you, two)')
+  await expect.poll(text).toContain('end[]')
+
+  await page.getByRole('treeitem', { name: 'b.ts', exact: true }).click()
+  await expect(token(page, 'MARK')).toHaveCSS('color', 'rgb(197, 134, 192)')
+  await page.locator('.code-view:not([hidden]) .view-lines').click()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.type('greetm')
+  await expect(page.locator('.suggest-widget').getByText('greetme').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await page.evaluate(() => window.meicode.extensions.setEnabled('me.lang', false))
+  await page.getByRole('tab', { name: /a\.mylang/ }).click()
+  await expect(token(page, 'hello world <ts>null</ts>')).toBeVisible()
+  await page.evaluate(() => window.meicode.extensions.setEnabled('me.lang', true))
+  await expect(token(page, 'hello')).toHaveCSS('color', 'rgb(197, 134, 192)')
+  await page.keyboard.press('Control+Shift+P')
+  await page.getByPlaceholder('Type a command').fill('>View: Show Output')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.log')).toContainText('bad.one cannot be used.')
   await app.close()
 })
