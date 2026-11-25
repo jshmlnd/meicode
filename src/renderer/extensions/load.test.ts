@@ -5,6 +5,8 @@ import { DEFAULT_SETTINGS } from '../../main/settings'
 const fails = vi.fn(async () => {})
 vi.mock('./bring', () => ({ showGrammars: () => fails(), showLanguages: async () => {}, showSnippets: async () => {} }))
 vi.mock('../editor/models', () => ({ refreshLanguages: () => {} }))
+// It would load the whole editor.
+vi.mock('../palette/Palette', () => ({ pick: () => {} }))
 vi.mock('../monaco/ready', () => ({ grammarsReady: Promise.resolve({}), setEditorTheme: async () => {} }))
 
 test('something that fails does not keep later changes from being shown', async () => {

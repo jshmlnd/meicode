@@ -422,7 +422,7 @@ const VUE: FakeExtension = {
       ]
     }),
     'mark.json': JSON.stringify({ injectionSelector: 'L:source.ts -string', patterns: [{ match: 'MARK', name: 'keyword.control.x' }] }),
-    'bad.json': JSON.stringify({ patterns: [null] }),
+    'bad.json': JSON.stringify({ patterns: 'x' }),
     'snippets.json': JSON.stringify({ Greet: { prefix: 'greetme', body: ['greet(${1:name}, $2)', '\tend$0'], description: 'Says hello' } })
   }
 }
@@ -476,6 +476,6 @@ test('a language, its grammar and snippets, while its file is open', async () =>
   await page.keyboard.press('Control+Shift+P')
   await page.getByPlaceholder('Type a command').fill('>View: Show Output')
   await page.keyboard.press('Enter')
-  await expect(page.locator('.log')).toContainText('bad.one cannot be used.')
+  await expect(page.locator('.log')).toContainText('bad.one: It is not a grammar.')
   await app.close()
 })
