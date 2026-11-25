@@ -6,7 +6,8 @@ const VIEWS: [SideView, string, IconName][] = [
   ['explorer', 'Explorer', 'files'],
   ['search', 'Search', 'search'],
   ['scm', 'Source Control', 'branch'],
-  ['extensions', 'Extensions', 'extensions']
+  ['extensions', 'Extensions', 'extensions'],
+  ['github', 'GitHub', 'github']
 ]
 
 export function ActivityBar() {

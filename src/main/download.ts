@@ -29,7 +29,7 @@ export async function download(
   wait()
   try {
     const signal = init.signal ? AbortSignal.any([init.signal, stop.signal]) : stop.signal
-    const response = await fetch(url, { ...init, signal, credentials: 'omit' })
+    const response = await fetch(url, { ...init, signal, credentials: 'omit', cache: 'no-store' })
     const reader = response.body?.getReader()
     signal.addEventListener('abort', () => void reader?.cancel().catch(() => {}))
     const chunks: Uint8Array[] = []

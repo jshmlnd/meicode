@@ -34,6 +34,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'view.search', title: 'View: Show Search', keybinding: 'Ctrl+Shift+F', run: showSearch },
     { id: 'view.scm', title: 'View: Show Source Control', keybinding: 'Ctrl+Shift+G', run: () => state().showSideView('scm') },
     { id: 'view.extensions', title: 'View: Show Extensions', keybinding: 'Ctrl+Shift+X', run: () => state().showSideView('extensions') },
+    { id: 'view.github', title: 'View: Show GitHub', run: () => state().showSideView('github') },
     { id: 'extensions.file', title: 'Extensions: Install from VSIX…', run: () => void installFile() },
     { id: 'view.right', title: 'View: Toggle AI, Notes & TODO', keybinding: 'Ctrl+Alt+B', run: () => state().toggleRight() },
     { id: 'view.agent', title: 'View: Show AI', keybinding: 'Ctrl+Alt+I', run: () => state().showRight('agent') },

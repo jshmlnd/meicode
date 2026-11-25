@@ -122,6 +122,15 @@ kbd { font: inherit; color: var(--fg-muted); }
 .extension-tools { display: flex; flex-wrap: wrap; flex: none; padding: 0 6px 2px; }
 .extension-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .extension-actions button:not(.primary) { border: 1px solid var(--border); }
+.github-note { padding: 4px 12px; overflow-wrap: anywhere; }
+.github-note p { margin: 0 0 8px; }
+.github-code { display: block; margin: 0 0 8px; font: 24px/1.4 Consolas, monospace; letter-spacing: 2px; color: var(--fg-strong); user-select: text; }
+.github-row { display: block; width: 100%; padding: 3px 12px; border-radius: 0; text-align: left; }
+.github-row > span, .github-row > small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.github-row small { color: var(--fg-muted); }
+.run-ok { color: var(--added); }
+.run-failed { color: var(--deleted); }
+.run-running { color: var(--modified); }
 .terminals { display: flex; height: 100%; }
 .terminal-hosts { position: relative; flex: 1; min-width: 0; }
 .terminal-host { position: absolute; inset: 4px 0 4px 12px; overflow: hidden; }

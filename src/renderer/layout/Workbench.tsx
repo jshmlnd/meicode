@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Group, Panel, type PanelImperativeHandle, Separator, useDefaultLayout } from 'react-resizable-panels'
 import { EditorArea } from '../editor/EditorArea'
+import { GitHubView } from '../github/GitHubView'
 import { Explorer } from '../explorer/Explorer'
 import { ExtensionsView } from '../extensions/ExtensionsView'
 import { RightBar } from '../notes/RightBar'
@@ -12,7 +13,7 @@ import { ActivityBar } from './ActivityBar'
 import { StatusBar } from './StatusBar'
 import { Welcome } from './Welcome'
 
-const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', extensions: 'Extensions' }
+const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', extensions: 'Extensions', github: 'GitHub' }
 
 export function Workbench() {
   const root = useStore((s) => s.root)
@@ -59,10 +60,13 @@ export function Workbench() {
                   </div>
                 </>
               ) : (
-                sideView !== 'extensions' && <Welcome />
+                sideView !== 'extensions' && sideView !== 'github' && <Welcome />
               )}
               <div className="column" hidden={sideView !== 'extensions'}>
                 <ExtensionsView />
+              </div>
+              <div className="column" hidden={sideView !== 'github'}>
+                <GitHubView />
               </div>
             </aside>
           </Panel>

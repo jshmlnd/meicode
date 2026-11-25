@@ -8,6 +8,7 @@ import { allWindows, contextFor, send, type WindowContext } from './windows'
 const MAX = 10_000_000
 const MAX_TEXT = 300
 const UNUSABLE = 'GitHub gave an answer that cannot be used.'
+const SIGNED_OUT = 'GitHub signed you out. Sign in again.'
 const EXPIRED = 'The code expired. Sign in again.'
 
 const REFUSED: Record<string, string> = {
@@ -196,7 +197,7 @@ export class GitHub {
 
 function refusal(answer: Answer): string {
   const { status, headers } = answer
-  if (status === 401) return 'GitHub signed you out. Sign in again.'
+  if (status === 401) return SIGNED_OUT
   if (status === 404) return 'GitHub does not show this repository to you.'
   const said = object(parse(answer))
   if (status === 403 || status === 429) {
@@ -232,15 +233,16 @@ function token(): string | null {
 /** Only tests have their own. */
 const own = process.env['MEICODE_E2E'] ? process.env['MEICODE_GITHUB'] : undefined
 
-const changed = () => allWindows().forEach((w) => send(w, 'github:change', null))
-function forget(): void {
+const changed = (why: string | null) => allWindows().forEach((w) => send(w, 'github:change', why))
+function forget(why: string | null): void {
   store().setKey(KEY, null)
-  changed()
+  changed(why)
 }
 
 export const github = new GitHub({
   fetch: (url, init) => net.fetch(url as string, init),
-  token, forget,
+  token,
+  forget: () => forget(SIGNED_OUT),
   api: own ?? 'https://api.github.com',
   web: own ?? 'https://github.com'
 })
@@ -276,7 +278,7 @@ async function signIn(ctx: WindowContext): Promise<{ code: string; url: string }
     .waitForToken(clientId, device, mine.signal)
     .then((secret) => {
       store().setKey(KEY, safeStorage.encryptString(secret))
-      changed()
+      changed(null)
     })
     .catch((e: Error) => {
       if (!mine.signal.aborted) send(ctx, 'github:change', e.message)
@@ -298,7 +300,7 @@ export function registerGitHubIpc(): void {
   ipcMain.on('github:cancelSignIn', (e) => {
     if (signing?.ctx === contextFor(e.sender)) signing.controller.abort()
   })
-  handle('github:signOut', forget)
+  handle('github:signOut', () => forget(null))
   handle('github:overview', async (ctx) => {
     const repo = await requireRepo(ctx)
     const [login, pulls, issues, runs] = await Promise.all([github.user(), github.pulls(repo), github.issues(repo), github.runs(repo)])

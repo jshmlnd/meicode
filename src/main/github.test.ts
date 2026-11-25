@@ -12,11 +12,11 @@ const json = (value: unknown, status = 200, headers: Record<string, string> = {}
 type Page = () => Response | Promise<Response>
 
 function setup(pages: Record<string, Page | Page[]> = {}, ms?: number) {
-  const asked: { method: string; url: string; headers: Headers; body: string; redirect?: string; credentials?: string }[] = []
+  const asked: { method: string; url: string; headers: Headers; body: string; redirect?: string; credentials?: string; cache?: string }[] = []
   let token: string | null = TOKEN
   const forget = vi.fn(() => void (token = null))
   const fetch = async (url: string, init: RequestInit = {}) => {
-    asked.push({ method: init.method ?? 'GET', url, headers: new Headers(init.headers), body: String(init.body ?? ''), redirect: init.redirect, credentials: init.credentials })
+    asked.push({ method: init.method ?? 'GET', url, headers: new Headers(init.headers), body: String(init.body ?? ''), redirect: init.redirect, credentials: init.credentials, cache: init.cache })
     const page = pages[new URL(url).pathname]
     const next = Array.isArray(page) ? (page.length > 1 ? page.shift()! : page[0]!) : page
     const abort = new Promise<never>((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted'))))
@@ -147,7 +147,7 @@ test('lists, and what is asked', async () => {
     expect(a.url.startsWith(`${API}/`)).toBe(true)
     expect(a.headers.get('authorization')).toBe(`Bearer ${TOKEN}`)
     expect(a.headers.get('x-github-api-version')).toBe('2026-03-10')
-    expect([a.redirect, a.credentials]).toEqual(['error', 'omit'])
+    expect([a.redirect, a.credentials, a.cache]).toEqual(['error', 'omit', 'no-store'])
   }
 })
 

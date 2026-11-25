@@ -6,6 +6,7 @@ import { reconcile } from './editor/actions'
 import { SETTINGS_DOC } from './editor/tabs'
 import { dirtyKeys, hasDirty, onDirtyChange } from './editor/models'
 import { connectExtensions } from './extensions/load'
+import { connectGitHub } from './github/github'
 import { connectLsp } from './lsp/connect'
 import { Workbench } from './layout/Workbench'
 import { refreshNotes } from './notes/notes'
@@ -47,6 +48,7 @@ function connect(): () => void {
     registerDefaultCommands(),
     connectLsp(),
     connectExtensions(),
+    connectGitHub(),
     api.output.onAppend((channel, text) => useStore.getState().appendOutput(channel, text)),
     api.settings.onChange((settings) => {
       useStore.setState({ settings })
