@@ -2,6 +2,7 @@ import type { editor } from 'monaco-editor/editor/editor.api'
 import type { Eol, FileContent, FsEvent } from '../../shared/api'
 import { languageForPath } from '../../shared/languages'
 import { monaco, setupMonaco } from '../monaco/setup'
+import { minimalEdits } from './minimalEdits'
 import { noteId, renamed, SETTINGS_DOC } from './tabs'
 
 type Model = editor.ITextModel
@@ -174,10 +175,9 @@ export async function diskChanged(key: string): Promise<'reload' | 'keep-and-war
   }
   doc.eol = content.eol
   doc.bom = content.bom
-  if (content.text !== doc.model.getValue(LF)) {
-    // Edit operations, unlike setValue, keep the undo history.
-    doc.model.pushEditOperations([], [{ range: doc.model.getFullModelRange(), text: content.text }], () => null)
-  }
+  const before = doc.model.getValue(LF)
+  // Edit operations, unlike setValue, keep the undo history; and only those lines, what is tied to the others.
+  if (content.text !== before) doc.model.pushEditOperations([], minimalEdits(before, content.text), () => null)
   doc.savedVersion = doc.model.getAlternativeVersionId()
   changed()
   tell({ type: 'save', doc: key, model: doc.model })

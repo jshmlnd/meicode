@@ -13,7 +13,8 @@ vi.mock('zjkm-ui/toaster', () => ({ toast: (t: string, o?: { description?: strin
 let clients: any[] = []
 vi.mock('../lsp/manager', () => ({ clientsFor: () => clients, toWorkspacePath: () => null }))
 const { monaco } = await import('../monaco/setup')
-const { formatActive, formatDoc, minimalEdits } = await import('./format')
+const { formatActive, formatDoc } = await import('./format')
+const { minimalEdits } = await import('./minimalEdits')
 const { getModel, openDocs, release } = await import('./models')
 const { open, saveDoc } = await import('./actions')
 

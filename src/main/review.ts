@@ -11,7 +11,9 @@ import { loadFlow } from './workflow'
 
 const MAX_FILES = 300
 const AT_ONCE = 8
-const DIFF = ['diff', '--no-ext-diff', '--no-textconv', '--ignore-submodules', '--relative', '-M']
+const MAX_OUTPUT = 2_000_000
+// The owner's settings must not change how it is read.
+const DIFF = ['-c', 'diff.suppressBlankEmpty=false', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--ignore-submodules', '--relative', '-M']
 
 /** A copy of git's index that also lists new files, so that they are part of a diff. The real one is not touched. */
 async function withNewFiles<T>(git: Git, root: string, gitDir: string, run: (env: Record<string, string>) => Promise<T>): Promise<T> {
@@ -48,16 +50,17 @@ export async function reviewDiff(git: Git, root: string, scope: ReviewScope): Pr
   const between = await range(git, root, scope)
   const read = async (env: Record<string, string> = {}): Promise<ReviewFile[]> => {
     const commits = [between.base, ...(between.head ? [between.head] : [])]
-    const out = async (args: string[], paths: string[]) =>
-      (await git.raw(['--literal-pathspecs', ...DIFF, ...args, ...commits, '--', ...paths], { cwd: root, env })).toString('utf8')
+    const out = async (args: string[], paths: string[], maxBuffer?: number) =>
+      (await git.raw(['--literal-pathspecs', ...DIFF, ...args, ...commits, '--', ...paths], { cwd: root, env, maxBuffer })).toString('utf8')
     const files = changedFiles(await out(['--name-status', '-z'], []))
     const reviewed = files.map((f): ReviewFile => ({ ...f, diff: null, skipped: 'too many files' }))
     let next = 0
     const worker = async () => {
       for (let i = next++; i < Math.min(files.length, MAX_FILES); i = next++) {
         const { path, oldPath } = files[i]!
-        const diff = await out(['-U25'], oldPath === undefined ? [path] : [oldPath, path])
-        const skipped = skipReason(path, diff)
+        const diff = await out(['-U25'], oldPath === undefined ? [path] : [oldPath, path], MAX_OUTPUT).catch(() => null)
+        // One file must not end the review of the others.
+        const skipped = diff === null ? 'too large, or it cannot be read' : skipReason(path, diff)
         reviewed[i] = { ...files[i]!, diff: skipped ? null : diff, ...(skipped ? { skipped } : {}) }
       }
     }

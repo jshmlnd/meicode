@@ -68,6 +68,13 @@ test('what is sent, and what comes of it', async () => {
   expect(titles()).toEqual(['a.ts'])
 })
 
+test('what could not be read of an answer is said', async () => {
+  turns = [answer(finding('a.ts'), finding('elsewhere.ts'), { title: 'No place' })]
+  await startReview(working)
+  expect(titles()).toEqual(['a.ts'])
+  expect(useReview.getState().notice).toBe('2 findings could not be read.')
+})
+
 test('several requests, in order', async () => {
   diff = async () => ({ base: 'b', head: null, files: [file('a.ts', 80_000), file('b.ts', 80_000), file('c.ts')] })
   turns = [answer(finding('a.ts', 'low')), answer(finding('c.ts', 'high'))]

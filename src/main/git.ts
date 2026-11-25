@@ -135,7 +135,7 @@ export class Git {
   }
 
   /** Output as bytes; throws on failure. */
-  async raw(args: string[], opts: { cwd: string; env?: Record<string, string>; input?: string }): Promise<Buffer> {
+  async raw(args: string[], opts: { cwd: string; env?: Record<string, string>; input?: string; maxBuffer?: number }): Promise<Buffer> {
     const result = await execHost('git', args, { ...opts, env: { ...QUIET, ...opts.env }, encoding: 'latin1' })
     const bytes = (text: string) => Buffer.from(text, 'latin1')
     if (result.code !== 0) throw new Error(bytes(result.stderr || result.stdout).toString().trim())

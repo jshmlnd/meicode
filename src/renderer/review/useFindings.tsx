@@ -16,13 +16,28 @@ export function placeIn(model: editor.ITextModel, f: Finding): number | null {
   const id = ids.get(f.id)
   if (id !== undefined) {
     const range = model.getDecorationRange(id)
-    // All of the line was deleted.
-    return !range || (range.isEmpty() && f.text.trim()) ? null : range.startLineNumber
+    if (range && (!range.isEmpty() || !f.text.trim())) return range.startLineNumber
+    // All of the line was deleted. It may be back.
+    const at = range?.startLineNumber ?? 0
+    const back = [at, at - 1, at + 1].find((n) => n >= 1 && n <= model.getLineCount() && model.getLineContent(n) === f.text)
+    if (back === undefined) return null
+    return track(model, ids, f, back)
   }
   const line = placeOf(f, model.getLinesContent())
   if (line === null) return null
+  return track(model, ids, f, line)
+}
+
+/** Whether the line it is about is another one now, or none. */
+export function isChanged(model: editor.ITextModel, f: Finding): boolean {
+  const line = placeIn(model, f)
+  return line === null || model.getLineContent(line) !== f.text
+}
+
+function track(model: editor.ITextModel, ids: Map<string, string>, f: Finding, line: number): number {
+  const old = ids.get(f.id)
   const range = new monaco.Range(line, 1, line, model.getLineMaxColumn(line))
-  ids.set(f.id, model.deltaDecorations([], [{ range, options: { stickiness: NEVER_GROWS } }])[0]!)
+  ids.set(f.id, model.deltaDecorations(old === undefined ? [] : [old], [{ range, options: { stickiness: NEVER_GROWS } }])[0]!)
   return line
 }
 
@@ -83,7 +98,7 @@ export function useFindings(ed: editor.ICodeEditor | undefined, path: string | u
           shown.delete(f.id)
         }
       }
-      const gone = own.filter((f) => !shown.has(f.id)).map((f) => f.id)
+      const gone = own.filter((f) => isChanged(model, f)).map((f) => f.id)
       const { gone: before } = useReview.getState()
       const next = [...before.filter((id) => !own.some((f) => f.id === id)), ...gone]
       if (next.join() !== before.join()) useReview.setState({ gone: next })

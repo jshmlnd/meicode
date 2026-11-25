@@ -7,6 +7,7 @@ import type { DiffRange } from '../editor/tabs'
 import { isHere } from '../review/open'
 import { useReview } from '../review/state'
 import { useFindings } from '../review/useFindings'
+import { minimalEdits } from '../editor/minimalEdits'
 import { getModel } from '../editor/models'
 import { errorText } from '../errors'
 import { monaco, setupMonaco } from '../monaco/setup'
@@ -17,8 +18,8 @@ import { type Hunk, hunkAtLine, hunksBetween, revertHunk, stageHunk } from './hu
 const LF = 1 // monaco EndOfLinePreference.LF
 
 function setText(model: editor.ITextModel, text: string): void {
-  if (model.getValue(LF) === text) return
-  model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null)
+  const before = model.getValue(LF)
+  if (before !== text) model.pushEditOperations([], minimalEdits(before, text), () => null)
 }
 
 const problem = (text: string) =>

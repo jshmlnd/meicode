@@ -7,7 +7,8 @@ const FILES: ReviewFile[] = [
   { path: 'gone.ts', diff: '@@ -1,2 +0,0 @@\n-a\n-b\n' }
 ]
 const raw = { path: 'src/a.ts', line: 11, severity: 'high', title: 'Bad', detail: 'Because.' }
-const parse = (answer: unknown) => parseFindings(typeof answer === 'string' ? answer : JSON.stringify(answer), FILES).map(({ id: _, ...f }) => f)
+const read = (answer: unknown) => parseFindings(typeof answer === 'string' ? answer : JSON.stringify(answer), FILES)
+const parse = (answer: unknown) => read(answer).findings.map(({ id: _, ...f }) => f)
 const found = { ...raw, text: 'eleven', state: 'open' }
 
 test('plain, fenced, as a list, or with words around it', () => {
@@ -19,16 +20,20 @@ test('plain, fenced, as a list, or with words around it', () => {
 })
 
 test('nothing found, and nothing said', () => {
-  for (const answer of ['{"findings": []}', '[]', 'Looks good.\n```json\n{"findings":[ ]}\n```']) expect(parse(answer), answer).toEqual([])
-  for (const answer of ['', 'Looks good to me!', '{', '{"findings": ', '{oops}', 'null']) expect(() => parse(answer), answer).toThrow('The model gave no review that could be read.')
+  for (const answer of ['{"findings": []}', '[]', ' ```json\n[ ]\n``` ', 'Looks good.\n```json\n{"findings":[ ]}\n```']) expect(parse(answer), answer).toEqual([])
+  for (const answer of ['', 'Looks good to me!', '{', '{"findings": ', '{oops}', 'null', 'I set `x = []` and it is fine.', 'Use {} instead.', '{"result":"bad"}']) expect(() => parse(answer), answer).toThrow('The model gave no review that could be read.')
 })
 
 test('what does not fit is dropped', () => {
   const bad = [
-    null, 5, 'x', { ...raw, path: 'other.ts' }, { ...raw, path: 5 }, { ...raw, path: '../src/a.ts' }, { ...raw, title: '' }, { ...raw, title: {} }, { ...raw, line: 'x' }, { ...raw, line: null }, { ...raw, line: -5.5 }
+    { ...raw, path: 'other.ts' }, { ...raw, path: 5 }, { ...raw, path: '../src/a.ts' }, { ...raw, title: '' }, { ...raw, title: {} }, { ...raw, line: 'x1' }, { ...raw, line: null }, { ...raw, line: -5.5 }
   ]
-  expect(parse({ findings: [...bad, raw] })).toEqual([found])
-  expect(() => parse({ findings: bad })).not.toThrow()
+  expect(parse({ findings: [null, 5, 'x', ...bad, raw] })).toEqual([found])
+  // The one with an object for its title is not even seen.
+  expect(read({ findings: [...bad, raw] }).dropped).toBe(bad.length - 1)
+  expect(read({ findings: [raw] }).dropped).toBe(0)
+  // A review that cannot be read is no clean review.
+  for (const answer of [{ findings: bad }, { findings: [{ location: { file: 'src/a.ts', line: 11 }, title: 'Bad' }] }]) expect(() => parse(answer)).toThrow('no review that could be read')
 })
 
 test('paths and lines are put right', () => {
@@ -36,11 +41,13 @@ test('paths and lines are put right', () => {
   for (const [line, at, text] of [[1, 10, 'ten'], [12, 12, 'twelve'], [13, 12, 'twelve'], [45, 51, 'far'], [9999, 51, 'far'], ['11', 11, 'eleven']] as const) {
     expect(parse([{ ...raw, line }])[0], String(line)).toMatchObject({ line: at, text })
   }
+  for (const line of ['11-12', 'L11', '11, 14']) expect(parse([{ ...raw, line }])[0], line).toMatchObject({ line: 11 })
+  expect(parse([{ ...raw, path: undefined, file: 'src/a.ts' }])[0]).toMatchObject({ path: 'src/a.ts' })
   expect(parse([{ ...raw, path: 'gone.ts', line: 2 }])).toMatchObject([{ path: 'gone.ts', line: 1, text: '' }])
 })
 
 test('a renamed file keeps its old name, for a diff', () => {
-  expect(parseFindings(JSON.stringify([{ ...raw, path: 'n.ts', line: 1 }]), [{ path: 'n.ts', oldPath: 'o.ts', diff: '@@ -1 +1 @@\n+x\n' }])).toMatchObject([{ path: 'n.ts', oldPath: 'o.ts' }])
+  expect(parseFindings(JSON.stringify([{ ...raw, path: 'n.ts', line: 1 }]), [{ path: 'n.ts', oldPath: 'o.ts', diff: '@@ -1 +1 @@\n+x\n' }]).findings).toMatchObject([{ path: 'n.ts', oldPath: 'o.ts' }])
 })
 
 test('severity, sizes, order and hidden characters', () => {
@@ -51,7 +58,7 @@ test('severity, sizes, order and hidden characters', () => {
   expect(f!.detail).toHaveLength(2000)
   expect(f!.detail.startsWith('one\ntwoddd')).toBe(true)
   expect(parse(Array.from({ length: 300 }, () => raw))).toHaveLength(50)
-  const ids = parseFindings(JSON.stringify([raw, raw]), FILES).map((x) => x.id)
+  const ids = read([raw, raw]).findings.map((x) => x.id)
   expect(new Set(ids).size).toBe(2)
 })
 

@@ -1,6 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { numbered } from '../shared/diff'
 import { Git } from './git'
 import { reviewChoices, reviewDiff } from './review'
 import { gitIn, put, tempFolder, tempRepo } from './testing'
@@ -152,4 +153,21 @@ test('what can be chosen', async () => {
   expect(await reviewChoices(open(dir), ['main'])).toMatchObject({ base: 'main' })
   expect(await reviewChoices(open(dir), ['release'])).toMatchObject({ base: 'origin/dev' })
   expect(await reviewChoices(open(tempRepo()))).toEqual({ branch: 'main', base: null, branches: [] })
+})
+
+test('a huge file does not end the review of the others', async () => {
+  const dir = tempRepo({ 'a.txt': 'a\n', 'huge.txt': 'x\n' })
+  put(dir, { 'a.txt': 'b\n', 'huge.log': 'some text of a log\n'.repeat(1_000_000), 'huge.txt': 'y'.repeat(30_000_000) })
+  const d = await working(dir)
+  expect(added(d, 'a.txt')).toEqual(['-a', '+b'])
+  for (const name of ['huge.log', 'huge.txt']) expect(d.files.find((f) => f.path === name), name).toMatchObject({ diff: null, skipped: expect.stringContaining('too large') })
+}, 60_000)
+
+test("the owner's own git settings do not change what is read", async () => {
+  const dir = tempRepo({ 'a.txt': 'one\n\nthree\nfour\n' })
+  for (const [key, value] of [['color.ui', 'always'], ['color.diff', 'always'], ['diff.suppressBlankEmpty', 'true'], ['diff.noprefix', 'true'], ['diff.mnemonicPrefix', 'true'], ['diff.context', '0'], ['diff.renames', 'false'], ['diff.relative', 'false']]) gitIn(dir, 'config', key!, value!)
+  put(dir, { 'a.txt': 'one\n\nthree\nFOUR\n' })
+  const { files } = await working(dir)
+  expect(files[0]!.skipped).toBeUndefined()
+  expect([...numbered(files[0]!.diff!).lines]).toEqual([[1, 'one'], [2, ''], [3, 'three'], [4, 'FOUR']])
 })

@@ -50,17 +50,19 @@ const clean = (text: string) => text.replace(/\r\n?/g, '\n').split('\n').map((l)
 
 const name = (path: string) => path.replaceAll('\\', '/').replace(/^(\.?\/)+/, '').toLowerCase()
 
-/** Findings in the files they were asked about. Throws if there is no review in the answer. */
-export function parseFindings(answer: string, files: ReviewFile[]): Finding[] {
-  const objects = flatObjects(answer)
-  if (objects.length === 0 && !/\[\s*\]/.test(answer)) throw new Error('The model gave no review that could be read.')
+const isNone = (o: Json) => Array.isArray(o['findings']) && o['findings'].length === 0
+
+/** Findings in the files they were asked about, and how many did not fit. Throws if there is no review in the answer. */
+export function parseFindings(answer: string, files: ReviewFile[]): { findings: Finding[]; dropped: number } {
+  const all = flatObjects(answer)
+  const objects = all.filter((o) => Object.keys(o).length > 0 && !isNone(o))
   const byName = new Map(files.map((f) => [name(f.path), f]))
   const lines = new Map<ReviewFile, Map<number, string>>()
-  return objects
-    .flatMap((o): Finding[] => {
-      const { path, title, detail, severity } = o
-      const line = Number(o['line'] ?? NaN)
-      if (typeof path !== 'string' || typeof title !== 'string' || !title.trim() || !Number.isInteger(line)) return []
+  const findings = objects.flatMap((o): Finding[] => {
+      const { path = o['file'], title, detail, severity } = o
+      // Some give a range.
+      const line = parseInt(/^L?(\d+)/.exec(String(o['line']))?.[1] ?? '', 10)
+      if (typeof path !== 'string' || typeof title !== 'string' || !title.trim() || Number.isNaN(line)) return []
       const file = byName.get(name(path)) ?? byName.get(name(path).replace(/^[ab]\//, ''))
       if (!file) return []
       const known = lines.get(file) ?? numbered(file.diff ?? '').lines
@@ -79,7 +81,10 @@ export function parseFindings(answer: string, files: ReviewFile[]): Finding[] {
         state: 'open'
       }]
     })
-    .slice(0, MAX_FINDINGS)
+  const none = all.some(isNone) || /^(```(json)?)?\s*\[\s*\]\s*(```)?$/.test(answer.trim())
+  // One that cannot be read must not look like a clean one.
+  if (findings.length === 0 && (objects.length > 0 || !none)) throw new Error('The model gave no review that could be read.')
+  return { findings: findings.slice(0, MAX_FINDINGS), dropped: objects.length - findings.length }
 }
 
 /** The line of a file as it is now, or null when that line is gone. */

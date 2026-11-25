@@ -19,7 +19,7 @@ export interface ReviewState {
   status: string | null
   notice: string | null
   error: string | null
-  /** Findings whose line is not in the document any more. */
+  /** Findings whose line is another one now, or none. */
   gone: readonly string[]
 }
 

@@ -125,8 +125,11 @@ const withWarnings = (result: GitResult, warnings: string[] = []): GitResult => 
 export async function push(ctx: WindowContext, setUpstream: boolean): Promise<GitResult> {
   const flow = await flowOrAsk(ctx)
   if (flow === 'cancelled') return CANCELLED
+  const branch = (await gitOf(ctx).status())?.branch
   const passed = await passSteps(ctx, flow ? stepsFor(flow, 'push') : [])
-  return passed.stop ?? withWarnings(await gitOf(ctx).push(setUpstream), passed.warnings)
+  // Otherwise what is there now would be published.
+  const stop = passed.stop ?? (await switchedFrom(ctx, branch))
+  return stop ?? withWarnings(await gitOf(ctx).push(setUpstream), passed.warnings)
 }
 
 const failed = (output: string): GitResult => ({ ok: false, code: 'failed', output })
@@ -162,6 +165,9 @@ async function openPull(ctx: WindowContext, p: NewPull): Promise<GitResult> {
   if (branch === p.base) return failed(`You are on ${p.base}.`)
   if (!p.title.trim()) return failed('A pull request needs a title.')
   const before = await git.upstream()
+  if (before?.branch === p.base || before?.remote === '.') {
+    return failed(`${branch} follows ${before.branch}, so a push would go there. Run "Git: Publish Branch" first.`)
+  }
   if (before && before.remote !== 'origin') return failed(`${branch} is pushed to ${before.remote}, not to origin.`)
   const open = (await github.pulls(repo, before?.branch ?? branch)).find((other) => other.base === p.base)
   // It may just not have been fetched; GitHub says if it is not there.

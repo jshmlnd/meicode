@@ -46,6 +46,7 @@ export async function startReview(scope: ReviewScope): Promise<void> {
   set({ running: true, status: 'Reading the changes…', notice, branch: scope.kind === 'branch' ? scope.branch : null })
   let error: string | null = null
   let said: string | null = notice
+  let unread = 0
   try {
     const { files, base, head } = await window.meicode.review.diff(scope)
     if (!own()) return
@@ -74,7 +75,8 @@ export async function startReview(scope: ReviewScope): Promise<void> {
       for await (const part of result.textStream) answer += part
       run.signal.throwIfAborted()
       if (error) throw new Error(error)
-      const found = parseFindings(answer, batch)
+      const { findings: found, dropped } = parseFindings(answer, batch)
+      unread += dropped
       if (!own()) return
       set((s) => ({
         findings: [...s.findings, ...found].sort(
@@ -83,7 +85,8 @@ export async function startReview(scope: ReviewScope): Promise<void> {
       }))
       if ((await result.finishReason) === 'length') said = 'The answer was cut off at the length limit of the model.'
     }
-    if (open.length > 0 && get().findings.length === 0 && own()) said = [said, 'No problems found.'].filter(Boolean).join(' ')
+    if (unread > 0) said = [said, `${unread} ${unread === 1 ? 'finding' : 'findings'} could not be read.`].filter(Boolean).join(' ')
+    else if (open.length > 0 && get().findings.length === 0 && own()) said = [said, 'No problems found.'].filter(Boolean).join(' ')
   } catch (e) {
     error = run.signal.aborted ? null : (error ?? describe(e))
     if (run.signal.aborted) said = 'The review was stopped.'

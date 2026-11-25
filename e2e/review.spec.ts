@@ -107,6 +107,15 @@ test('a branch compared with its base', async () => {
   await expect(list(page)).toContainText('On the branch')
   const sent = JSON.stringify(fake.requests.at(-1)!.body)
   for (const text of ['const committed', 'const uncommitted']) expect(sent).toContain(text)
+  // Its findings stay with the branch.
+  await list(page).getByText('On the branch').click()
+  await expect(page.getByRole('note', { name: 'Review: On the branch' })).toBeVisible()
+  git(repo, 'switch', '-q', 'main')
+  await expect(page.getByRole('button', { name: 'Branch main' })).toBeVisible()
+  await list(page).getByRole('button', { name: 'Fix On the branch' }).click()
+  await expect(page.getByText('Switch to feat first.').first()).toBeVisible()
+  await list(page).getByText('On the branch').click()
+  await expect(page.getByRole('note')).toHaveCount(0)
   await app.close()
 })
 
@@ -118,12 +127,12 @@ function changed() {
   return repo
 }
 const comment = (page: Page, title: string) => page.getByRole('note', { name: `Review: ${title}` })
-const lineBox = async (page: Page, text: string) => (await page.locator('.code-view:not([hidden]) .view-line').filter({ hasText: text }).first().boundingBox())!
+const lineBox = async (page: Page, text: string) => (await page.locator('.code-view:not([hidden]) .view-line').filter({ hasText: text }).first().boundingBox())
 /** The comment is right below its line. */
 const below = (page: Page, title: string, text: string) =>
   expect.poll(async () => {
     const [note, line] = [await comment(page, title).first().boundingBox(), await lineBox(page, text)]
-    return note && Math.abs(note.y - (line.y + line.height)) < 6
+    return !!note && !!line && Math.abs(note.y - (line.y + line.height)) < 6
   }, { message: `${title} below ${text}` }).toBe(true)
 
 test('comments show below their lines, and stay with them', async () => {
