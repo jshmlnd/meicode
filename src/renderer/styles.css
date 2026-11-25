@@ -148,6 +148,8 @@ kbd { font: inherit; color: var(--fg-muted); }
 .review-high { color: var(--deleted); }
 .review-medium { color: light-dark(#7a5c00, #cca700); }
 .review-low { color: var(--modified); }
+.history { margin: 0; padding: 0; list-style: none; }
+.history small { color: var(--fg-muted); }
 .terminals { display: flex; height: 100%; }
 .terminal-hosts { position: relative; flex: 1; min-width: 0; }
 .terminal-host { position: absolute; inset: 4px 0 4px 12px; overflow: hidden; }

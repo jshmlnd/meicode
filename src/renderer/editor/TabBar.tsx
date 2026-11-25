@@ -1,3 +1,4 @@
+import { when } from '../history/history'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
 import { baseName, close, docName, open, split, togglePreview } from './actions'
@@ -7,6 +8,7 @@ function title(t: Tab): string {
   if (t.kind === 'settings') return 'settings.json'
   if (t.kind === 'workflow') return 'Workflow'
   if (t.kind === 'note') return docName(noteDoc(t.id))
+  if (t.kind === 'diff' && t.version) return `${baseName(t.path)} (${when(t.version.time)})`
   return t.kind === 'file' ? baseName(t.path) : `${baseName(t.path)} (${t.range ? 'Review' : t.checkpoint ? 'AI changes' : t.staged ? 'Index' : 'Working Tree'})`
 }
 

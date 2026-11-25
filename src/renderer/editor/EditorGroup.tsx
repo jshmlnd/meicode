@@ -17,7 +17,7 @@ export function EditorGroup({ group }: { group: Group }) {
       onPointerDownCapture={() => focusGroup(group.id)}
     >
       <TabBar group={group} />
-      {tab?.kind === 'diff' && <DiffView key={tabKey(tab)} path={tab.path} staged={tab.staged} checkpoint={tab.checkpoint} range={tab.range} />}
+      {tab?.kind === 'diff' && <DiffView key={tabKey(tab)} path={tab.path} staged={tab.staged} checkpoint={tab.checkpoint} range={tab.range} version={tab.version} />}
       {tab?.kind === 'workflow' && <WorkflowView path={tab.path} />}
       {tab && tab.kind !== 'diff' && tab.kind !== 'workflow' && (
         // Hidden, not unmounted, so cursors and scroll positions survive the preview.

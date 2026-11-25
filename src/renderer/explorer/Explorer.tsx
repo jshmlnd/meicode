@@ -11,6 +11,7 @@ import { Icon } from '../ui/Icon'
 import { ContextMenu } from '../ui/ContextMenu'
 import { NameInput } from '../ui/NameInput'
 import { Tree, type TreeNode } from '../ui/tree'
+import { showHistory } from '../history/history'
 import { fileIconUrl, folderIconUrl } from './icons'
 import { dirsToRefresh, parentDir, sortEntries } from './tree'
 
@@ -167,7 +168,8 @@ export function Explorer() {
       ...(node
         ? [
             { label: 'Rename', keys: 'F2', run: () => setEditing({ kind: 'rename', path: node.id }) },
-            { label: 'Delete', keys: 'Del', run: () => setDeleting(node.id) }
+            { label: 'Delete', keys: 'Del', run: () => setDeleting(node.id) },
+            ...(node.children ? [] : [{ label: 'Show History', run: () => showHistory(node.id) }])
           ]
         : []),
       { label: 'Reveal in File Explorer', run: () => void window.meicode.workspace.reveal(node?.id ?? '') }

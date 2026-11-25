@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'zjkm-ui/toaster'
 import { languageForPath } from '../../shared/languages'
 import { editorOptions } from '../editor/CodeView'
-import type { DiffRange } from '../editor/tabs'
+import type { DiffRange, DiffVersion } from '../editor/tabs'
 import { isHere } from '../review/open'
 import { useReview } from '../review/state'
 import { useFindings } from '../review/useFindings'
@@ -30,9 +30,10 @@ const problem = (text: string) =>
  * Staged: the last commit against the staged version, read-only.
  * With a checkpoint: the file as it was then against the live file.
  * With a range: the file in two commits, read-only.
+ * With a version: the file as Local History has it against the live file.
  */
-export function DiffView(props: { path: string; staged: boolean; checkpoint?: string; range?: DiffRange }) {
-  const { path, staged, checkpoint, range } = props
+export function DiffView(props: { path: string; staged: boolean; checkpoint?: string; range?: DiffRange; version?: DiffVersion }) {
+  const { path, staged, checkpoint, range, version } = props
   const host = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState<string>()
   const [modified, setModified] = useState<editor.ICodeEditor>()
@@ -53,8 +54,8 @@ export function DiffView(props: { path: string; staged: boolean; checkpoint?: st
         useStore.getState().git?.files.find((f) => f.path === path && f.origPath)?.origPath ?? path
       const readBase = async () => {
         if (range) return window.meicode.review.show(range.base, range.oldPath ?? path)
-        if (!checkpoint) return staged ? git.show('HEAD', before()) : git.show('INDEX', path)
-        const content = await window.meicode.agent.original(checkpoint, path)
+        if (!checkpoint && !version) return staged ? git.show('HEAD', before()) : git.show('INDEX', path)
+        const content = version ? await window.meicode.history.content(path, version.id) : await window.meicode.agent.original(checkpoint!, path)
         if (content && content.kind !== 'text') throw new Error('This file is not text, so its changes cannot be shown.')
         return content?.text ?? null
       }
@@ -67,7 +68,7 @@ export function DiffView(props: { path: string; staged: boolean; checkpoint?: st
         const text = range ? window.meicode.review.show(range.head, path) : git.show('INDEX', path)
         current = monaco.editor.createModel((await text) ?? '', language)
       } else {
-        const deleted = checkpoint || useStore.getState().git?.files.some((f) => f.path === path && f.worktree === 'D')
+        const deleted = checkpoint || version || useStore.getState().git?.files.some((f) => f.path === path && f.worktree === 'D')
         const model = deleted ? await getModel(path).catch(() => null) : await getModel(path)
         if (typeof model === 'string') throw new Error('This file is not text, so its changes cannot be shown.')
         // A deleted file is compared with nothing.
@@ -108,7 +109,7 @@ export function DiffView(props: { path: string; staged: boolean; checkpoint?: st
           run: async () => void (await run())
         })
 
-      if (checkpoint || range) {
+      if (checkpoint || range || version) {
         // Hunks are staged and reverted against git's index, which this is not.
       } else if (staged) {
         add(
@@ -141,8 +142,8 @@ export function DiffView(props: { path: string; staged: boolean; checkpoint?: st
         )
       }
 
-      // Commits do not change.
-      if (range) return
+      // Commits and versions do not change.
+      if (range || version) return
       setRefresh(() => async () => {
         const [newBase, newCurrent] = await Promise.all([readBase(), staged ? git.show('INDEX', path) : null])
         if (base.isDisposed()) return

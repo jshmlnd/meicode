@@ -2,10 +2,11 @@ import { languageForPath } from '../../shared/languages'
 
 /** oldPath: its name in `base`. */
 export interface DiffRange { base: string; head: string; oldPath?: string }
+export interface DiffVersion { id: number; time: number }
 export type Tab =
   | { kind: 'file'; path: string }
-  /** With a checkpoint: what changed since then. With a range: between two commits. */
-  | { kind: 'diff'; path: string; staged: boolean; checkpoint?: string; range?: DiffRange }
+  /** With a checkpoint: what changed since then. With a range: between two commits. With a version: since that one. */
+  | { kind: 'diff'; path: string; staged: boolean; checkpoint?: string; range?: DiffRange; version?: DiffVersion }
   | { kind: 'settings' }
   | { kind: 'note'; id: number }
   | { kind: 'workflow'; path: string }
@@ -29,6 +30,7 @@ export const noteId = (doc: string): number | null => (doc.startsWith(':note/') 
 export function tabKey(t: Tab): string {
   if (t.kind === 'settings' || t.kind === 'workflow') return t.kind
   if (t.kind === 'note') return `note:${t.id}`
+  if (t.kind === 'diff' && t.version) return `version:${t.version.id}:${t.path}`
   return t.kind === 'file' ? `file:${t.path}` : `diff:${t.range ? `${t.range.base}..${t.range.head}` : (t.checkpoint ?? t.staged)}:${t.path}`
 }
 

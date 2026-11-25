@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
+import { HistoryList } from '../history/HistoryList'
 import { Outline } from '../outline/Outline'
 import { type RightTab, useStore } from '../store'
 import { ItemList } from './ItemList'
@@ -10,7 +11,8 @@ const TABS: [RightTab, string][] = [
   ['agent', 'AI'],
   ['notes', 'Notes'],
   ['todo', 'TODO'],
-  ['outline', 'Outline']
+  ['outline', 'Outline'],
+  ['history', 'History']
 ]
 
 export function RightBar() {
@@ -41,6 +43,9 @@ export function RightBar() {
       </div>
       <div className="column" hidden={tab !== 'outline'}>
         <Outline />
+      </div>
+      <div className="column" hidden={tab !== 'history'}>
+        <HistoryList />
       </div>
     </aside>
   )

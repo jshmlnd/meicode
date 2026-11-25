@@ -6,6 +6,7 @@ import { formatActive } from './editor/format'
 import { installFile } from './extensions/ExtensionsView'
 import { pickColorTheme, pickIconTheme } from './extensions/load'
 import { cancelClone, pickClone } from './github/clone'
+import { clearHistory, pickDeleted } from './history/history'
 import { revealActive } from './explorer/Explorer'
 import { restartServers } from './lsp/manager'
 import { quickOpen, showCommands } from './palette/Palette'
@@ -43,6 +44,9 @@ export function registerDefaultCommands(): () => void {
     { id: 'view.notes', title: 'View: Show Notes', run: () => state().showRight('notes') },
     { id: 'view.todo', title: 'View: Show TODO', run: () => state().showRight('todo') },
     { id: 'view.outline', title: 'View: Show Outline', run: () => state().showRight('outline') },
+    { id: 'view.history', title: 'View: Show History', run: () => state().showRight('history') },
+    { id: 'history.deleted', title: 'Local History: Restore Deleted File…', run: () => void pickDeleted() },
+    { id: 'history.clear', title: 'Local History: Clear All…', run: () => void clearHistory() },
     { id: 'view.preview', title: 'View: Toggle Markdown Preview', run: togglePreview },
     { id: 'git.branch', title: 'Git: Switch or Create Branch…', run: () => void pickBranch() },
     { id: 'git.pull', title: 'Git: Pull', run: () => void pull() },
