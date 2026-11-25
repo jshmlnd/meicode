@@ -28,6 +28,8 @@ const remove = (path: string) => rm(path, { recursive: true, force: true, maxRet
 /** The extensions on this computer. Only data: nothing of theirs ever runs. */
 export class Extensions {
   private queue: Promise<unknown> = Promise.resolve()
+  /** By folder: a version's manifest does not change. */
+  private known = new Map<string, Manifest>()
 
   constructor(
     private dir: string,
@@ -122,6 +124,8 @@ export class Extensions {
   }
 
   private manifest(folder: string): Manifest {
+    const known = this.known.get(folder)
+    if (known) return known
     const json = (name: string) => parseJsonc(readFileSync(join(this.dir, folder, name), 'utf8'))
     try {
       let nls: unknown
@@ -131,7 +135,10 @@ export class Extensions {
         // Most have none.
       }
       const m = readManifest(json('package.json'), nls)
-      if (folderOf(m) === folder.toLowerCase()) return m
+      if (folderOf(m) === folder.toLowerCase()) {
+        this.known.set(folder, m)
+        return m
+      }
     } catch {
       // Said below.
     }
@@ -170,6 +177,7 @@ export class Extensions {
         throw e
       }
     } finally {
+      this.known.clear()
       await remove(fresh)
       await remove(old)
     }
@@ -180,6 +188,7 @@ export class Extensions {
   private async discard(folder: string): Promise<void> {
     const old = join(this.dir, `.old-${randomUUID()}`)
     await rename(join(this.dir, folder), old)
+    this.known.clear()
     await remove(old)
   }
 }

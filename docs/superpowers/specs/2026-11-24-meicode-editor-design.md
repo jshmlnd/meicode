@@ -190,6 +190,14 @@ The flow is drawn on the node canvas and saved to `.meicode/workflow.json` (comm
 - **Only these parts of `package.json` `contributes` are read:** `themes`, `iconThemes`, `snippets`, `grammars`, `languages` (language-configuration: brackets, comments, auto-closing pairs).
 - Every other contribution, and the extension's own code, is ignored. The Extensions view shows what was loaded and what was ignored.
 - Enable, disable, uninstall, and check for updates.
+- **Decided while building (2026-11-25):**
+  - Only data files are unpacked (JSON, TextMate files, snippets, pictures, text); programs never reach the disk. Every download is checked against the SHA-256 Open VSX lists.
+  - Open VSX is contacted only on a search, when a result is opened, on install, and on Check for Updates.
+  - A color theme colors the whole window, and text that could not be read turns black or white. The theme and icon theme are the settings `workbench.colorTheme` and `workbench.iconTheme`.
+  - The 23 built-in languages keep meicode's grammars and rules. Extensions add languages, file types, and grammars inside existing ones. Grammars stay loaded until the window is reloaded.
+  - Icon themes of pictures only; icon fonts are not shown. The regex engine stays Shiki's JavaScript one.
+  - A grammar is tried apart before it is used. `--no-extensions` starts meicode without any.
+  - Brackets inside strings are no longer colored as code, as in VS Code.
 
 ### M7 — GitHub + Code review
 - **Sign-in** uses GitHub's OAuth device flow, so there's no client secret in the app. The token is encrypted with `safeStorage`.

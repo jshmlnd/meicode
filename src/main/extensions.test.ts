@@ -162,3 +162,16 @@ test('started without extensions, there are none', async () => {
   expect(() => off.list()).toThrow('meicode was started with --no-extensions.')
   expect(readFileSync(join(dir, 'me.thing-1.0.0', 'package.json'), 'utf8')).toContain('thing')
 })
+
+test('hundreds of pictures are quick, whatever else is installed', async () => {
+  const { ext, dir } = setup(() => pack('1.0.0', { 'a.svg': '<svg/>' }))
+  await ext.install('me.thing')
+  const commands = Array.from({ length: 2000 }, (_, i) => ({ command: `c${i}`, title: `Title ${i}`, category: 'x'.repeat(40) }))
+  for (let i = 0; i < 10; i++) {
+    put(dir, { [`a.b${i}-1.0.0/package.json`]: JSON.stringify({ publisher: 'a', name: `b${i}`, version: '1.0.0', contributes: { commands, themes: [{ label: 'T', path: 't.json' }] } }) })
+  }
+  ext.list()
+  const start = performance.now()
+  for (let i = 0; i < 300; i++) ext.picture('me.thing', 'a.svg')
+  expect(performance.now() - start).toBeLessThan(1500)
+})
