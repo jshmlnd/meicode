@@ -141,6 +141,10 @@ kbd { font: inherit; color: var(--fg-muted); }
 .review-open { flex: 1; min-width: 0; padding: 3px 4px 3px 12px; border-radius: 0; text-align: left; overflow-wrap: anywhere; }
 .review-open > span, .review-open > small { display: block; }
 .review-open small { color: var(--fg-muted); }
+.finding-box { position: absolute; }
+.finding { margin: 2px 8px 4px 0; padding: 6px 10px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 4px; background: var(--bg-raised); font: 13px/1.5 'Segoe UI', system-ui, sans-serif; color: var(--fg); user-select: text; }
+.finding p { margin: 0 0 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.finding .extension-actions { margin: 4px 0 0; align-items: center; }
 .review-high { color: var(--deleted); }
 .review-medium { color: light-dark(#7a5c00, #cca700); }
 .review-low { color: var(--modified); }

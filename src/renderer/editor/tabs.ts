@@ -1,9 +1,11 @@
 import { languageForPath } from '../../shared/languages'
 
+/** oldPath: its name in `base`. */
+export interface DiffRange { base: string; head: string; oldPath?: string }
 export type Tab =
   | { kind: 'file'; path: string }
-  /** With a checkpoint: what changed since then. */
-  | { kind: 'diff'; path: string; staged: boolean; checkpoint?: string }
+  /** With a checkpoint: what changed since then. With a range: between two commits. */
+  | { kind: 'diff'; path: string; staged: boolean; checkpoint?: string; range?: DiffRange }
   | { kind: 'settings' }
   | { kind: 'note'; id: number }
   | { kind: 'workflow'; path: string }
@@ -27,7 +29,7 @@ export const noteId = (doc: string): number | null => (doc.startsWith(':note/') 
 export function tabKey(t: Tab): string {
   if (t.kind === 'settings' || t.kind === 'workflow') return t.kind
   if (t.kind === 'note') return `note:${t.id}`
-  return t.kind === 'file' ? `file:${t.path}` : `diff:${t.checkpoint ?? t.staged}:${t.path}`
+  return t.kind === 'file' ? `file:${t.path}` : `diff:${t.range ? `${t.range.base}..${t.range.head}` : (t.checkpoint ?? t.staged)}:${t.path}`
 }
 
 /** The document a tab can edit; a staged diff is read-only. */

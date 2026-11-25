@@ -4,6 +4,7 @@ import { HIDDEN } from '../../shared/workflow'
 export interface Finding {
   id: string
   path: string
+  oldPath?: string
   line: number
   /** The line as it was reviewed. */
   text: string
@@ -69,6 +70,7 @@ export function parseFindings(answer: string, files: ReviewFile[]): Finding[] {
       return [{
         id: crypto.randomUUID(),
         path: file.path,
+        ...(file.oldPath === undefined ? {} : { oldPath: file.oldPath }),
         line: nearest,
         text: known.get(nearest) ?? '',
         severity: level === 'high' || level === 'low' ? level : 'medium',

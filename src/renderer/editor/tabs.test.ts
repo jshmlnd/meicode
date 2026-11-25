@@ -73,6 +73,10 @@ test('which document a tab edits', () => {
   expect(docKey({ kind: 'diff', path: 'a', staged: false })).toBe('a')
   expect(docKey({ kind: 'diff', path: 'a', staged: true })).toBe(null)
   expect(docKey({ kind: 'diff', path: 'a', staged: false, checkpoint: 'git:1' })).toBe('a')
+  const range = { base: 'b', head: 'h' }
+  expect(docKey({ kind: 'diff', path: 'a', staged: true, range })).toBe(null)
+  expect(tabKey({ kind: 'diff', path: 'a', staged: true, range })).not.toBe(tabKey({ kind: 'diff', path: 'a', staged: true }))
+  expect(tabKey({ kind: 'diff', path: 'a', staged: true, range })).not.toBe(tabKey({ kind: 'diff', path: 'a', staged: true, range: { base: 'b', head: 'h2' } }))
   const keys = [undefined, 'git:1', 'git:2'].map((checkpoint) => tabKey({ kind: 'diff', path: 'a', staged: false, checkpoint }))
   expect(new Set(keys).size).toBe(3)
   expect(docKey({ kind: 'settings' })).toBe(SETTINGS_DOC)

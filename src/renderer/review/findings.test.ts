@@ -39,6 +39,10 @@ test('paths and lines are put right', () => {
   expect(parse([{ ...raw, path: 'gone.ts', line: 2 }])).toMatchObject([{ path: 'gone.ts', line: 1, text: '' }])
 })
 
+test('a renamed file keeps its old name, for a diff', () => {
+  expect(parseFindings(JSON.stringify([{ ...raw, path: 'n.ts', line: 1 }]), [{ path: 'n.ts', oldPath: 'o.ts', diff: '@@ -1 +1 @@\n+x\n' }])).toMatchObject([{ path: 'n.ts', oldPath: 'o.ts' }])
+})
+
 test('severity, sizes, order and hidden characters', () => {
   expect(parse([{ ...raw, severity: 'CRITICAL' }, { ...raw, severity: 5 }, { ...raw, severity: 'Low' }, { ...raw, severity: undefined }]).map((f) => f.severity)).toEqual(['medium', 'medium', 'low', 'medium'])
   const [f] = parse([{ ...raw, title: `a‮b\n${'t'.repeat(500)}`, detail: `one\ntwo\u0000​${'d'.repeat(5000)}` }])

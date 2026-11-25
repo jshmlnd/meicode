@@ -19,10 +19,12 @@ export interface ReviewState {
   status: string | null
   notice: string | null
   error: string | null
+  /** Findings whose line is not in the document any more. */
+  gone: readonly string[]
 }
 
 export const NONE: ReviewState = {
-  findings: [], notReviewed: [], base: '', head: null, branch: null, running: false, status: null, notice: null, error: null
+  findings: [], notReviewed: [], base: '', head: null, branch: null, running: false, status: null, notice: null, error: null, gone: []
 }
 export const useReview = create<ReviewState>()(() => NONE)
 
@@ -33,6 +35,14 @@ export async function review(scope: ReviewScope): Promise<void> {
 export const stopReview = (): void => void import('./run').then((r) => r.stopReview())
 export const clearReview = (): void => void import('./run').then((r) => r.clearReview())
 export const dismiss = (id: string): void => useReview.setState((s) => ({ findings: s.findings.filter((f) => f.id !== id) }))
+
+/** After a file or folder was renamed. */
+export const renameFindings = (from: string, to: string): void =>
+  useReview.setState((s) => ({
+    findings: s.findings.map((f) =>
+      f.path === from ? { ...f, path: to } : f.path.startsWith(`${from}/`) ? { ...f, path: to + f.path.slice(from.length) } : f
+    )
+  }))
 
 export async function pickReview(): Promise<void> {
   try {

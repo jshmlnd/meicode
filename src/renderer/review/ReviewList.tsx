@@ -1,9 +1,9 @@
-import { openFinding } from './open'
+import { fix, openFinding } from './open'
 import { clearReview, dismiss, stopReview, useReview } from './state'
 
 /** The latest review, in Source Control. */
 export function ReviewList() {
-  const { findings, notReviewed, running, status, notice, error } = useReview()
+  const { findings, notReviewed, gone, running, status, notice, error } = useReview()
   if (!running && findings.length === 0 && !notice && !error && notReviewed.length === 0) return null
   return (
     <section aria-label="Review">
@@ -30,8 +30,14 @@ export function ReviewList() {
             <small>
               {f.path}:{f.line}
               {f.state === 'sent' && ' · handed to the agent'}
+              {gone.includes(f.id) && ' · its line was changed'}
             </small>
           </button>
+          {f.state === 'open' && (
+            <button aria-label={`Fix ${f.title}`} onClick={() => void fix(f)}>
+              Fix
+            </button>
+          )}
           <button aria-label={`Dismiss ${f.title}`} title="Dismiss" onClick={() => dismiss(f.id)}>
             ×
           </button>
