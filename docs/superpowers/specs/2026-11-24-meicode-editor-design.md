@@ -204,6 +204,12 @@ The flow is drawn on the node canvas and saved to `.meicode/workflow.json` (comm
 - **Features:** clone, list PRs and issues, create a PR from the current branch, and see Actions runs. "Finish" in the Workflow tab now opens a real PR.
 - **Human PR review** is not built in. Opening a PR goes to github.com in the owner's browser.
 - **AI review:** "Review my changes" works on working tree changes or any branch compared with its base. It sends the diff, plus surrounding context, to the agent's model. Findings show as inline comments on lines. Each has a "Fix" button that hands the finding to the agent (same permission rules as M4).
+- **Decided while building (2026-11-25):**
+  - Sign-in needs the owner's own OAuth App: its Client ID is the setting `github.clientId`. It asks for the `repo` scope. The token stays in the main process and goes to GitHub's API only; redirects are refused, because Electron would take it along, and answers are never cached.
+  - Only github.com and the remote `origin`. Git keeps its own sign-in for clone, pull and push.
+  - Lists load when the view shows, on focus and on Refresh. "Finish" asks: open a pull request, merge here, or cancel. Without GitHub it merges as before.
+  - A review sends the diffs with 25 lines of context in batches, without tools. Lock files, minified and binary files are named as not reviewed. A large one asks first. New files that git does not ignore are included.
+  - Findings are plain text, listed in Source Control and shown below their lines. Fix starts an ordinary agent run with the finding quoted as data. A branch that is not checked out shows in a read-only diff, and Fix asks to switch to it.
 
 ### M8 — Local History
 - Every save stores a snapshot of the file under `userData/history/`, with metadata in the database. Identical content is stored only once.

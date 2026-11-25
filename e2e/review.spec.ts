@@ -156,6 +156,7 @@ test('comments show below their lines, and stay with them', async () => {
   // Far away: hidden until it is scrolled to.
   await list(page).getByText('Far away').click()
   await below(page, 'Far away', 'line100 =')
+  await expect(page.getByRole('contentinfo')).toContainText('Ln 102, Col 1')
   const editorBox = (await page.locator('.code-view:not([hidden])').boundingBox())!
   const first = await comment(page, 'First').boundingBox()
   expect(!first || first.y + first.height <= editorBox.y + 1 || first.y >= editorBox.y + editorBox.height - 1).toBe(true)

@@ -1,9 +1,11 @@
 import { toast } from 'zjkm-ui/toaster'
 import { open, openText } from '../editor/actions'
+import { getModel } from '../editor/models'
 import { errorText } from '../errors'
 import { useStore } from '../store'
 import { type Finding, fixText } from './findings'
 import { useReview } from './state'
+import { placeIn } from './useFindings'
 
 /** Whether what was reviewed is what the files on disk show now. */
 export function isHere({ head, branch }: { head: string | null; branch: string | null }, current: string | null | undefined): boolean {
@@ -12,9 +14,15 @@ export function isHere({ head, branch }: { head: string | null; branch: string |
 
 const here = () => isHere(useReview.getState(), useStore.getState().git?.branch)
 
-export function openFinding({ path, oldPath, line }: Finding): void {
+export async function openFinding(f: Finding): Promise<void> {
+  const { path, oldPath, line } = f
   const { base, head } = useReview.getState()
-  if (here()) return openText({ kind: 'file', path }, { line, column: 1 })
+  if (here()) {
+    // Edits may have moved it.
+    const model = await getModel(path).catch(() => null)
+    const now = model && typeof model !== 'string' ? placeIn(model, f) : null
+    return openText({ kind: 'file', path }, { line: now ?? line, column: 1 })
+  }
   useStore.setState({ revealDiff: { path, line } })
   open({ kind: 'diff', path, staged: true, range: { base, head: head!, oldPath } })
 }

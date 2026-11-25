@@ -23,7 +23,7 @@ export function ReviewList() {
       )}
       {findings.map((f) => (
         <div key={f.id} className="review-row">
-          <button className="review-open" title={`${f.path}:${f.line}`} onClick={() => openFinding(f)}>
+          <button className="review-open" title={`${f.path}:${f.line}`} onClick={() => void openFinding(f)}>
             <span>
               <strong className={`review-${f.severity}`}>{f.severity}</strong> {f.title}
             </span>

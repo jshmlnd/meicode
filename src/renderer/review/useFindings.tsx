@@ -10,7 +10,7 @@ import { useReview } from './state'
 const tracked = new WeakMap<editor.ITextModel, Map<string, string>>()
 const NEVER_GROWS = 1 // monaco TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges
 
-function placeIn(model: editor.ITextModel, f: Finding): number | null {
+export function placeIn(model: editor.ITextModel, f: Finding): number | null {
   const ids = tracked.get(model) ?? new Map<string, string>()
   tracked.set(model, ids)
   const id = ids.get(f.id)
