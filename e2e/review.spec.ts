@@ -179,6 +179,7 @@ test('comments show below their lines, and stay with them', async () => {
 
   // After closing and opening again.
   await page.keyboard.press('Control+s')
+  await expect(page.locator('.tab-close.unsaved')).toHaveCount(0)
   await page.keyboard.press('Control+w')
   await expect(comment(page, 'Far away')).toHaveCount(0)
   await list(page).getByText('First').click()
