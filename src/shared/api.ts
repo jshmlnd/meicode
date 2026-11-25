@@ -1,4 +1,5 @@
 import type { ProviderId } from './ai'
+import type { Manifest } from './manifest'
 import type { ServerId } from './servers'
 import type { Flow } from './workflow'
 
@@ -38,6 +39,9 @@ export interface NotesList { repos: Repo[]; current: number | null; items: Item[
 /** path: workspace-relative */
 export interface Change { path: string; status: 'added' | 'modified' | 'deleted' }
 export interface Skill { name: string; description: string; source: 'bundled' | 'user' | 'repo'; alwaysOn: boolean }
+export type Installed = Manifest & { enabled: boolean }
+/** An extension on Open VSX. */
+export interface Found { id: string; name: string; description: string; version: string; downloads: number }
 export interface AiRequest {
   id: string // chosen by the page, so it can listen before it asks
   provider: ProviderId
@@ -140,6 +144,17 @@ export interface MeicodeApi {
   format: {
     /** By a program of the repo or the computer. `serverCan`: a language server formats it. Null: no program is for it here. */
     with(path: string, text: string, serverCan: boolean): Promise<{ text: string } | { missing: string } | null>
+  }
+  extensions: {
+    list(): Promise<Installed[]>
+    search(text: string): Promise<Found[]>
+    detail(id: string): Promise<{ found: Found; manifest: Manifest }>
+    install(id: string): Promise<void>; installFile(): Promise<void>; uninstall(id: string): Promise<void>
+    setEnabled(id: string, on: boolean): Promise<void>
+    updates(): Promise<Record<string, string>> // id: newer version
+    file(id: string, path: string): Promise<string>
+    picture(id: string, path: string): Promise<string> // a data: URL
+    onChange(cb: () => void): Unsubscribe
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

@@ -115,6 +115,19 @@ const api: MeicodeApi = {
     onExit: on('lsp:exit')
   },
   format: { with: call('format:with') },
+  extensions: {
+    list: call('extensions:list'),
+    search: call('extensions:search'),
+    detail: call('extensions:detail'),
+    install: call('extensions:install'),
+    installFile: call('extensions:installFile'),
+    uninstall: call('extensions:uninstall'),
+    setEnabled: call('extensions:setEnabled'),
+    updates: call('extensions:updates'),
+    file: call('extensions:file'),
+    picture: call('extensions:picture'),
+    onChange: on('extensions:change')
+  },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),

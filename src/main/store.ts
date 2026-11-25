@@ -43,6 +43,9 @@ CREATE TABLE IF NOT EXISTS trusted (
 CREATE TABLE IF NOT EXISTS always_on (
   skill TEXT PRIMARY KEY,
   value INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS disabled_extensions (
+  id TEXT PRIMARY KEY
 );`
 
 /** The database of notes and TODOs, shared by every window. */
@@ -204,6 +207,15 @@ export class Store {
 
   setAlwaysOn(skill: string, on: boolean): void {
     this.rows('INSERT OR REPLACE INTO always_on VALUES (?, ?)', skill, Number(on))
+  }
+
+  disabled(): string[] {
+    return this.rows<{ id: string }>('SELECT id FROM disabled_extensions ORDER BY id').map((r) => r.id)
+  }
+
+  setDisabled(id: string, on: boolean): void {
+    if (on) this.rows('INSERT OR IGNORE INTO disabled_extensions VALUES (?)', id.toLowerCase())
+    else this.rows('DELETE FROM disabled_extensions WHERE id = ?', id.toLowerCase())
   }
 
   close(): void {

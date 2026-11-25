@@ -4,6 +4,7 @@ import { app, ipcMain, shell } from 'electron'
 import type { Eol, Settings } from '../shared/api'
 import { registerAgentIpc } from './agent'
 import { registerAiIpc } from './ai'
+import { registerExtensionsIpc } from './extensions'
 import * as files from './fs'
 import { registerFormatIpc } from './formatters'
 import { Git } from './git'
@@ -109,6 +110,7 @@ export function registerIpc(): void {
   registerSkillsIpc()
   registerLspIpc()
   registerFormatIpc()
+  registerExtensionsIpc()
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)

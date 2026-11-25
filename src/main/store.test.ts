@@ -220,3 +220,13 @@ test('trust is unknown until it is given or refused, and does not move', () => {
   rmSync(before, { recursive: true })
   expect(s.trusted(s.repoId(after, 'o'))).toBeNull()
 })
+
+test('disabled extensions are remembered, whatever case their id has', () => {
+  const s = new Store(file())
+  expect(s.disabled()).toEqual([])
+  s.setDisabled('Me.Thing', true)
+  s.setDisabled('me.thing', true)
+  expect(s.disabled()).toEqual(['me.thing'])
+  s.setDisabled('ME.THING', false)
+  expect(s.disabled()).toEqual([])
+})

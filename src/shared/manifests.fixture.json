@@ -1,0 +1,886 @@
+{
+ "dracula-theme.theme-dracula": {
+  "name": "theme-dracula",
+  "publisher": "dracula-theme",
+  "version": "2.25.1",
+  "displayName": "Dracula Theme Official",
+  "description": "The official Dracula Theme: a dark theme for many editors, shells, and more. 🦇",
+  "license": "MIT",
+  "contributes": {
+   "themes": [
+    {
+     "label": "Dracula Theme",
+     "uiTheme": "vs-dark",
+     "path": "./theme/dracula.json"
+    },
+    {
+     "label": "Dracula Theme Soft",
+     "uiTheme": "vs-dark",
+     "path": "./theme/dracula-soft.json"
+    }
+   ]
+  }
+ },
+ "PKief.material-icon-theme": {
+  "name": "material-icon-theme",
+  "publisher": "PKief",
+  "version": "5.40.0",
+  "displayName": "Material Icon Theme",
+  "description": "Material Design Icons for Visual Studio Code",
+  "license": "MIT",
+  "main": "./dist/extension/desktop/extension.cjs",
+  "browser": "./dist/extension/web/extension.cjs",
+  "contributes": {
+   "iconThemes": [
+    {
+     "id": "material-icon-theme",
+     "label": "Material Icon Theme",
+     "path": "./dist/material-icons.json",
+     "_watch": true
+    }
+   ],
+   "commands": [],
+   "configuration": []
+  }
+ },
+ "dsznajder.es7-react-js-snippets": {
+  "name": "es7-react-js-snippets",
+  "publisher": "dsznajder",
+  "version": "4.4.3",
+  "displayName": "ES7+ React/Redux/React-Native snippets",
+  "description": "Extensions for React, React-Native and Redux in JS/TS with ES7+ syntax. Customizable. Built-in integration with prettier.",
+  "license": "MIT",
+  "main": "./lib/index.js",
+  "browser": "./lib/index.js",
+  "contributes": {
+   "commands": [],
+   "keybindings": [],
+   "configuration": [],
+   "snippets": [
+    {
+     "language": "javascript",
+     "path": "./lib/snippets/generated.json"
+    },
+    {
+     "language": "javascriptreact",
+     "path": "./lib/snippets/generated.json"
+    },
+    {
+     "language": "typescript",
+     "path": "./lib/snippets/generated.json"
+    },
+    {
+     "language": "typescriptreact",
+     "path": "./lib/snippets/generated.json"
+    }
+   ]
+  }
+ },
+ "Vue.volar": {
+  "name": "volar",
+  "publisher": "Vue",
+  "version": "3.3.14",
+  "displayName": "Vue (Official)",
+  "description": "Language Support for Vue",
+  "main": "./main.js",
+  "browser": "./web.js",
+  "contributes": {
+   "jsonValidation": [],
+   "languages": [
+    {
+     "id": "vue",
+     "extensions": [
+      ".vue"
+     ],
+     "configuration": "./languages/vue-language-configuration.json"
+    },
+    {
+     "id": "markdown",
+     "configuration": "./languages/markdown-language-configuration.json"
+    },
+    {
+     "id": "html",
+     "configuration": "./languages/sfc-template-language-configuration.json"
+    },
+    {
+     "id": "jade",
+     "configuration": "./languages/sfc-template-language-configuration.json"
+    }
+   ],
+   "grammars": [
+    {
+     "language": "vue",
+     "scopeName": "text.html.vue",
+     "path": "./syntaxes/vue.tmLanguage.json",
+     "embeddedLanguages": {
+      "text.html.vue": "vue",
+      "text": "plaintext",
+      "text.html.derivative": "html",
+      "text.html.markdown": "markdown",
+      "text.pug": "jade",
+      "source.css": "css",
+      "source.css.scss": "scss",
+      "source.css.less": "less",
+      "source.sass": "sass",
+      "source.stylus": "stylus",
+      "source.postcss": "postcss",
+      "source.js": "javascript",
+      "source.ts": "typescript",
+      "source.js.jsx": "javascriptreact",
+      "source.tsx": "typescriptreact",
+      "source.coffee": "coffeescript",
+      "meta.tag.js": "jsx-tags",
+      "meta.tag.tsx": "jsx-tags",
+      "meta.tag.without-attributes.js": "jsx-tags",
+      "meta.tag.without-attributes.tsx": "jsx-tags",
+      "source.json": "json",
+      "source.json.comments": "jsonc",
+      "source.json5": "json5",
+      "source.yaml": "yaml",
+      "source.toml": "toml",
+      "source.graphql": "graphql"
+     },
+     "unbalancedBracketScopes": [
+      "keyword.operator.relational",
+      "storage.type.function.arrow",
+      "keyword.operator.bitwise.shift",
+      "meta.brace.angle",
+      "punctuation.definition.tag"
+     ]
+    },
+    {
+     "scopeName": "markdown.vue.codeblock",
+     "path": "./syntaxes/markdown-vue.json",
+     "injectTo": [
+      "text.html.markdown"
+     ],
+     "embeddedLanguages": {
+      "meta.embedded.block.vue": "vue",
+      "text.html.vue": "vue",
+      "text": "plaintext",
+      "text.html.derivative": "html",
+      "text.html.markdown": "markdown",
+      "text.pug": "jade",
+      "source.css": "css",
+      "source.css.scss": "scss",
+      "source.css.less": "less",
+      "source.sass": "sass",
+      "source.stylus": "stylus",
+      "source.postcss": "postcss",
+      "source.js": "javascript",
+      "source.ts": "typescript",
+      "source.js.jsx": "javascriptreact",
+      "source.tsx": "typescriptreact",
+      "source.coffee": "coffeescript",
+      "meta.tag.js": "jsx-tags",
+      "meta.tag.tsx": "jsx-tags",
+      "meta.tag.without-attributes.js": "jsx-tags",
+      "meta.tag.without-attributes.tsx": "jsx-tags",
+      "source.json": "json",
+      "source.json.comments": "jsonc",
+      "source.json5": "json5",
+      "source.yaml": "yaml",
+      "source.toml": "toml",
+      "source.graphql": "graphql"
+     }
+    },
+    {
+     "scopeName": "mdx.vue.codeblock",
+     "path": "./syntaxes/mdx-vue.json",
+     "injectTo": [
+      "source.mdx"
+     ],
+     "embeddedLanguages": {
+      "mdx.embedded.vue": "vue",
+      "text.html.vue": "vue",
+      "text": "plaintext",
+      "text.html.derivative": "html",
+      "text.html.markdown": "markdown",
+      "text.pug": "jade",
+      "source.css": "css",
+      "source.css.scss": "scss",
+      "source.css.less": "less",
+      "source.sass": "sass",
+      "source.stylus": "stylus",
+      "source.postcss": "postcss",
+      "source.js": "javascript",
+      "source.ts": "typescript",
+      "source.js.jsx": "javascriptreact",
+      "source.tsx": "typescriptreact",
+      "source.coffee": "coffeescript",
+      "meta.tag.js": "jsx-tags",
+      "meta.tag.tsx": "jsx-tags",
+      "meta.tag.without-attributes.js": "jsx-tags",
+      "meta.tag.without-attributes.tsx": "jsx-tags",
+      "source.json": "json",
+      "source.json.comments": "jsonc",
+      "source.json5": "json5",
+      "source.yaml": "yaml",
+      "source.toml": "toml",
+      "source.graphql": "graphql"
+     }
+    },
+    {
+     "scopeName": "vue.directives",
+     "path": "./syntaxes/vue-directives.json",
+     "injectTo": [
+      "text.html.vue",
+      "text.html.markdown",
+      "text.html.derivative",
+      "text.pug"
+     ]
+    },
+    {
+     "scopeName": "vue.interpolations",
+     "path": "./syntaxes/vue-interpolations.json",
+     "injectTo": [
+      "text.html.vue",
+      "text.html.markdown",
+      "text.html.derivative",
+      "text.pug"
+     ]
+    },
+    {
+     "scopeName": "vue.sfc.script.leading-operator-fix",
+     "path": "./syntaxes/vue-sfc-script-leading-operator-fix.json",
+     "injectTo": [
+      "text.html.vue"
+     ]
+    },
+    {
+     "scopeName": "vue.sfc.style.variable.injection",
+     "path": "./syntaxes/vue-sfc-style-variable-injection.json",
+     "injectTo": [
+      "text.html.vue"
+     ]
+    }
+   ],
+   "semanticTokenScopes": [],
+   "breakpoints": [],
+   "configuration": [],
+   "commands": [],
+   "menus": []
+  }
+ },
+ "svelte.svelte-vscode": {
+  "name": "svelte-vscode",
+  "publisher": "svelte",
+  "version": "110.3.2",
+  "displayName": "Svelte for VS Code",
+  "description": "Svelte language support for VS Code",
+  "license": "MIT",
+  "main": "dist/src/extension.js",
+  "contributes": {
+   "typescriptServerPlugins": [],
+   "configuration": [],
+   "languages": [
+    {
+     "id": "svelte",
+     "aliases": [
+      "Svelte",
+      "svelte"
+     ],
+     "extensions": [
+      ".svelte"
+     ],
+     "configuration": "./language-configuration.json"
+    },
+    {
+     "id": "svelte-start-tag",
+     "configuration": "./language-configuration-start-tag.json"
+    },
+    {
+     "id": "json",
+     "filenames": [
+      ".prettierrc"
+     ]
+    }
+   ],
+   "jsonValidation": [],
+   "grammars": [
+    {
+     "language": "svelte",
+     "scopeName": "source.svelte",
+     "path": "./syntaxes/svelte.tmLanguage.json",
+     "embeddedLanguages": {
+      "text.html.basic": "html",
+      "text.html.markdown": "markdown",
+      "text.pug": "jade",
+      "meta.tag.start.svelte": "svelte-start-tag",
+      "punctuation.definition.tag.begin.svelte": "svelte",
+      "source.css": "css",
+      "source.css.less": "less",
+      "source.css.scss": "scss",
+      "source.css.postcss": "postcss",
+      "source.sass": "sass",
+      "source.stylus": "stylus",
+      "source.js": "javascript",
+      "source.ts": "typescript",
+      "source.coffee": "coffeescript"
+     },
+     "unbalancedBracketScopes": [
+      "keyword.operator.relational",
+      "storage.type.function.arrow",
+      "keyword.operator.bitwise.shift",
+      "meta.brace.angle",
+      "punctuation.definition.tag"
+     ],
+     "tokenTypes": {
+      "punctuation.definition.template-expression": "other",
+      "entity.name.type.instance.jsdoc": "other",
+      "entity.name.function.tagged-template": "other",
+      "meta.import string.quoted": "other",
+      "variable.other.jsdoc": "other"
+     }
+    },
+    {
+     "scopeName": "svelte.pug",
+     "path": "./syntaxes/pug-svelte.json",
+     "injectTo": [
+      "source.svelte"
+     ],
+     "embeddedLanguages": {
+      "source.ts": "typescript",
+      "text.pug": "jade"
+     }
+    },
+    {
+     "scopeName": "svelte.pug.tags",
+     "path": "./syntaxes/pug-svelte-tags.json",
+     "injectTo": [
+      "source.svelte"
+     ],
+     "embeddedLanguages": {
+      "source.ts": "typescript",
+      "text.pug": "jade"
+     }
+    },
+    {
+     "scopeName": "svelte.pug.dotblock",
+     "path": "./syntaxes/pug-svelte-dotblock.json",
+     "injectTo": [
+      "source.svelte"
+     ],
+     "embeddedLanguages": {
+      "source.ts": "typescript"
+     }
+    },
+    {
+     "scopeName": "markdown.svelte.codeblock",
+     "path": "./syntaxes/markdown-svelte.json",
+     "injectTo": [
+      "text.html.markdown",
+      "source.mdx"
+     ],
+     "embeddedLanguages": {
+      "meta.embedded.block.svelte": "svelte"
+     }
+    },
+    {
+     "scopeName": "markdown.svelte.codeblock.script",
+     "path": "./syntaxes/markdown-svelte-js.json",
+     "injectTo": [
+      "text.html.markdown",
+      "source.mdx"
+     ]
+    },
+    {
+     "scopeName": "markdown.svelte.codeblock.style",
+     "path": "./syntaxes/markdown-svelte-css.json",
+     "injectTo": [
+      "text.html.markdown",
+      "source.mdx"
+     ]
+    },
+    {
+     "scopeName": "source.css.postcss",
+     "path": "./syntaxes/postcss.json",
+     "injectTo": [
+      "source.svelte"
+     ]
+    }
+   ],
+   "commands": [],
+   "menus": [],
+   "submenus": [],
+   "breakpoints": [],
+   "snippets": [
+    {
+     "language": "svelte",
+     "path": "./snippets/svelte.json"
+    },
+    {
+     "language": "javascript",
+     "path": "./snippets/javascript.json"
+    },
+    {
+     "language": "typescript",
+     "path": "./snippets/typescript.json"
+    }
+   ]
+  }
+ },
+ "Prisma.prisma": {
+  "name": "prisma",
+  "publisher": "Prisma",
+  "version": "31.13.0",
+  "displayName": "Prisma",
+  "description": "Adds syntax highlighting, formatting, auto-completion, jump-to-definition and linting for .prisma files.",
+  "license": "Apache-2.0",
+  "main": "./dist/extension.js",
+  "contributes": {
+   "languages": [
+    {
+     "id": "prisma",
+     "aliases": [
+      "Prisma",
+      "prisma"
+     ],
+     "icon": {
+      "light": "./prisma_icon.svg",
+      "dark": "./prisma_icon.svg"
+     },
+     "extensions": [
+      ".prisma"
+     ],
+     "configuration": "./language-configuration.json"
+    }
+   ],
+   "grammars": [
+    {
+     "language": "prisma",
+     "scopeName": "source.prisma",
+     "path": "./syntaxes/prisma.tmLanguage.json",
+     "embeddedLanguages": {
+      "meta.embedded.block.sql": "sql",
+      "meta.embedded.block.json": "json"
+     }
+    },
+    {
+     "injectTo": [
+      "source.js",
+      "source.ts",
+      "source.js.jsx",
+      "source.jsx",
+      "source.tsx",
+      "source.vue"
+     ],
+     "scopeName": "inline.prisma",
+     "path": "./syntaxes/prisma-inlined.json",
+     "embeddedLanguages": {
+      "meta.embedded.block.prisma": "prisma"
+     }
+    },
+    {
+     "injectTo": [
+      "source.js",
+      "source.ts",
+      "source.js.jsx",
+      "source.jsx",
+      "source.tsx",
+      "source.vue"
+     ],
+     "scopeName": "source.ts.prismaClientRawSQL",
+     "path": "./syntaxes/prismaClientRawSQL.json",
+     "embeddedLanguages": {
+      "meta.embedded.block.sql": "sql"
+     }
+    },
+    {
+     "scopeName": "markdown.prisma.codeblock",
+     "path": "./syntaxes/prisma.markdown.json",
+     "injectTo": [
+      "text.html.markdown"
+     ],
+     "embeddedLanguages": {
+      "meta.embedded.block.prisma": "prisma"
+     }
+    }
+   ],
+   "configuration": [],
+   "commands": [],
+   "languageModelTools": [],
+   "views": [],
+   "viewsContainers": [],
+   "menus": [],
+   "viewsWelcome": []
+  }
+ },
+ "Catppuccin.catppuccin-vsc": {
+  "name": "catppuccin-vsc",
+  "publisher": "Catppuccin",
+  "version": "3.19.0",
+  "displayName": "Catppuccin for VSCode",
+  "description": "🦌 Soothing pastel theme for VSCode",
+  "license": "MIT",
+  "main": "dist/main.cjs",
+  "browser": "dist/browser.cjs",
+  "contributes": {
+   "themes": [
+    {
+     "label": "Catppuccin Mocha",
+     "uiTheme": "vs-dark",
+     "path": "./themes/mocha.json"
+    },
+    {
+     "label": "Catppuccin Macchiato",
+     "uiTheme": "vs-dark",
+     "path": "./themes/macchiato.json"
+    },
+    {
+     "label": "Catppuccin Frappé",
+     "uiTheme": "vs-dark",
+     "path": "./themes/frappe.json"
+    },
+    {
+     "label": "Catppuccin Latte",
+     "uiTheme": "vs",
+     "path": "./themes/latte.json"
+    }
+   ],
+   "configuration": []
+  }
+ },
+ "zhuangtongfa.material-theme": {
+  "name": "material-theme",
+  "publisher": "zhuangtongfa",
+  "version": "3.20.7",
+  "displayName": "One Dark Pro",
+  "description": "Atom's iconic One Dark theme for Visual Studio Code",
+  "license": "MIT",
+  "main": "./out/extension.js",
+  "browser": "./out/web/extension.js",
+  "contributes": {
+   "markdown.previewStyles": [],
+   "commands": [],
+   "themes": [
+    {
+     "label": "One Dark Pro",
+     "uiTheme": "vs-dark",
+     "path": "./themes/OneDark-Pro.json"
+    },
+    {
+     "label": "One Dark Pro Flat",
+     "uiTheme": "vs-dark",
+     "path": "./themes/OneDark-Pro-flat.json"
+    },
+    {
+     "label": "One Dark Pro Darker",
+     "uiTheme": "vs-dark",
+     "path": "./themes/OneDark-Pro-darker.json"
+    },
+    {
+     "label": "One Dark Pro Mix",
+     "uiTheme": "vs-dark",
+     "path": "./themes/OneDark-Pro-mix.json"
+    },
+    {
+     "label": "One Dark Pro Night Flat",
+     "uiTheme": "vs-dark",
+     "path": "./themes/OneDark-Pro-night-flat.json"
+    }
+   ],
+   "configuration": []
+  }
+ },
+ "tamasfe.even-better-toml": {
+  "name": "even-better-toml",
+  "publisher": "tamasfe",
+  "version": "0.21.2",
+  "displayName": "Even Better TOML",
+  "description": "Fully-featured TOML support",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "main": "./dist/extension.js",
+  "browser": "./dist/browser-extension.js",
+  "contributes": {
+   "grammars": [
+    {
+     "language": "toml",
+     "scopeName": "source.toml",
+     "path": "./toml.tmLanguage.json"
+    },
+    {
+     "scopeName": "markdown.toml.frontmatter.codeblock",
+     "path": "./toml.frontmatter.tmLanguage.json",
+     "injectTo": [
+      "text.html.markdown"
+     ]
+    },
+    {
+     "scopeName": "markdown.toml.codeblock",
+     "path": "./toml.markdown.tmLanguage.json",
+     "injectTo": [
+      "text.html.markdown"
+     ],
+     "embeddedLanguages": {
+      "meta.embedded.block.toml": "toml"
+     }
+    }
+   ],
+   "languages": [
+    {
+     "id": "toml",
+     "aliases": [
+      "TOML"
+     ],
+     "extensions": [
+      ".toml"
+     ],
+     "filenames": [
+      "Cargo.lock",
+      "uv.lock"
+     ],
+     "configuration": "./language-configuration.json"
+    }
+   ],
+   "menus": [],
+   "commands": [],
+   "semanticTokenTypes": [],
+   "semanticTokenScopes": [],
+   "configuration": []
+  }
+ },
+ "redhat.vscode-yaml": {
+  "name": "vscode-yaml",
+  "publisher": "redhat",
+  "version": "2.1.2026112008",
+  "displayName": "YAML",
+  "description": "YAML Language Support by Red Hat, with built-in Kubernetes syntax support",
+  "license": "MIT",
+  "extensionDependencies": [],
+  "main": "./dist/extension",
+  "browser": "./dist/extension-web",
+  "contributes": {
+   "languages": [
+    {
+     "id": "yaml",
+     "aliases": [
+      "YAML",
+      "yaml"
+     ],
+     "extensions": [
+      ".yml",
+      ".eyaml",
+      ".eyml",
+      ".yaml"
+     ],
+     "filenames": [
+      ".clang-format",
+      "_clang-format",
+      ".clang-tidy"
+     ],
+     "firstLine": "^#cloud-config",
+     "configuration": "./language-configuration.json"
+    }
+   ],
+   "grammars": [
+    {
+     "language": "yaml",
+     "scopeName": "source.yaml",
+     "path": "./syntaxes/yaml.tmLanguage.json"
+    }
+   ],
+   "configuration": [],
+   "configurationDefaults": []
+  }
+ },
+ "golang.Go": {
+  "name": "go",
+  "publisher": "golang",
+  "version": "0.58.0",
+  "displayName": "Go",
+  "description": "Rich Go language support for Visual Studio Code",
+  "license": "MIT",
+  "extensionDependencies": [],
+  "main": "./dist/goMain.js",
+  "contributes": {
+   "languages": [
+    {
+     "id": "go",
+     "extensions": [
+      ".go"
+     ],
+     "aliases": [
+      "Go"
+     ]
+    },
+    {
+     "id": "go.asm",
+     "extensions": [
+      ".s"
+     ],
+     "aliases": [
+      "Go Assembly"
+     ]
+    },
+    {
+     "id": "go.mod",
+     "filenames": [
+      "go.mod"
+     ],
+     "aliases": [
+      "Go Module File"
+     ],
+     "configuration": "./languages/go.mod.language-configuration.json"
+    },
+    {
+     "id": "go.work",
+     "filenames": [
+      "go.work"
+     ],
+     "aliases": [
+      "Go Work File"
+     ],
+     "configuration": "./languages/go.mod.language-configuration.json"
+    },
+    {
+     "id": "go.sum",
+     "filenames": [
+      "go.sum"
+     ],
+     "aliases": [
+      "Go Checksum File"
+     ]
+    },
+    {
+     "id": "gotmpl",
+     "extensions": [
+      ".tmpl",
+      ".gotmpl"
+     ],
+     "aliases": [
+      "Go Template File"
+     ]
+    }
+   ],
+   "grammars": [
+    {
+     "language": "go.mod",
+     "scopeName": "go.mod",
+     "path": "./syntaxes/go.mod.tmGrammar.json"
+    },
+    {
+     "language": "go.work",
+     "scopeName": "go.mod",
+     "path": "./syntaxes/go.mod.tmGrammar.json"
+    },
+    {
+     "language": "go.sum",
+     "scopeName": "go.sum",
+     "path": "./syntaxes/go.sum.tmGrammar.json"
+    }
+   ],
+   "snippets": [
+    {
+     "language": "go",
+     "path": "./snippets/go.json"
+    }
+   ],
+   "configurationDefaults": [],
+   "commands": [],
+   "breakpoints": [],
+   "debuggers": [],
+   "configuration": [],
+   "menus": [],
+   "views": [],
+   "taskDefinitions": []
+  }
+ },
+ "ms-python.python": {
+  "name": "python",
+  "publisher": "ms-python",
+  "version": "2026.10.0",
+  "displayName": "Python",
+  "description": "Python language support with extension access points for IntelliSense (Pylance), Debugging (Python Debugger), linting, formatting, refactoring, unit tests, and more.",
+  "license": "MIT",
+  "extensionPack": [
+   "ms-python.vscode-pylance",
+   "ms-python.debugpy",
+   "ms-python.vscode-python-envs"
+  ],
+  "main": "./out/client/extension",
+  "browser": "./dist/extension.browser.js",
+  "contributes": {
+   "problemMatchers": [],
+   "walkthroughs": [],
+   "breakpoints": [],
+   "commands": [],
+   "configuration": [],
+   "debuggers": [],
+   "grammars": [
+    {
+     "language": "pip-requirements",
+     "path": "./syntaxes/pip-requirements.tmLanguage.json",
+     "scopeName": "source.pip-requirements"
+    }
+   ],
+   "jsonValidation": [],
+   "keybindings": [],
+   "languages": [
+    {
+     "aliases": [
+      "Jinja"
+     ],
+     "extensions": [
+      ".j2",
+      ".jinja2"
+     ],
+     "id": "jinja"
+    },
+    {
+     "aliases": [
+      "pip requirements",
+      "requirements.txt"
+     ],
+     "configuration": "./languages/pip-requirements.json",
+     "filenamePatterns": [
+      "**/*requirements*.{txt, in}",
+      "**/*constraints*.txt",
+      "**/requirements/*.{txt,in}",
+      "**/constraints/*.txt"
+     ],
+     "filenames": [
+      "constraints.txt",
+      "requirements.in",
+      "requirements.txt"
+     ],
+     "id": "pip-requirements"
+    },
+    {
+     "filenames": [
+      ".condarc"
+     ],
+     "id": "yaml"
+    },
+    {
+     "filenames": [
+      ".flake8",
+      ".pep8",
+      ".pylintrc",
+      ".pypirc"
+     ],
+     "id": "ini"
+    },
+    {
+     "filenames": [
+      "Pipfile",
+      "poetry.lock",
+      "uv.lock"
+     ],
+     "id": "toml"
+    },
+    {
+     "filenames": [
+      "Pipfile.lock"
+     ],
+     "id": "json"
+    }
+   ],
+   "menus": [],
+   "submenus": [],
+   "viewsWelcome": [],
+   "yamlValidation": [],
+   "languageModelTools": []
+  }
+ }
+}
