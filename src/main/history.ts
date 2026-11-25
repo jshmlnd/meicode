@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
-import { dirname, join, sep } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, sep } from 'node:path'
+import { setImmediate } from 'node:timers/promises'
 import { app } from 'electron'
 import type { Version } from '../shared/api'
 import * as files from './fs'
@@ -17,6 +18,10 @@ const DAY = 86_400_000
 export const MAX_FILE = 10_000_000
 const MAX_LIST = 500
 const MAX_GONE = 200
+/** A save must not wait long for another program. */
+const WAIT = 300
+/** Removed at a time, so that nobody has to wait for all of them. */
+const BATCH = 100
 /** So much more, and it cleans up. */
 const CLEAN_AFTER = { rows: 200, bytes: 50_000_000 }
 
@@ -43,12 +48,13 @@ export class History {
     const { store } = this.o
     const added = store.transaction(() => {
       const [newest] = store.rows<{ hash: string }>('SELECT hash FROM history WHERE path = ? ORDER BY id DESC LIMIT 1', path)
-      if (newest?.hash === hash) return false
+      // Also when nothing is new: the content may be missing or damaged.
       this.put(hash, bytes)
+      if (newest?.hash === hash) return false
       const sql = 'INSERT INTO history (path, time, hash, size, source) VALUES (?, ?, ?, ?, ?)'
       store.rows(sql, path, this.now(), hash, bytes.length, source)
       return true
-    })
+    }, WAIT)
     if (added) this.count(bytes.length)
     return added
   }
@@ -73,9 +79,30 @@ export class History {
     return bytes
   }
 
-  /** A file, or a folder with all that is in it. */
-  rename(from: string, to: string): void {
-    const [old, now] = [realPath(from), realPath(to)]
+  /** The file as it is now is kept first, or nothing is changed. `beforeWrite` runs right before it is. */
+  async restore(abs: string, id: number, beforeWrite = () => {}): Promise<void> {
+    const bytes = this.read(abs, id)
+    const found = await stat(abs).catch((e: NodeJS.ErrnoException) => {
+      if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null
+      throw e
+    })
+    if (found?.isDirectory()) throw new Error(`${basename(abs)} is a folder now.`)
+    if (found && found.size > MAX_FILE) {
+      throw new Error('The file is larger than 10 MB now, so it could not be kept first. Nothing was changed.')
+    }
+    try {
+      await this.keep(abs, 'before')
+    } catch (e) {
+      throw new Error(`The file as it is now could not be kept, so nothing was changed. ${(e as Error).message}`)
+    }
+    await mkdir(dirname(abs), { recursive: true })
+    beforeWrite()
+    await writeFile(abs, bytes)
+  }
+
+  /** A file, or a folder with all that is in it. `old`: its real path before it was renamed. */
+  rename(old: string, to: string): void {
+    const now = realPath(to)
     const inside = old + sep
     this.o.store.transaction(() => {
       this.o.store.rows('UPDATE history SET path = ? WHERE path = ?', now, old)
@@ -83,7 +110,7 @@ export class History {
         'UPDATE history SET path = ?1 || substr(path, length(?2) + 1) WHERE substr(path, 1, length(?2)) = ?2 COLLATE NOCASE',
         now + sep, inside
       )
-    })
+    }, WAIT)
   }
 
   /** Files under a folder that have versions and are not there, newest first. */
@@ -98,21 +125,23 @@ export class History {
     return found
   }
 
-  forget(abs: string): void {
+  async forget(abs: string): Promise<void> {
     this.o.store.rows('DELETE FROM history WHERE path = ?', realPath(abs))
-    this.sweep()
+    await this.sweep()
   }
 
-  clear(): void {
+  async clear(): Promise<void> {
     this.o.store.rows('DELETE FROM history')
-    this.sweep()
+    await this.sweep()
   }
 
   /** 30 days, and 1 GB in all. */
-  clean(): void {
+  async clean(): Promise<void> {
     const { store, days = 30, bytes = 1_000_000_000 } = this.o
     store.transaction(() => {
       store.rows('DELETE FROM history WHERE time < ?', this.now() - days * DAY)
+      const [all] = store.rows<{ size: number | null }>('SELECT sum(size) AS size FROM (SELECT size FROM history GROUP BY hash)')
+      if ((all?.size ?? 0) <= bytes) return
       const rows = store.rows<{ id: number; hash: string; size: number }>('SELECT id, hash, size FROM history ORDER BY id')
       const uses = new Map<string, number>()
       let total = 0
@@ -129,7 +158,7 @@ export class History {
       }
       if (last !== undefined) store.rows('DELETE FROM history WHERE id <= ?', last)
     })
-    this.sweep()
+    await this.sweep()
   }
 
   private file(hash: string): string {
@@ -138,35 +167,42 @@ export class History {
 
   private put(hash: string, bytes: Buffer): void {
     const file = this.file(hash)
-    if (statSync(file, { throwIfNoEntry: false })?.size === bytes.length) return
+    try {
+      if (sha256(readFileSync(file)) === hash) return
+    } catch {
+      // Not there.
+    }
     mkdirSync(join(this.o.dir, hash.slice(0, 2)), { recursive: true })
     const temp = `${file}.${randomUUID()}.tmp`
-    writeFileSync(temp, bytes)
+    // On the disk before the database names it.
+    writeFileSync(temp, bytes, { flush: true })
     renameSync(temp, file)
   }
 
-  /** Removes contents that no version names. Inside a transaction, so nobody is about to name them. */
-  private sweep(): void {
-    let folders: string[]
-    try {
-      folders = readdirSync(this.o.dir).filter((d) => /^[0-9a-f]{2}$/.test(d))
-    } catch {
-      return
+  /** Removes contents that no version names. Each inside a transaction, so nobody is about to name it. */
+  private async sweep(): Promise<void> {
+    const { store, dir } = this.o
+    const folders = (await readdir(dir).catch(() => [])).filter((d) => /^[0-9a-f]{2}$/.test(d))
+    const named = new Set(store.rows<{ hash: string }>('SELECT DISTINCT hash FROM history').map((r) => r.hash))
+    const left: string[] = []
+    for (const folder of folders) {
+      for (const name of await readdir(join(dir, folder)).catch(() => [])) {
+        if (HASH.test(name) ? !named.has(name) : /^[0-9a-f]{64}\.[\w-]+\.tmp$/.test(name)) left.push(name)
+      }
     }
-    const { store } = this.o
-    store.transaction(() => {
-      const named = new Set(store.rows<{ hash: string }>('SELECT DISTINCT hash FROM history').map((r) => r.hash))
-      for (const folder of folders) {
-        for (const name of readdirSync(join(this.o.dir, folder))) {
-          if (!(HASH.test(name) ? !named.has(name) : /^[0-9a-f]{64}\.[\w-]+\.tmp$/.test(name))) continue
+    for (let at = 0; at < left.length; at += BATCH) {
+      store.transaction(() => {
+        for (const name of left.slice(at, at + BATCH)) {
+          if (store.rows('SELECT 1 FROM history WHERE hash = ? LIMIT 1', name).length > 0) continue
           try {
-            unlinkSync(join(this.o.dir, folder, name))
+            unlinkSync(join(dir, name.slice(0, 2), name))
           } catch {
             // In use; the next time, then.
           }
         }
-      }
-    })
+      })
+      await setImmediate()
+    }
   }
 
   private count(bytes: number): void {
@@ -176,11 +212,8 @@ export class History {
     this.since = { rows: 0, bytes: 0 }
     this.timer = setTimeout(() => {
       this.timer = undefined
-      try {
-        this.clean()
-      } catch {
-        // The next time, then.
-      }
+      // If it fails: the next time, then.
+      this.clean().catch(() => {})
     }, 1000)
     this.timer.unref()
   }
@@ -210,19 +243,19 @@ async function quietly(ctx: WindowContext, run: () => unknown): Promise<void> {
 export const noteVersion = (ctx: WindowContext, abs: string, source: Version['source']): Promise<void> =>
   quietly(ctx, () => history().keep(abs, source))
 
-export const noteRename = (ctx: WindowContext, from: string, to: string): Promise<void> =>
+/** `old`: the real path before the rename. */
+export const noteRename = (ctx: WindowContext, old: string, to: string): Promise<void> =>
   quietly(ctx, () => {
-    history().rename(from, to)
+    history().rename(old, to)
     return true
   })
 
-async function restore(ctx: WindowContext, abs: string, path: string, id: number): Promise<void> {
-  const bytes = history().read(abs, id)
-  if ((await stat(abs).catch(() => null))?.isDirectory()) throw new Error(`${path} is a folder now.`)
-  await noteVersion(ctx, abs, 'before')
-  await mkdir(dirname(abs), { recursive: true })
-  noteSave(abs)
-  await writeFile(abs, bytes)
+async function restore(ctx: WindowContext, abs: string, id: number): Promise<void> {
+  try {
+    await history().restore(abs, id, () => noteSave(abs))
+  } finally {
+    changed()
+  }
   await noteVersion(ctx, abs, 'restore')
 }
 
@@ -234,24 +267,25 @@ export function registerHistoryIpc(): void {
     return { versions: history().list(abs), tooLarge: size > MAX_FILE }
   })
   handle('history:content', (ctx, path: string, id: number) => files.decode(history().read(inside(ctx, path), id), ''))
-  handle('history:restore', (ctx, path: string, id: number) => restore(ctx, inside(ctx, path), path, id))
-  handle('history:forget', (ctx, path: string) => {
-    history().forget(inside(ctx, path))
-    changed()
+  handle('history:restore', (ctx, path: string, id: number) => restore(ctx, inside(ctx, path), id))
+  handle('history:forget', async (ctx, path: string) => {
+    try {
+      await history().forget(inside(ctx, path))
+    } finally {
+      changed()
+    }
   })
-  handle('history:clear', () => {
-    history().clear()
-    changed()
+  handle('history:clear', async () => {
+    try {
+      await history().clear()
+    } finally {
+      changed()
+    }
   })
   handle('history:gone', (ctx) => {
     const root = realPath(rootOf(ctx))
     return history().gone(root).map(({ path, time }) => ({ path: toRel(root, path), time }))
   })
-  setTimeout(() => {
-    try {
-      history().clean()
-    } catch {
-      // Without a database there is nothing to clean.
-    }
-  }, 10_000).unref()
+  // Without a database there is nothing to clean.
+  setTimeout(() => void Promise.resolve().then(() => history().clean()).catch(() => {}), 10_000).unref()
 }

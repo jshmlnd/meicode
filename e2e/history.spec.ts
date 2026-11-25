@@ -56,7 +56,8 @@ test('every save keeps a version, and what was there before', async () => {
   const opened = app.waitForEvent('window')
   await page.evaluate(() => window.meicode.workspace.newWindow())
   const second = await opened
-  await second.evaluate((repo) => window.meicode.workspace.open(repo), repo)
+  // The window reloads, which can cut off the call.
+  await second.evaluate((repo) => window.meicode.workspace.open(repo), repo).catch(() => {})
   await expect(second.getByRole('treeitem', { name: 'a.txt' })).toBeVisible()
   expect(await versions(second, 'A.TXT')).toHaveLength(5)
   await second.evaluate(async () => {
@@ -165,7 +166,7 @@ test('a restore brings the exact bytes back, and can be undone', async () => {
   expect(readFileSync(join(repo, 'sub', 'a.txt'), 'utf8')).toBe('changed')
   rmSync(join(repo, 'sub'), { recursive: true })
   mkdirSync(join(repo, 'sub', 'a.txt'), { recursive: true })
-  expect(await restore(0)).toContain('sub/a.txt is a folder now.')
+  expect(await restore(0)).toContain('a.txt is a folder now.')
   expect(await page.evaluate(() => window.meicode.history.restore('sub/a.txt', 99999).catch((e: Error) => e.message))).toContain('This version is gone.')
   await app.close()
 })
@@ -266,7 +267,8 @@ test('restore, undo it, and refuse what would lose typing', async () => {
   const opened = app.waitForEvent('window')
   await page.evaluate(() => window.meicode.workspace.newWindow())
   const second = await opened
-  await second.evaluate((repo) => window.meicode.workspace.open(repo), repo)
+  // The window reloads, which can cut off the call.
+  await second.evaluate((repo) => window.meicode.workspace.open(repo), repo).catch(() => {})
   await openFile(second, 'a.txt')
   await showTab(second)
   await page.keyboard.press('Control+\\')

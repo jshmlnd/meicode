@@ -17,7 +17,7 @@ import { log } from './output'
 import { createPty, registerPtyEvents } from './pty'
 import { registerReviewIpc } from './review'
 import { registerSkillsIpc } from './skills'
-import { canonicalRel, resolveInWorkspace } from './paths'
+import { canonicalRel, realPath, resolveInWorkspace } from './paths'
 import { listFiles, searchText } from './search'
 import { cancelSteps } from './steps'
 import { DEFAULT_SETTINGS, loadSettings, setSetting, watchSettings } from './settings'
@@ -150,8 +150,14 @@ export function registerIpc(): void {
   handle('fs:rename', (ctx, from: string, to: string) =>
     named(ctx, to, async (abs) => {
       const old = insideNotRoot(ctx, from)
+      let real = old
+      try {
+        real = realPath(old)
+      } catch {
+        // A broken link has no versions.
+      }
       await files.rename(old, abs)
-      await noteRename(ctx, old, abs)
+      await noteRename(ctx, real, abs)
     })
   )
   handle('fs:trash', async (ctx, rel: string) => {

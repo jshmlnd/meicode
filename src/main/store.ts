@@ -60,6 +60,8 @@ CREATE INDEX IF NOT EXISTS history_path ON history (path, id);
 CREATE INDEX IF NOT EXISTS history_hash ON history (hash);
 CREATE INDEX IF NOT EXISTS history_time ON history (time);`
 
+const WAIT = 2000
+
 /** The database of notes and TODOs, shared by every window. */
 export class Store {
   private db: DatabaseSync
@@ -67,7 +69,7 @@ export class Store {
   /** Throws on a damaged file, and leaves it as it is. */
   constructor(file: string) {
     // A second copy of meicode waits its turn instead of failing.
-    this.db = new DatabaseSync(file, { timeout: 2000 })
+    this.db = new DatabaseSync(file, { timeout: WAIT })
     try {
       // Reading one bad page fails while writing to the others works, so look at all of them first.
       const check = this.db.prepare('PRAGMA quick_check(1)').get() as { quick_check: string }
@@ -83,9 +85,14 @@ export class Store {
     return this.db.prepare(sql).all(...args) as T[]
   }
 
-  /** All of it or nothing, with no other program in between. */
-  transaction<T>(run: () => T): T {
-    this.db.exec('BEGIN IMMEDIATE')
+  /** All of it or nothing, with no other program in between. Waits for one at most `ms`. */
+  transaction<T>(run: () => T, ms = WAIT): T {
+    this.db.exec(`PRAGMA busy_timeout = ${ms}`)
+    try {
+      this.db.exec('BEGIN IMMEDIATE')
+    } finally {
+      this.db.exec(`PRAGMA busy_timeout = ${WAIT}`)
+    }
     try {
       const result = run()
       this.db.exec('COMMIT')
