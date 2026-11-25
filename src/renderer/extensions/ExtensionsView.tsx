@@ -100,7 +100,7 @@ export function ExtensionsView() {
           onChange={(e) => setQuery(e.target.value)}
         />
       </form>
-      <div className="view-actions">
+      <div className="extension-tools">
         <button onClick={() => void installFile()}>Install from VSIX…</button>
         <button onClick={() => void check()}>Check for Updates</button>
       </div>

@@ -25,6 +25,8 @@ export async function showGrammars(on: Installed[], grammars: Grammars, say: Say
   for (const m of on) {
     for (const g of m.uses.grammars) {
       await once(m, `${g.path} ${g.scopeName}`, say, async () => {
+        // Trying one out takes a while; the first file should not wait for all of them.
+        await new Promise((go) => requestIdleCallback(go, { timeout: 1000 }))
         const grammar = readGrammar(await file(m, g.path), g.path, g)
         const problem = grammar ? await grammars.add(grammar, m.id) : 'It is not a grammar.'
         if (problem) throw new Error(problem)

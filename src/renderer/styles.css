@@ -119,6 +119,7 @@ kbd { font: inherit; color: var(--fg-muted); }
 .extension :is(p, ul) { margin: 0; padding-left: 12px; }
 .extension ul { max-height: 240px; overflow: auto; list-style: none; }
 .extension > .primary, .extension-actions { margin: 8px 0; }
+.extension-tools { display: flex; flex-wrap: wrap; flex: none; padding: 0 6px 2px; }
 .extension-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .extension-actions button:not(.primary) { border: 1px solid var(--border); }
 .terminals { display: flex; height: 100%; }
