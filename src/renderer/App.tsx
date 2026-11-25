@@ -3,6 +3,7 @@ import { Toaster } from 'zjkm-ui/toaster'
 import { matchKeybinding } from './commands'
 import { registerDefaultCommands } from './defaultCommands'
 import { reconcile } from './editor/actions'
+import { SETTINGS_DOC } from './editor/tabs'
 import { dirtyKeys, hasDirty, onDirtyChange } from './editor/models'
 import { connectExtensions } from './extensions/load'
 import { connectLsp } from './lsp/connect'
@@ -47,7 +48,10 @@ function connect(): () => void {
     connectLsp(),
     connectExtensions(),
     api.output.onAppend((channel, text) => useStore.getState().appendOutput(channel, text)),
-    api.settings.onChange((settings) => useStore.setState({ settings })),
+    api.settings.onChange((settings) => {
+      useStore.setState({ settings })
+      reconcile([{ type: 'change', path: SETTINGS_DOC }])
+    }),
     api.notes.onChange(() => void refreshNotes()),
     onDirtyChange(() => {
       const dirty = dirtyKeys()

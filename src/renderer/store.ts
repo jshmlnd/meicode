@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { GitStatus, Installed, NotesList, SearchMatch, Settings } from '../shared/api'
+import type { Theme } from './extensions/theme'
 import type { PaletteState } from './palette/Palette'
 import type { EditorState } from './editor/tabs'
 
@@ -35,6 +36,8 @@ export interface State {
   notesError: string | null
   extensions: Installed[]
   extensionsError: string | null
+  /** The extension's color theme in use. */
+  theme: Theme | null
   rightOpen: boolean
   rightTab: RightTab
   toggleSideView(v: SideView): void
@@ -74,6 +77,7 @@ export const useStore = create<State>()((set, get) => ({
   notesError: null,
   extensions: [],
   extensionsError: null,
+  theme: null,
   rightOpen: true,
   rightTab: 'todo',
 

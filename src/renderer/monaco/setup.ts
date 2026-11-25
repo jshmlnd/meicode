@@ -3,13 +3,15 @@ import EditorWorker from 'monaco-editor/editor/editor.worker?worker'
 import 'monaco-editor/features/register.all'
 // Bracket, comment and indentation rules per language; Shiki replaces their tokenizers below.
 import 'monaco-editor/languages/definitions/register.all'
-import { shikiToMonaco } from '@shikijs/monaco'
 import darkPlus from '@shikijs/themes/dark-plus'
 import { createHighlighterCore, type LanguageInput } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import { registerCompletions } from '../agent/completions'
+import type { Theme } from '../extensions/theme'
 import { cssColor } from '../cssColor'
 import { LANGUAGE_IDS } from '../../shared/languages'
+import { connectEditorTheme } from './theme'
+import { connectTokens, useTheme } from './tokens'
 
 const GRAMMARS: Record<string, LanguageInput> = {
   javascript: () => import('@shikijs/langs/javascript'),
@@ -82,13 +84,18 @@ async function setup(): Promise<typeof monaco> {
   const highlighter = await createHighlighterCore({
     themes: [{ ...darkPlus, name: THEME, colors: { ...darkPlus.colors, ...overrides(cssColor('--accent'), cssColor('--bg')) } }],
     langs: LANGUAGE_IDS.map((id) => GRAMMARS[id]!),
-    // shortcut: JS regex engine; switch to oniguruma WASM in M6 if a .vsix grammar needs it
+    // It skips patterns it cannot translate. The WASM engine would need looser content rules.
     engine: createJavaScriptRegexEngine({ forgiving: true })
   })
-  for (const id of LANGUAGE_IDS) monaco.languages.register({ id })
+  connectTokens(highlighter, LANGUAGE_IDS)
   for (const [id, rules] of Object.entries(MISSING_RULES)) monaco.languages.setLanguageConfiguration(id, rules)
-  shikiToMonaco(highlighter, monaco)
-  monaco.editor.setTheme(THEME)
+  let count = 0
+  await connectEditorTheme(async (theme: Theme | null) => {
+    const name = theme ? `extension-${++count}` : THEME
+    if (theme) await highlighter.loadTheme({ name, type: theme.type, colors: theme.colors, tokenColors: theme.tokenColors })
+    monaco.editor.defineTheme(name, { base: theme?.base ?? 'vs-dark', inherit: false, rules: [], colors: theme?.colors ?? highlighter.getTheme(THEME).colors ?? {} })
+    useTheme(name)
+  })
   registerCompletions(monaco.languages)
   return monaco
 }

@@ -2,8 +2,8 @@ import '@xterm/xterm/css/xterm.css'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import { useEffect, useRef, useState } from 'react'
-import { cssColor } from '../cssColor'
 import { errorText } from '../errors'
+import { terminalColors } from '../extensions/theme'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
 
@@ -113,7 +113,7 @@ function TerminalHost(props: { attach?: number; active: boolean; visible: boolea
       cursorBlink: true,
       // Each step starts by clearing the screen; the one before it stays above.
       scrollOnEraseInDisplay: attach !== undefined,
-      theme: { background: cssColor('--bg'), foreground: '#cccccc', cursor: cssColor('--accent') },
+      theme: terminalColors(useStore.getState().theme),
       windowsPty: { backend: 'conpty' }
     })
     term.current = t
@@ -164,6 +164,11 @@ function TerminalHost(props: { attach?: number; active: boolean; visible: boolea
       t.dispose()
     }
   }, [])
+
+  const theme = useStore((s) => s.theme)
+  useEffect(() => {
+    if (term.current) term.current.options.theme = terminalColors(theme)
+  }, [theme])
 
   useEffect(() => {
     if (!visible) return

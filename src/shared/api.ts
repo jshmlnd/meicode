@@ -22,6 +22,9 @@ export interface Settings {
   'terminal.shell': string | null // null = pwsh.exe if on PATH, else powershell.exe
   'editor.formatOnSave': boolean // default false
   'ai.ollama.url': string        // default 'http://localhost:11434'
+  // Names from extensions; null = meicode's own.
+  'workbench.colorTheme': string | null
+  'workbench.iconTheme': string | null
 }
 export interface SearchMatch { path: string; line: number; column: number; preview: string } // 1-based
 export type StatusCode = '.' | 'M' | 'A' | 'D' | 'R' | 'C' | 'U' | '?'
@@ -55,7 +58,8 @@ export interface MeicodeApi {
   workspace: { root(): Promise<string | null>; openFolder(): Promise<void>; newWindow(): Promise<void>; recent(): Promise<string[]>; open(path: string): Promise<void>
     reveal(rel: string): Promise<void>
     ask(message: string, buttons: string[]): Promise<number> } // index of the button; the last one is Cancel
-  settings: { get(): Promise<Settings>; readRaw(): Promise<string>; writeRaw(text: string): Promise<void>; onChange(cb: (s: Settings) => void): Unsubscribe }
+  settings: { get(): Promise<Settings>; readRaw(): Promise<string>; writeRaw(text: string): Promise<void>
+    set(key: keyof Settings, value: unknown): Promise<void>; onChange(cb: (s: Settings) => void): Unsubscribe }
   fs: {
     read(rel: string): Promise<FileContent>
     /** With `expectedStamp`, refuses to overwrite a file that changed since. */

@@ -1,8 +1,8 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { DEFAULT_SETTINGS, loadSettings } from './settings'
+import { DEFAULT_SETTINGS, loadSettings, setSetting } from './settings'
 
 const file = (text: string) => {
   const p = join(mkdtempSync(join(tmpdir(), 'meicode-set-')), 'settings.json')
@@ -18,7 +18,9 @@ test('missing file gives the defaults', () => {
     'terminal.shell': null,
     'git.blame.inline': true,
     'ai.ollama.url': 'http://localhost:11434',
-    'editor.formatOnSave': false
+    'editor.formatOnSave': false,
+    'workbench.colorTheme': null,
+    'workbench.iconTheme': null
   })
 })
 
@@ -39,7 +41,9 @@ test.each([
   '{"ai.ollama.url": "localhost"}',
   '{"ai.ollama.url": "file:///c:/x"}',
   '{"ai.ollama.url": 5}',
-  '{"editor.formatOnSave": 1}'
+  '{"editor.formatOnSave": 1}',
+  '{"workbench.colorTheme": 5}',
+  '{"workbench.iconTheme": {}}'
 ])('wrongly typed %s falls back to the default', (text) => {
   expect(loadSettings(file(text))).toEqual(DEFAULT_SETTINGS)
 })
@@ -50,4 +54,29 @@ test('a shell path is kept', () => {
 
 test('a file saved with a BOM still loads', () => {
   expect(loadSettings(file('﻿{"editor.tabSize": 2}'))['editor.tabSize']).toBe(2)
+})
+
+test('one setting is changed, and the others are kept', () => {
+  const f = file('\uFEFF{"editor.tabSize": 2, "mine": [1]}')
+  setSetting(f, 'workbench.colorTheme', 'Night')
+  expect(JSON.parse(readFileSync(f, 'utf8'))).toEqual({ 'editor.tabSize': 2, mine: [1], 'workbench.colorTheme': 'Night' })
+  setSetting(f, 'workbench.colorTheme', null)
+  expect(loadSettings(f)['workbench.colorTheme']).toBeNull()
+  const fresh = join(mkdtempSync(join(tmpdir(), 'meicode-set-')), 'settings.json')
+  setSetting(fresh, 'workbench.iconTheme', 'x')
+  expect(JSON.parse(readFileSync(fresh, 'utf8'))).toEqual({ 'workbench.iconTheme': 'x' })
+})
+
+test.each(['{oops', 'null', '[]', '"x"', ''])('settings with a mistake (%s) are not written over', (text) => {
+  const f = file(text)
+  expect(() => setSetting(f, 'workbench.colorTheme', 'Night')).toThrow('settings.json has a mistake. Correct it first.')
+  expect(readFileSync(f, 'utf8')).toBe(text)
+})
+
+test('a wrong value or an unknown setting is refused', () => {
+  const f = file('{}')
+  expect(() => setSetting(f, 'workbench.colorTheme', 5)).toThrow('cannot be 5')
+  expect(() => setSetting(f, 'toString' as never, 'x')).toThrow()
+  expect(() => setSetting(f, 'mine' as never, 'x')).toThrow()
+  expect(readFileSync(f, 'utf8')).toBe('{}')
 })

@@ -6,7 +6,7 @@
 @source '../../../node_modules/zjkm-ui-ai-elements/dist';
 @source '../../../node_modules/streamdown/dist/*.js';
 @source '../../../node_modules/@streamdown/*/dist/*.js';
-@custom-variant dark (&:is(:root *));
+@custom-variant dark (&:is(:root:not([data-theme='light']) *));
 @theme inline {
   --radius-sm: 3px;
   --radius-md: 4px;

@@ -22,6 +22,8 @@
   color: var(--fg);
   background: var(--bg);
 }
+/* An extension's theme sets the colors above. */
+:root[data-theme='light'] { color-scheme: light; }
 /* In a layer, so Tailwind utilities (the AI panel) win over them. */
 @layer base {
   *, ::before, ::after { box-sizing: border-box; border-color: var(--border); }
@@ -214,5 +216,5 @@ button:disabled { opacity: 0.5; cursor: default; }
 .problem { white-space: normal; overflow-wrap: anywhere; font-family: inherit; }
 .problem small { color: var(--fg-muted); }
 .problem-1 { color: var(--deleted); }
-.problem-2 { color: #cca700; }
+.problem-2 { color: light-dark(#7a5c00, #cca700); }
 .problem-3, .problem-4 { color: var(--modified); }

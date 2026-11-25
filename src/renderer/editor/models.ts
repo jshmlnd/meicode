@@ -51,7 +51,8 @@ async function read(key: string): Promise<FileContent> {
   const note = noteId(key)
   if (note !== null) return window.meicode.notes.read(note)
   if (key !== SETTINGS_DOC) return window.meicode.fs.read(key)
-  return { kind: 'text', text: await window.meicode.settings.readRaw(), eol: '\n', bom: false, stamp: '' }
+  const text = await window.meicode.settings.readRaw()
+  return { kind: 'text', text, eol: '\n', bom: false, stamp: text }
 }
 
 export function getModel(key: string): Promise<Model | 'binary' | 'tooLarge'> {
@@ -120,8 +121,10 @@ export function save(key: string, overwrite = false): Promise<'saved' | 'conflic
     const text = doc.model.getValue(LF)
     const note = noteId(key)
     const expected = overwrite ? undefined : doc.stamp
-    if (key === SETTINGS_DOC) await window.meicode.settings.writeRaw(text)
-    else {
+    if (key === SETTINGS_DOC) {
+      await window.meicode.settings.writeRaw(text)
+      doc.stamp = text
+    } else {
       // The path may have changed while this save waited in line.
       const path = nameOf(doc) ?? key
       const result =

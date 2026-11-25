@@ -16,7 +16,7 @@ import { registerSkillsIpc } from './skills'
 import { canonicalRel, resolveInWorkspace } from './paths'
 import { listFiles, searchText } from './search'
 import { cancelSteps } from './steps'
-import { DEFAULT_SETTINGS, loadSettings, watchSettings } from './settings'
+import { DEFAULT_SETTINGS, loadSettings, setSetting, watchSettings } from './settings'
 import {
   allWindows, contextFor, createWindow, openFolderDialog, recentFolders, send, setRoot, type WindowContext
 } from './windows'
@@ -77,7 +77,12 @@ export function registerIpc(): void {
     }
   })
   handle('settings:writeRaw', (_ctx, text: string) => writeFileSync(settingsFile(), text))
-  watchSettings(settingsFile(), (s) => allWindows().forEach((ctx) => send(ctx, 'settings:change', s)))
+  const tell = (s: Settings) => allWindows().forEach((ctx) => send(ctx, 'settings:change', s))
+  handle('settings:set', (_ctx, key: keyof Settings, value: unknown) => {
+    setSetting(settingsFile(), key, value)
+    tell(currentSettings())
+  })
+  watchSettings(settingsFile(), tell)
 
   handle('pty:create', (ctx, cols: number, rows: number) =>
     createPty(ctx, currentSettings()['terminal.shell'], cols, rows)

@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { type ElectronApplication, expect as baseExpect, type Page, test } from '@playwright/test'
 import { type FakeExtension, fakeOpenVsx, vsix } from './fakeOpenVsx'
-import { launch } from './fixtures'
+import { launch, tempRepo } from './fixtures'
 
 test.setTimeout(90_000)
 const expect = baseExpect.configure({ timeout: 15_000 })
@@ -165,4 +165,162 @@ test('a package from a file, also without a connection', async () => {
   await expect(view(off.page)).toContainText('Extensions are off: meicode was started with --no-extensions.')
   await expect(list(off.page)).not.toContainText('Night Theme')
   await off.app.close()
+})
+
+/** Puts an extension into a profile, as if it had been installed. */
+function installed(profile: string, { manifest, files = {} }: FakeExtension): void {
+  const dir = join(profile, 'extensions', `${manifest.publisher}.${manifest.name}-${manifest.version}`.toLowerCase())
+  for (const [path, text] of Object.entries({ 'package.json': JSON.stringify(manifest), ...files })) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), text)
+  }
+}
+async function command(page: Page, title: string, then: string) {
+  await page.keyboard.press('Control+Shift+P')
+  await page.getByPlaceholder('Type a command').fill(`>${title}`)
+  await page.getByRole('option', { name: title }).first().click()
+  await page.getByRole('option', { name: then }).first().click()
+}
+const color = (page: Page, selector: string, property: string, value: string) =>
+  expect(page.locator(selector).first(), selector).toHaveCSS(property, value)
+const settingsOf = (profile: string) => JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8'))
+
+const THEMES: FakeExtension = {
+  manifest: {
+    publisher: 'me', name: 'themes', version: '1.0.0', displayName: 'Themes',
+    contributes: {
+      themes: [
+        { label: 'Night', uiTheme: 'vs-dark', path: './night.json' },
+        { label: 'Day', uiTheme: 'vs', path: './day.json' },
+        { label: 'Broken', uiTheme: 'vs-dark', path: './broken.json' },
+        { label: 'Odd', uiTheme: 'vs-dark', path: './odd.json' }
+      ]
+    }
+  },
+  files: {
+    'night.json': `{ // night
+      "colors": { "editor.background": "#001020", "sideBar.background": "#002040", "button.background": "#00ff00", "button.foreground": "#000000",
+        "foreground": "#eeeeee", "editor.foreground": "#dddddd", "terminal.background": "#000008", },
+      "tokenColors": [{ "scope": "keyword, storage", "settings": { "foreground": "#ff8800", "fontStyle": "bold" } }, { "scope": "string", "settings": { "foreground": "#00ffff" } }],
+    }`,
+    'day.json': '{"colors": {"editor.background": "#fffff0", "button.background": "#0000ff", "button.foreground": "#ffffff"}, "tokenColors": [{"scope": "storage", "settings": {"foreground": "#aa0000"}}]}',
+    'broken.json': '{"colors": ',
+    'odd.json': '{"include": "./gone.json", "colors": {"editor.background": "#111111"}, "tokenColors": [{"scope": ["string"], "settings": {"foreground": "#00ffff"}}, null, {"scope": "x"}, {"settings": {"foreground": "red"}}]}'
+  }
+}
+const token = (page: Page, text: string) => page.locator('.code-view:not([hidden]) .view-line span > span').filter({ hasText: new RegExp(`^${text}$`) }).first()
+/** The page reads only what it needs of the terminal. */
+const terminalBackground = (page: Page) => page.locator('.terminal-host .xterm-scrollable-element').first()
+
+test('a color theme colors the whole window, in every window, and after a restart', async () => {
+  const profile = profileDir()
+  installed(profile, THEMES)
+  const repo = tempRepo({ 'a.ts': 'const a = "x"\n' })
+  let { app, page } = await launch(repo, profile)
+  await page.getByRole('treeitem', { name: 'a.ts', exact: true }).click()
+  await expect(token(page, 'const')).toHaveCSS('color', 'rgb(86, 156, 214)')
+  await page.keyboard.press('Control+`')
+  await expect(terminalBackground(page)).toHaveCSS('background-color', 'rgb(30, 28, 30)')
+  await page.evaluate(() => window.meicode.settings.set('editor.tabSize', 2))
+  const opened = app.waitForEvent('window')
+  await page.evaluate(() => window.meicode.workspace.newWindow())
+  const second = await opened
+  await expect(second.locator('.status-bar')).toBeVisible()
+
+  const night = async (p: Page) => {
+    await color(p, '.side-bar', 'background-color', 'rgb(0, 32, 64)')
+    await color(p, '.status-bar', 'background-color', 'rgb(0, 255, 0)')
+    await color(p, '.status-bar', 'color', 'rgb(0, 0, 0)')
+  }
+  await command(page, 'Preferences: Color Theme', 'Night')
+  await night(page)
+  await night(second)
+  await color(page, '.monaco-editor-background', 'background-color', 'rgb(0, 16, 32)')
+  await expect(token(page, 'const')).toHaveCSS('color', 'rgb(255, 136, 0)')
+  await expect(token(page, 'const')).toHaveCSS('font-weight', '700')
+  await expect(token(page, '"x"')).toHaveCSS('color', 'rgb(0, 255, 255)')
+  await expect(terminalBackground(page)).toHaveCSS('background-color', 'rgb(0, 0, 8)')
+  expect(settingsOf(profile)).toEqual({ 'editor.tabSize': 2, 'workbench.colorTheme': 'Night' })
+  await app.close()
+
+  ;({ app, page } = await launch(repo, profile))
+  await night(page)
+  await page.getByRole('treeitem', { name: 'a.ts', exact: true }).click()
+  await expect(token(page, 'const')).toHaveCSS('color', 'rgb(255, 136, 0)')
+
+  await command(page, 'Preferences: Color Theme', 'Day')
+  await color(page, '.monaco-editor-background', 'background-color', 'rgb(255, 255, 240)')
+  await expect(token(page, 'const')).toHaveCSS('color', 'rgb(170, 0, 0)')
+  await color(page, 'html', 'color-scheme', 'light')
+  await color(page, '.status-bar', 'background-color', 'rgb(0, 0, 255)')
+  await page.keyboard.press('Control+Alt+I')
+  // Text on a page as light as this one must be dark.
+  const light = await page.evaluate(() =>
+    ['.right-bar', '.side-bar', '.panel-tabs'].map((s) => getComputedStyle(document.querySelector(s)!).color.match(/\d+/g)!.slice(0, 3).every((c) => Number(c) < 130))
+  )
+  expect(light).toEqual([true, true, true])
+  await page.screenshot({ path: 'test-results/look-light.png' })
+
+  await command(page, 'Preferences: Color Theme', 'meicode Dark')
+  await color(page, '.status-bar', 'background-color', 'rgb(255, 41, 144)')
+  await color(page, '.monaco-editor-background', 'background-color', 'rgb(30, 28, 30)')
+  await expect(token(page, 'const')).toHaveCSS('color', 'rgb(86, 156, 214)')
+  await expect(token(page, 'const')).toHaveCSS('font-weight', '400')
+  await color(page, 'html', 'color-scheme', 'dark')
+  expect(settingsOf(profile)['workbench.colorTheme']).toBeNull()
+  await app.close()
+})
+
+test('a theme that is broken or gone leaves the window usable and says so', async () => {
+  const profile = profileDir()
+  installed(profile, THEMES)
+  const { app, page } = await launch(tempRepo({ 'a.ts': 'const a = "x"\n' }), profile)
+  await page.getByRole('treeitem', { name: 'a.ts', exact: true }).click()
+  await command(page, 'Preferences: Color Theme', 'Night')
+  await color(page, '.side-bar', 'background-color', 'rgb(0, 32, 64)')
+  await command(page, 'Preferences: Color Theme', 'Broken')
+  await expect(page.getByText('Could not use the color theme Broken').first()).toBeVisible()
+  await color(page, '.side-bar', 'background-color', 'rgb(0, 32, 64)')
+  await command(page, 'Preferences: Color Theme', 'Odd')
+  await color(page, '.monaco-editor-background', 'background-color', 'rgb(17, 17, 17)')
+  await expect(token(page, '"x"')).toHaveCSS('color', 'rgb(0, 255, 255)')
+
+  await page.evaluate(() => window.meicode.extensions.setEnabled('me.themes', false))
+  await color(page, '.status-bar', 'background-color', 'rgb(255, 41, 144)')
+  await expect(page.getByText('The color theme Odd is not installed.').first()).toBeVisible()
+  await page.evaluate(() => window.meicode.extensions.setEnabled('me.themes', true))
+  await color(page, '.monaco-editor-background', 'background-color', 'rgb(17, 17, 17)')
+  await page.evaluate(() => window.meicode.extensions.uninstall('me.themes'))
+  await color(page, '.status-bar', 'background-color', 'rgb(255, 41, 144)')
+  await page.keyboard.press('Control+Shift+P')
+  await page.getByPlaceholder('Type a command').fill('>View: Show Output')
+  await page.keyboard.press('Enter')
+  const log = page.locator('.log')
+  await expect(log).toContainText('Broken: ')
+  await expect(log).toContainText('Odd: ')
+  await expect(log).toContainText('gone.json')
+  await expect(log).toContainText('The color theme Odd is not installed.')
+  await app.close()
+})
+
+test('an open settings.json follows a change of theme, and keeps unsaved edits', async () => {
+  const profile = profileDir()
+  installed(profile, THEMES)
+  const { app, page } = await launch(undefined, profile)
+  await expect(page.getByRole('button', { name: 'Extensions', exact: true })).toBeVisible()
+  await page.keyboard.press('Control+,')
+  const text = page.locator('.code-view:not([hidden]) .view-lines')
+  await expect(text).toContainText('editor.fontSize')
+  await command(page, 'Preferences: Color Theme', 'Night')
+  await expect(text).toContainText('"Night"')
+  await text.click()
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.type(' ')
+  await command(page, 'Preferences: Color Theme', 'Day')
+  await expect(page.getByText('Your unsaved edits were kept.')).toBeVisible()
+  writeFileSync(join(profile, 'settings.json'), '{broken')
+  await command(page, 'Preferences: Color Theme', 'Night')
+  await expect(page.getByText('settings.json has a mistake. Correct it first.')).toBeVisible()
+  expect(readFileSync(join(profile, 'settings.json'), 'utf8')).toBe('{broken')
+  await app.close()
 })

@@ -23,6 +23,7 @@ const api: MeicodeApi = {
     get: call('settings:get'),
     readRaw: call('settings:readRaw'),
     writeRaw: call('settings:writeRaw'),
+    set: call('settings:set'),
     onChange: on('settings:change')
   },
   fs: {
