@@ -1,6 +1,6 @@
 import type { ProviderId } from './ai'
 import type { ReviewFile } from './diff'
-import type { Adapter } from './launch'
+import type { Adapter, Launch } from './launch'
 import type { Issue, NewPull, Pull, PullDraft, RepoName, RepoRef, Run } from './github'
 import type { Manifest } from './manifest'
 import type { ServerId } from './servers'
@@ -195,6 +195,7 @@ export interface MeicodeApi {
     onChange(cb: () => void): Unsubscribe
   }
   debug: {
+    resolve(launch: Launch, file: string | null): Promise<Record<string, unknown>> // with its variables replaced
     start(adapter: Adapter, python?: string): Promise<{ run: number; session: number } | { missing: string } | 'untrusted'>
     connect(run: number): Promise<number> // a further session of the same adapter
     send(session: number, message: unknown): void

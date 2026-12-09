@@ -1,10 +1,11 @@
 import type { ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { statSync } from 'node:fs'
+import { realpathSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { createConnection, type Socket } from 'node:net'
 import { isAbsolute } from 'node:path'
 import { ipcMain } from 'electron'
-import type { Adapter } from '../shared/launch'
+import { type Adapter, type Launch, resolveLaunch } from '../shared/launch'
 import { handle, rootOf } from './ipc'
 import { findProgram, frame, Framer, isTrusted } from './lsp'
 import { openTerminal } from './pty'
@@ -174,6 +175,9 @@ function own(ctx: WindowContext, id: number): AdapterRun {
 }
 
 export function registerDebugIpc(jsDebugPath: () => string | null): void {
+  handle('debug:resolve', (ctx, launch: Launch, file: string | null) =>
+    resolveLaunch(launch, { root: realpathSync.native(rootOf(ctx)), file, env: process.env as Record<string, string>, home: homedir() })
+  )
   handle('debug:start', async (ctx, adapter: Adapter, python?: string) => {
     const root = rootOf(ctx)
     if (!(await isTrusted(ctx))) return 'untrusted'

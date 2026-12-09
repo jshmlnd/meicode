@@ -157,6 +157,7 @@ const api: MeicodeApi = {
     onChange: on('history:change')
   },
   debug: {
+    resolve: call('debug:resolve'),
     start: call('debug:start'),
     connect: call('debug:connect'),
     send: (session, message) => ipcRenderer.send('debug:send', session, message),
