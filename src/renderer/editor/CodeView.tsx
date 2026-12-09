@@ -6,6 +6,7 @@ import { useStore } from '../store'
 import { isHere } from '../review/open'
 import { useFindings } from '../review/useFindings'
 import { useReview } from '../review/state'
+import { useBreakpointMarks } from '../debug/marks'
 import { useScmDecorations } from '../scm/useScmDecorations'
 import { getModel } from './models'
 
@@ -80,6 +81,7 @@ export function CodeView({ groupId, doc, hidden }: { groupId: string; doc: strin
   }, [ed, doc])
 
   useScmDecorations(ed, shown === doc ? doc : undefined)
+  useBreakpointMarks(ed, shown === doc ? doc : undefined)
   const branch = useStore((s) => s.git?.branch)
   const reviewed = useReview((s) => isHere(s, branch))
   useFindings(ed, shown === doc && reviewed ? doc : undefined)

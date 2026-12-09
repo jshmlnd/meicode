@@ -4,6 +4,7 @@ import { Terminal } from '@xterm/xterm'
 import { useEffect, useRef, useState } from 'react'
 import { errorText } from '../errors'
 import { terminalColors } from '../extensions/theme'
+import { useDebug } from '../debug/state'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
 
@@ -30,6 +31,8 @@ function listen(): void {
 
 /** The terminal that shows workflow steps. */
 const WORKFLOW = 0
+/** The terminal of the program being debugged. */
+const DEBUG = -1
 let nextKey = WORKFLOW + 1
 
 export function TerminalView({ visible }: { visible: boolean }) {
@@ -37,6 +40,15 @@ export function TerminalView({ visible }: { visible: boolean }) {
   const [active, setActive] = useState<number>()
   const [run, setRun] = useState<number>()
   const wasVisible = useRef(false)
+  const debugId = useDebug((s) => s.terminal)
+  const [debugRun, setDebugRun] = useState<number>()
+  useEffect(() => {
+    if (debugId === null) return
+    setDebugRun(debugId)
+    setKeys((k) => (k.includes(DEBUG) ? k : [...k, DEBUG]))
+    setActive(DEBUG)
+    useStore.getState().showPanel('terminal')
+  }, [debugId])
 
   const add = () => {
     const key = nextKey++
@@ -70,8 +82,8 @@ export function TerminalView({ visible }: { visible: boolean }) {
       <div className="terminal-hosts">
         {keys.map((key) => (
           <TerminalHost
-            key={key === WORKFLOW ? `run${run}` : key}
-            attach={key === WORKFLOW ? run : undefined}
+            key={key === WORKFLOW ? `run${run}` : key === DEBUG ? `debug${debugRun}` : key}
+            attach={key === WORKFLOW ? run : key === DEBUG ? debugRun : undefined}
             active={key === active}
             visible={visible && key === active}
             onExit={() => remove(key)}
@@ -85,9 +97,9 @@ export function TerminalView({ visible }: { visible: boolean }) {
         {keys.map((key) => (
           <span key={key} className="terminal-item">
             <button role="tab" aria-selected={key === active} onClick={() => setActive(key)}>
-              {key === WORKFLOW ? 'Workflow' : `Terminal ${key}`}
+              {key === WORKFLOW ? 'Workflow' : key === DEBUG ? 'Debug' : `Terminal ${key}`}
             </button>
-            <button aria-label={key === WORKFLOW ? 'Kill Workflow terminal' : `Kill terminal ${key}`} title="Kill Terminal" onClick={() => remove(key)}>
+            <button aria-label={key === WORKFLOW ? 'Kill Workflow terminal' : key === DEBUG ? 'Kill Debug terminal' : `Kill terminal ${key}`} title="Kill Terminal" onClick={() => remove(key)}>
               <Icon name="close" />
             </button>
           </span>

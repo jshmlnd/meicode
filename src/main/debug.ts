@@ -163,9 +163,12 @@ export function terminalCommand(args: string[], path: string): { shell: string; 
 const runs = new Map<WindowContext, { id: number; run: AdapterRun }>()
 let nextRun = 1
 
-export function stopDebugging(ctx: WindowContext): void {
-  runs.get(ctx)?.run.stop()
+/** `why`: told to the window, when it did not ask for this itself. */
+export function stopDebugging(ctx: WindowContext, why?: string): void {
+  const found = runs.get(ctx)
+  found?.run.stop()
   runs.delete(ctx)
+  if (found && why) send(ctx, 'debug:end', found.id, why)
 }
 
 function own(ctx: WindowContext, id: number): AdapterRun {

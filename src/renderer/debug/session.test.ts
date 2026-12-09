@@ -9,6 +9,8 @@ import { useDebug } from './state'
 type Msg = { seq: number; type: string; command?: string; arguments?: any; request_seq?: number; success?: boolean; body?: any }
 
 let sent: [number, string, any][] = []
+const seqs: [string, number][] = []
+const replySeq = (command: string) => seqs.filter(([c]) => c === command).at(-1)![1]
 let replies: [number, Msg][] = []
 let message: (session: number, m: unknown) => void
 let ended: (run: number, why: string) => void
@@ -25,6 +27,7 @@ const api = {
   send: (session: number, m: Msg) => {
     if (m.type === 'response') return void replies.push([session, m])
     sent.push([session, m.command!, m.arguments])
+    seqs.push([m.command!, m.seq])
     const body = script(session, m.command!, m.arguments)
     if (body === undefined) return
     const failed = body instanceof Error
@@ -262,4 +265,27 @@ test('a request is given up after its time', async () => {
   await expect(waiting).rejects.toThrow('ended')
   await expect(dap.request('after')).rejects.toThrow('ended')
   expect(out).toHaveLength(2)
+})
+
+test('an answer to continue that comes after the program ended leaves the run off', async () => {
+  await started()
+  event(1, 'stopped', { reason: 'breakpoint', threadId: 1 })
+  await tick()
+  script = (_s, command, args) => (command === 'continue' ? undefined : answers[command]?.(args))
+  resume()
+  const asked = replySeq('continue')
+  const ending = stopDebug()
+  message(1, { seq: ++seq, type: 'response', request_seq: asked, command: 'continue', success: true, body: {} })
+  await ending
+  await tick()
+  expect(useDebug.getState().status).toBe('off')
+})
+
+test('a path written with either slash is inside the folder, one beside it is not', async () => {
+  script = (_s, command, args) =>
+    command === 'stackTrace' ? { stackFrames: [frame(1, 'E:\\ws2\\x.js'), frame(2, 'E:\\ws/src/a.js')] } : answers[command]?.(args)
+  await started()
+  event(1, 'stopped', { reason: 'breakpoint', threadId: 1 })
+  await tick()
+  expect(useDebug.getState().frames.map((f) => f.path)).toEqual([null, 'src/a.js'])
 })

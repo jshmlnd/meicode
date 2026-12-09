@@ -6,6 +6,7 @@ const VIEWS: [SideView, string, IconName][] = [
   ['explorer', 'Explorer', 'files'],
   ['search', 'Search', 'search'],
   ['scm', 'Source Control', 'branch'],
+  ['debug', 'Run and Debug', 'bug'],
   ['extensions', 'Extensions', 'extensions'],
   ['github', 'GitHub', 'github']
 ]

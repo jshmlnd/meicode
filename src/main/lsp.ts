@@ -211,7 +211,7 @@ export function registerLspIpc(): void {
       if ((await repoOf(w).catch(() => null)) !== id) continue
       if (!on) {
         hosts.get(w)?.dispose()
-        stopDebugging(w)
+        stopDebugging(w, 'This folder is not trusted any more.')
       }
       send(w, 'lsp:trust', on)
     }

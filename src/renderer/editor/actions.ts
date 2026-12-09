@@ -1,6 +1,7 @@
 import { toast } from 'zjkm-ui/toaster'
 import type { FsEvent } from '../../shared/api'
 import { errorText } from '../errors'
+import { renameBreakpoints } from '../debug/breakpoints'
 import { renameFindings } from '../review/state'
 import { useStore } from '../store'
 import { formatForSave } from './format'
@@ -117,4 +118,5 @@ export function pathRenamed(from: string, to: string): void {
   renameDocs(from, to)
   setEditor(tabs.renamePath(state().editor, from, to))
   renameFindings(from, to)
+  renameBreakpoints(from, to)
 }

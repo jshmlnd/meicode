@@ -63,8 +63,9 @@ const nothingShown = () => ({
 })
 
 /** The path inside the folder, or null. */
-function inside(root: string, path: string | undefined): string | null {
-  if (!path || !path.toLowerCase().startsWith(`${root.toLowerCase()}\\`)) return null
+function inside(root: string, given: string | undefined): string | null {
+  const path = given?.replaceAll('/', '\\')
+  if (!path ||!path.toLowerCase().startsWith(`${root.toLowerCase()}\\`)) return null
   return path.slice(root.length + 1).replaceAll('\\', '/')
 }
 
@@ -239,6 +240,8 @@ async function stopped(mine: Run, session: Session, body: { threadId?: number; a
 
 /** `only`: the one thread that goes on; without it, all of the session's. */
 function goesOn(session: Session, only?: number): void {
+  // Its answer to `continue` can come after the program ended.
+  if (run?.sessions.get(session.id) !== session) return
   session.threads = session.threads.map((t) => (only === undefined || t.id === only ? { ...t, stopped: false } : t))
   publish()
   const focus = get().focus

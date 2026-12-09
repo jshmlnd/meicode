@@ -3,6 +3,7 @@ import { useChoice } from '../agent/models'
 import { countProblems, useProblems } from '../lsp/problems'
 import { toggleLanguages, useLanguages } from '../lsp/manager'
 import { pickBranch } from '../scm/git'
+import { useDebug } from '../debug/state'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
 
@@ -14,6 +15,7 @@ export function StatusBar() {
   const { errors, warnings } = countProblems(problems)
   const counted = `${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}`
   const completions = useChoice((s) => s.completionsOn)
+  const debugging = useDebug((s) => (s.status === 'off' ? null : `${s.name} (${s.status})`))
   return (
     <footer className="status-bar">
       {git && (
@@ -26,6 +28,11 @@ export function StatusBar() {
       {languages.seen && (
         <button title="Show Problems" onClick={() => useStore.getState().showPanel('problems')}>
           {counted}
+        </button>
+      )}
+      {debugging && (
+        <button title="Show Run and Debug" onClick={() => useStore.getState().showSideView('debug')}>
+          Debugging: {debugging}
         </button>
       )}
       <span className="push">{cursor && `Ln ${cursor.line}, Col ${cursor.column}`}</span>

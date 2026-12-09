@@ -7,6 +7,7 @@ import { SETTINGS_DOC } from './editor/tabs'
 import { dirtyKeys, hasDirty, onDirtyChange } from './editor/models'
 import { connectExtensions } from './extensions/load'
 import { connectGitHub } from './github/github'
+import { connectDebugger } from './debug/actions'
 import { connectLsp } from './lsp/connect'
 import { Workbench } from './layout/Workbench'
 import { refreshNotes } from './notes/notes'
@@ -49,6 +50,7 @@ function connect(): () => void {
     connectLsp(),
     connectExtensions(),
     connectGitHub(),
+    connectDebugger(),
     api.output.onAppend((channel, text) => useStore.getState().appendOutput(channel, text)),
     api.settings.onChange((settings) => {
       useStore.setState({ settings })
