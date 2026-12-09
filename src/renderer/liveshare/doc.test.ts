@@ -1,47 +1,7 @@
 import { expect, test } from 'vitest'
 import * as Y from 'yjs'
-import { adoptText, bindText, cursorOf, rangeOf, type Pos, type Range, type TextModel } from './doc'
-
-/** The part of a Monaco model that doc.ts uses, over a string (offsets are UTF-16, as in Monaco). */
-class Fake implements TextModel {
-  value: string
-  edits: { range: Range; text: string }[][] = []
-  private listeners = new Set<(e: { changes: { rangeOffset: number; rangeLength: number; text: string }[] }) => void>()
-  constructor(value = '') {
-    this.value = value
-  }
-  getValue = () => this.value
-  getOffsetAt({ lineNumber, column }: Pos): number {
-    const lines = this.value.split('\n')
-    return lines.slice(0, lineNumber - 1).reduce((n, l) => n + l.length + 1, 0) + column - 1
-  }
-  getPositionAt(offset: number): Pos {
-    const before = this.value.slice(0, offset).split('\n')
-    return { lineNumber: before.length, column: before[before.length - 1]!.length + 1 }
-  }
-  applyEdits(edits: { range: Range; text: string }[]): void {
-    this.edits.push(edits)
-    const list = edits
-      .map((e) => ({ from: this.getOffsetAt({ lineNumber: e.range.startLineNumber, column: e.range.startColumn }), to: this.getOffsetAt({ lineNumber: e.range.endLineNumber, column: e.range.endColumn }), text: e.text }))
-      .sort((a, b) => b.from - a.from)
-    const changes = list.map((c) => ({ rangeOffset: c.from, rangeLength: c.to - c.from, text: c.text }))
-    for (const c of list) this.value = this.value.slice(0, c.from) + c.text + this.value.slice(c.to)
-    this.listeners.forEach((l) => l({ changes }))
-  }
-  onDidChangeContent(cb: (e: { changes: { rangeOffset: number; rangeLength: number; text: string }[] }) => void) {
-    this.listeners.add(cb)
-    return { dispose: () => void this.listeners.delete(cb) }
-  }
-  /** The user types: replaces [from, to). */
-  type(from: number, to: number, text: string) {
-    this.applyEdits([{ range: rangeAt(this, from, to), text }])
-  }
-}
-const rangeAt = (m: Fake, from: number, to: number): Range => {
-  const a = m.getPositionAt(from)
-  const b = m.getPositionAt(to)
-  return { startLineNumber: a.lineNumber, startColumn: a.column, endLineNumber: b.lineNumber, endColumn: b.column }
-}
+import { adoptText, bindText, cursorOf, rangeOf } from './doc'
+import { FakeModel as Fake } from './testing'
 
 function peer(text = '') {
   const doc = new Y.Doc()
@@ -100,7 +60,8 @@ test('a large paste, and text with emoji and lines, are kept exactly', () => {
   b.model.type(1, 3, '🎉')
   flush()
   expect(a.model.getValue()).toBe(b.model.getValue())
-  expect(b.model.getValue()).toBe('a🎉' + big + 'b\nc')
+  // Which of the two comes first is the order Yjs settles on; both are right.
+  expect(['a🎉' + big + 'b\nc', 'a' + big + '🎉b\nc']).toContain(b.model.getValue())
   expect(a.ytext.toString()).toBe(a.model.getValue())
 })
 

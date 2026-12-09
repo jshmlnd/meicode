@@ -2,6 +2,7 @@ import type { editor } from 'monaco-editor/editor/editor.api'
 import type { Eol, FileContent, FsEvent } from '../../shared/api'
 import { languageForPath } from '../../shared/languages'
 import { monaco, setupMonaco } from '../monaco/setup'
+import { workspaceFs } from '../workspaceFs'
 import { minimalEdits } from './minimalEdits'
 import { noteId, renamed, SETTINGS_DOC } from './tabs'
 
@@ -51,7 +52,7 @@ function language(key: string): string {
 async function read(key: string): Promise<FileContent> {
   const note = noteId(key)
   if (note !== null) return window.meicode.notes.read(note)
-  if (key !== SETTINGS_DOC) return window.meicode.fs.read(key)
+  if (key !== SETTINGS_DOC) return workspaceFs.read(key)
   const text = await window.meicode.settings.readRaw()
   return { kind: 'text', text, eol: '\n', bom: false, stamp: text }
 }
@@ -130,7 +131,7 @@ export function save(key: string, overwrite = false): Promise<'saved' | 'conflic
       const path = nameOf(doc) ?? key
       const result =
         note === null
-          ? await window.meicode.fs.write(path, text, doc.eol, doc.bom, expected)
+          ? await workspaceFs.write(path, text, doc.eol, doc.bom, expected)
           : await window.meicode.notes.write(note, text, expected)
       if ('conflict' in result) {
         doc.conflicted = true

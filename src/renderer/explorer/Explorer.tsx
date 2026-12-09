@@ -7,6 +7,7 @@ import { baseName, makeRoomFor, open, openText, pathRemoved, pathRenamed } from 
 import { activeTab } from '../editor/tabs'
 import { errorText } from '../errors'
 import { useStore } from '../store'
+import { workspaceFs } from '../workspaceFs'
 import { Icon } from '../ui/Icon'
 import { ContextMenu } from '../ui/ContextMenu'
 import { NameInput } from '../ui/NameInput'
@@ -44,7 +45,7 @@ export function Explorer() {
   const load = useCallback(async (dir: string) => {
     loaded.current.add(dir)
     try {
-      const entries = sortEntries(await window.meicode.fs.readDir(dir))
+      const entries = sortEntries(await workspaceFs.readDir(dir))
       setDirs((d) => ({ ...d, [dir]: entries }))
     } catch {
       // The folder is gone; its parent's refresh removes the row.
@@ -71,7 +72,7 @@ export function Explorer() {
   useEffect(() => {
     void load('')
     const refreshAll = () => loaded.current.forEach((dir) => void load(dir))
-    const stop = window.meicode.fs.onEvent((events) =>
+    const stop = workspaceFs.onEvent((events) =>
       dirsToRefresh(events, loaded.current).forEach((dir) => void load(dir))
     )
     window.addEventListener('focus', refreshAll)
@@ -104,7 +105,7 @@ export function Explorer() {
       await move(edit.path, join(parentDir(edit.path), name))
       return
     }
-    const { createFile, createDir } = window.meicode.fs
+    const { createFile, createDir } = workspaceFs
     try {
       const path = await (edit.kind === 'file' ? createFile : createDir)(join(edit.parent, name))
       await Promise.all([...new Set([edit.parent, parentDir(path)])].map(load))
@@ -120,7 +121,7 @@ export function Explorer() {
       return
     }
     try {
-      pathRenamed(from, await window.meicode.fs.rename(from, to))
+      pathRenamed(from, await workspaceFs.rename(from, to))
       await Promise.all([load(parentDir(from)), load(parentDir(to))])
     } catch (e) {
       toast(`Could not move ${baseName(from)}`, { description: errorText(e) })
@@ -135,7 +136,7 @@ export function Explorer() {
   const remove = async (path: string) => {
     setDeleting(undefined)
     try {
-      await window.meicode.fs.trash(path)
+      await workspaceFs.trash(path)
       pathRemoved(path)
       await load(parentDir(path))
     } catch (e) {

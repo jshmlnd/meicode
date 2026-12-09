@@ -14,6 +14,7 @@ import { refreshNotes } from './notes/notes'
 import { Palette } from './palette/Palette'
 import { refreshGit, refreshGitSoon } from './scm/git'
 import { useStore } from './store'
+import { workspaceFs } from './workspaceFs'
 
 function connect(): () => void {
   const api = window.meicode
@@ -61,7 +62,7 @@ function connect(): () => void {
       const dirty = dirtyKeys()
       if (dirty.join('\n') !== useStore.getState().dirty.join('\n')) useStore.setState({ dirty })
     }),
-    api.fs.onEvent((events) => {
+    workspaceFs.onEvent((events) => {
       refreshGitSoon()
       reconcile(events)
     }),
