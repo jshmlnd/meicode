@@ -5,6 +5,7 @@ import { closeActive, cycle, open, saveActive, split, togglePreview } from './ed
 import { formatActive } from './editor/format'
 import { installFile } from './extensions/ExtensionsView'
 import { DEBUG_COMMANDS } from './debug/actions'
+import { askForCode, leave, startSharing } from './liveshare/share'
 import { pickColorTheme, pickIconTheme } from './extensions/load'
 import { cancelClone, pickClone } from './github/clone'
 import { clearHistory, pickDeleted } from './history/history'
@@ -49,6 +50,10 @@ export function registerDefaultCommands(): () => void {
     { id: 'history.deleted', title: 'Local History: Restore Deleted File…', run: () => void pickDeleted() },
     { id: 'history.clear', title: 'Local History: Clear All…', run: () => void clearHistory() },
     ...DEBUG_COMMANDS,
+    { id: 'view.share', title: 'View: Show LiveShare', run: () => state().showSideView('share') },
+    { id: 'liveshare.share', title: 'LiveShare: Share This Folder', run: () => void startSharing() },
+    { id: 'liveshare.join', title: 'LiveShare: Join Session…', run: askForCode },
+    { id: 'liveshare.stop', title: 'LiveShare: Stop Sharing or Leave', run: () => void leave() },
     { id: 'view.debug', title: 'View: Show Run and Debug', keybinding: 'Ctrl+Shift+D', run: () => state().showSideView('debug') },
     { id: 'view.preview', title: 'View: Toggle Markdown Preview', run: togglePreview },
     { id: 'git.branch', title: 'Git: Switch or Create Branch…', run: () => void pickBranch() },

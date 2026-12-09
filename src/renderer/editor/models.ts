@@ -189,9 +189,22 @@ export async function diskChanged(key: string): Promise<'reload' | 'keep-and-war
 export const docFor = (uri: Model['uri']): string | undefined =>
   [...docs].find(([, d]) => d.model.uri.toString() === uri.toString())?.[0]
 
-export function release(key: string): void {
+const held = new Set<string>()
+/** Documents the editor must not let go of while LiveShare guests are editing them. */
+export const hold = (key: string): void => void held.add(key)
+export const unhold = (key: string): void => void held.delete(key)
+
+/** The document is as it is on disk, whatever was done to the model to get it there. */
+export function markSaved(key: string): void {
   const doc = docs.get(key)
   if (!doc) return
+  doc.savedVersion = doc.model.getAlternativeVersionId()
+  changed()
+}
+
+export function release(key: string): void {
+  const doc = docs.get(key)
+  if (!doc || held.has(key)) return
   tell({ type: 'close', doc: key, model: doc.model })
   docs.delete(key)
   doc.model.dispose()

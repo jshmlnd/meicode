@@ -27,6 +27,8 @@ export interface HostDeps {
 }
 export interface Host {
   awareness: Awareness
+  /** The shared text of a document a guest has open, for drawing cursors. */
+  textOf(path: string): { text: Y.Text; doc: Y.Doc } | null
   people(): Person[]
   onPeople(cb: () => void): Unsubscribe
   stop(): void
@@ -238,6 +240,7 @@ export function startHost(d: HostDeps): Host {
 
   return {
     awareness,
+    textOf: (path) => docs.get(path) ?? null,
     people: () => [...guests.values()].filter((g) => g.wire).map(({ id, name, color }) => ({ id, name, color })),
     onPeople: (cb) => (listeners.add(cb), () => void listeners.delete(cb)),
     stop() {

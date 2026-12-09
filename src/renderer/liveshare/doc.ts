@@ -17,6 +17,10 @@ const rangeOf_ = (m: TextModel, from: number, to: number): Range => {
   return { startLineNumber: a.lineNumber, startColumn: a.column, endLineNumber: b.lineNumber, endColumn: b.column }
 }
 
+const undoers = new WeakMap<Y.Text, Y.UndoManager>()
+/** Undo and redo for what this person typed in a bound text; Monaco's own stack knows nothing of other people's edits. */
+export const undoOf = (ytext: Y.Text): Y.UndoManager | undefined => undoers.get(ytext)
+
 /** Keeps the model and the text the same. Changes made here carry `origin`; returns the way to stop. */
 export function bindText(ytext: Y.Text, model: TextModel, origin: object): () => void {
   let applying = false
@@ -50,9 +54,13 @@ export function bindText(ytext: Y.Text, model: TextModel, origin: object): () =>
     }
   }
   ytext.observe(observer)
+  const undo = new Y.UndoManager(ytext, { trackedOrigins: new Set([origin]), captureTimeout: 500 })
+  undoers.set(ytext, undo)
   return () => {
     typed.dispose()
     ytext.unobserve(observer)
+    undo.destroy()
+    undoers.delete(ytext)
   }
 }
 

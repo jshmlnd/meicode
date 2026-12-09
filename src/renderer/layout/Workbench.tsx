@@ -5,6 +5,8 @@ import { GitHubView } from '../github/GitHubView'
 import { RunView } from '../debug/RunView'
 import { Explorer } from '../explorer/Explorer'
 import { ExtensionsView } from '../extensions/ExtensionsView'
+import { ShareView } from '../liveshare/ShareView'
+import { useGuest, useShare } from '../liveshare/state'
 import { RightBar } from '../notes/RightBar'
 import { BottomPanel } from '../panel/Panel'
 import { SearchView } from '../search/SearchView'
@@ -14,10 +16,12 @@ import { ActivityBar } from './ActivityBar'
 import { StatusBar } from './StatusBar'
 import { Welcome } from './Welcome'
 
-const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', extensions: 'Extensions', github: 'GitHub', debug: 'Run and Debug' }
+const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', extensions: 'Extensions', github: 'GitHub', debug: 'Run and Debug', share: 'LiveShare' }
 
 export function Workbench() {
   const root = useStore((s) => s.root)
+  const guest = useGuest()
+  const folder = useShare((s) => s.folder)
   const sideView = useStore((s) => s.sideView)
   const panelOpen = useStore((s) => s.panelOpen)
   const side = useCollapse(sideView !== null)
@@ -47,30 +51,41 @@ export function Workbench() {
           >
             <aside className="side-bar column" aria-label={sideView ? TITLES[sideView] : undefined}>
               <h2>{sideView && TITLES[sideView]}</h2>
-              {root ? (
+              {root || guest ? (
                 // Hidden, not unmounted, so each view keeps its state.
                 <>
                   <div className="column" hidden={sideView !== 'explorer'}>
-                    <Explorer />
+                    {(root || folder) && <Explorer />}
                   </div>
-                  <div className="column" hidden={sideView !== 'search'}>
-                    <SearchView />
-                  </div>
-                  <div className="column" hidden={sideView !== 'scm'}>
-                    <ScmView />
-                  </div>
-                  <div className="column" hidden={sideView !== 'debug'}>
-                    <RunView />
-                  </div>
+                  {!guest && (
+                    <>
+                      <div className="column" hidden={sideView !== 'search'}>
+                        <SearchView />
+                      </div>
+                      <div className="column" hidden={sideView !== 'scm'}>
+                        <ScmView />
+                      </div>
+                      <div className="column" hidden={sideView !== 'debug'}>
+                        <RunView />
+                      </div>
+                    </>
+                  )}
                 </>
               ) : (
-                sideView !== 'extensions' && sideView !== 'github' && <Welcome />
+                sideView !== 'extensions' && sideView !== 'github' && sideView !== 'share' && <Welcome />
               )}
-              <div className="column" hidden={sideView !== 'extensions'}>
-                <ExtensionsView />
-              </div>
-              <div className="column" hidden={sideView !== 'github'}>
-                <GitHubView />
+              {!guest && (
+                <>
+                  <div className="column" hidden={sideView !== 'extensions'}>
+                    <ExtensionsView />
+                  </div>
+                  <div className="column" hidden={sideView !== 'github'}>
+                    <GitHubView />
+                  </div>
+                </>
+              )}
+              <div className="column" hidden={sideView !== 'share'}>
+                <ShareView />
               </div>
             </aside>
           </Panel>
@@ -90,7 +105,7 @@ export function Workbench() {
                 groupResizeBehavior="preserve-pixel-size"
                 onResize={({ inPixels }) => useStore.getState().setPanelOpen(inPixels > 0)}
               >
-                <BottomPanel />
+                {!guest && <BottomPanel />}
               </Panel>
             </Group>
           </Panel>
@@ -104,7 +119,7 @@ export function Workbench() {
             groupResizeBehavior="preserve-pixel-size"
             onResize={({ inPixels }) => useStore.getState().setRightOpen(inPixels > 0)}
           >
-            <RightBar />
+            {!guest && <RightBar />}
           </Panel>
         </Group>
       </div>

@@ -280,3 +280,17 @@ button:disabled { opacity: 0.5; cursor: default; }
 .problem-1 { color: var(--deleted); }
 .problem-2 { color: light-dark(#7a5c00, #cca700); }
 .problem-3, .problem-4 { color: var(--modified); }
+
+/* LiveShare: one color per person */
+.ls-c0 { --c: #ff2990 } .ls-c1 { --c: #4cc2ff } .ls-c2 { --c: #7ee787 } .ls-c3 { --c: #ffb454 }
+.ls-c4 { --c: #c792ea } .ls-c5 { --c: #ff7b72 } .ls-c6 { --c: #39d0d8 } .ls-c7 { --c: #e3b341 }
+.ls-sel { background: color-mix(in srgb, var(--c) 30%, transparent) }
+.ls-label { background: var(--c); color: #111; font-size: 10px; line-height: 14px; padding: 0 4px; margin-left: 1px; border-radius: 2px; pointer-events: none }
+.ls-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none }
+.share { gap: 8px; padding-top: 4px }
+.share-button { margin: 0 12px; align-self: flex-start }
+.share-code { margin: 0 12px; padding: 6px 10px; font-size: 18px; letter-spacing: 3px; user-select: all; border: 1px solid var(--border); border-radius: 4px; align-self: flex-start }
+.share-people { list-style: none; margin: 0; padding: 0 12px }
+.share-people li { display: flex; align-items: center; gap: 8px; padding: 2px 0 }
+.share-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.share-people button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent) }

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import * as Y from 'yjs'
-import { adoptText, bindText, cursorOf, rangeOf } from './doc'
+import { adoptText, bindText, cursorOf, rangeOf, undoOf } from './doc'
 import { FakeModel as Fake } from './testing'
 
 function peer(text = '') {
@@ -112,4 +112,20 @@ test('a cursor in deleted text goes to where it was; one from another text is no
   const other = od.getText('u')
   other.insert(0, 'zzz')
   expect(rangeOf(a.ytext, cursorOf(other, 1, 2), a.doc)).toBeNull()
+})
+
+test('undo takes back only what this person typed, whatever others did around it', () => {
+  const a = peer('alpha\n')
+  const b = peer()
+  const flush = link(a, b)
+  Y.applyUpdate(b.doc, Y.encodeStateAsUpdate(a.doc), 'remote')
+  b.model.type(6, 6, 'MINE')
+  flush()
+  a.model.type(0, 0, 'THEIRS ')
+  flush()
+  expect(b.model.getValue()).toBe('THEIRS alpha\nMINE')
+  undoOf(b.ytext)!.undo()
+  flush()
+  expect(b.model.getValue()).toBe('THEIRS alpha\n')
+  expect(a.model.getValue()).toBe('THEIRS alpha\n')
 })

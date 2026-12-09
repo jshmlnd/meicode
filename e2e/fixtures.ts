@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync } from 'node:child_process'
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -43,4 +43,15 @@ export function tempRepo(files: Record<string, string>): string {
   git('add', '-A')
   git('commit', '-m', 'init', '--allow-empty')
   return dir
+}
+
+/** The LiveShare signaling room on a local port; returns its address. */
+export async function signalServer(): Promise<string> {
+  const child = spawn(process.execPath, [join(import.meta.dirname, 'signalServer.mjs')], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true })
+  running.push(child)
+  const port = await new Promise<string>((resolve, reject) => {
+    child.stdout!.once('data', (d: Buffer) => resolve(d.toString().trim()))
+    child.once('exit', () => reject(new Error('The signaling server did not start.')))
+  })
+  return `ws://127.0.0.1:${port}`
 }

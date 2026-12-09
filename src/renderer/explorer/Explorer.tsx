@@ -7,6 +7,7 @@ import { baseName, makeRoomFor, open, openText, pathRemoved, pathRenamed } from 
 import { activeTab } from '../editor/tabs'
 import { errorText } from '../errors'
 import { useStore } from '../store'
+import { useGuest, useShare } from '../liveshare/state'
 import { workspaceFs } from '../workspaceFs'
 import { Icon } from '../ui/Icon'
 import { ContextMenu } from '../ui/ContextMenu'
@@ -29,7 +30,10 @@ export function revealActive(): void {
 }
 
 export function Explorer() {
-  const root = useStore((s) => s.root)!
+  const stored = useStore((s) => s.root)
+  const folder = useShare((s) => s.folder)
+  const guest = useGuest()
+  const root = stored ?? folder ?? ''
   const active = useStore((s) => activeTab(s.editor))
   // Draws the tree again.
   useStore((s) => s.icons)
@@ -129,7 +133,7 @@ export function Explorer() {
   }
 
   const dropInto = (dragged: string, dir: string) => {
-    if (!dragged || parentDir(dragged) === dir || dir === dragged || dir.startsWith(dragged + '/')) return
+    if (guest || !dragged || parentDir(dragged) === dir || dir === dragged || dir.startsWith(dragged + '/')) return
     void move(dragged, join(dir, baseName(dragged)))
   }
 
@@ -154,6 +158,7 @@ export function Explorer() {
   }
 
   const onKey = (node: TreeNode, e: KeyboardEvent) => {
+    if (guest) return
     if (e.key === 'F2') setEditing({ kind: 'rename', path: node.id })
     else if (e.key === 'Delete') setDeleting(node.id)
     else return
@@ -183,18 +188,22 @@ export function Explorer() {
   return (
     <div
       className="column explorer"
-      onContextMenu={(e) => setMenu({ x: e.clientX, y: e.clientY, node: null })}
+      onContextMenu={(e) => !guest && setMenu({ x: e.clientX, y: e.clientY, node: null })}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => dropInto(e.dataTransfer.getData('text/x-tree-id'), '')}
     >
       <header className="view-actions">
         <strong>{root.slice(root.lastIndexOf('\\') + 1)}</strong>
-        <button className="push" title="New File" aria-label="New file" onClick={() => startNew('file', '')}>
-          <Icon name="newFile" />
-        </button>
-        <button title="New Folder" aria-label="New folder" onClick={() => startNew('folder', '')}>
-          <Icon name="newFolder" />
-        </button>
+        {!guest && (
+          <>
+            <button className="push" title="New File" aria-label="New file" onClick={() => startNew('file', '')}>
+              <Icon name="newFile" />
+            </button>
+            <button title="New Folder" aria-label="New folder" onClick={() => startNew('folder', '')}>
+              <Icon name="newFolder" />
+            </button>
+          </>
+        )}
       </header>
       <ThinScrollbar label="Files" className="fill">
         <Tree
@@ -212,7 +221,7 @@ export function Explorer() {
           }}
           onKey={onKey}
           iconFor={(node, open) => (node.children ? folderIconUrl(node.name, open) : fileIconUrl(node.name))}
-          onContextMenu={(node, e) => setMenu({ x: e.clientX, y: e.clientY, node })}
+          onContextMenu={(node, e) => !guest && setMenu({ x: e.clientX, y: e.clientY, node })}
           onDropInto={(dragged, node) => dropInto(dragged, node.children ? node.id : parentDir(node.id))}
           renderName={(node) =>
             node.id === NEW_ID || (editing?.kind === 'rename' && editing.path === node.id) ? (

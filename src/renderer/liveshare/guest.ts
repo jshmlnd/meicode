@@ -19,6 +19,8 @@ export interface Guest {
   /** The host's files, as this window's `fs`. */
   fs: Fs
   awareness: Awareness
+  /** The shared text of an open document, for drawing cursors. */
+  textOf(path: string): { text: Y.Text; doc: Y.Doc } | null
   /** The editor made a model for this document: keep it and the host's text the same. */
   attach(path: string, model: TextModel): void
   /** The editor let go of the document. */
@@ -208,6 +210,7 @@ export function join(d: GuestDeps): Promise<Guest> {
       },
       fs,
       awareness,
+      textOf: (path) => docs.get(path) ?? null,
       attach(path, model) {
         const entry = docs.get(path)
         if (!entry || entry.unbind) return
