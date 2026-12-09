@@ -241,6 +241,13 @@ The flow is drawn on the node canvas and saved to `.meicode/workflow.json` (comm
 - **Not shared in v1:** search, language intelligence (completions, diagnostics), and debugging for guests. Those would need LSP and fs calls proxied over WebRTC.
 - **Never shared in v1:** terminals, AI keys, the AI panel, Notes and TODO.
 - **NAT traversal:** STUN plus Cloudflare's TURN service, since guests are on other networks (campus, hotspots) where STUN alone often fails. TURN only relays encrypted traffic, so "the server never sees code" still holds. The signaling Worker hands out short-lived TURN credentials.
+- **Built (decisions):**
+  - Yjs docs travel over WebRTC data channels in a **star around the host**; guests talk only to the host, who relays. Messages are JSON in 16 KiB parts with back-pressure. Custom text-to-Y.Text binding (no `y-monaco` / `y-webrtc`).
+  - The signaling WebSocket lives in the **main** process (CSP unchanged); WebRTC lives in the renderer. A pure `Room` (`src/shared/room.ts`) runs in both the Worker's Durable Object and the tests. The Worker hands out TURN credentials, or only STUN when its secrets are missing. The Worker is in `liveshare-worker/` and is deployed by the owner.
+  - Code is 8 characters (no 0/O/1/I). Limits: 8 guests, 4 waiting, name 40, signal 64 KiB, update 1 MiB, file 2 MiB. Settings `liveshare.server` (wss://, or ws:// on localhost) and `liveshare.name`.
+  - A guest joins in a new window with no folder and sees only Explorer and LiveShare. `.git` is hidden and refused; every other file, `.env` included, is readable by an approved guest (the approval says so). A guest's Save saves the host's whole document. Guests cannot create, rename, delete or move.
+  - Undo and redo in a shared file undo only your own typing (Yjs UndoManager). A dropped guest rejoins and is approved again. No fingerprint check.
+  - Not checked here: the Worker itself and TURN across real networks.
 
 ### M11 — Dev Containers
 - If a repo has `.devcontainer/devcontainer.json`, meicode offers "Reopen in Container". It uses the official Dev Containers CLI (`@devcontainers/cli`: `devcontainer up`, then `devcontainer exec`) against the owner's Docker Desktop.
