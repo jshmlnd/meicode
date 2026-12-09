@@ -5,6 +5,7 @@ import { closeActive, cycle, open, saveActive, split, togglePreview } from './ed
 import { formatActive } from './editor/format'
 import { installFile } from './extensions/ExtensionsView'
 import { DEBUG_COMMANDS } from './debug/actions'
+import { reopenInContainer, reopenLocally } from './container/actions'
 import { askForCode, leave, startSharing } from './liveshare/share'
 import { pickColorTheme, pickIconTheme } from './extensions/load'
 import { cancelClone, pickClone } from './github/clone'
@@ -54,6 +55,8 @@ export function registerDefaultCommands(): () => void {
     { id: 'liveshare.share', title: 'LiveShare: Share This Folder', run: () => void startSharing() },
     { id: 'liveshare.join', title: 'LiveShare: Join Session…', run: askForCode },
     { id: 'liveshare.stop', title: 'LiveShare: Stop Sharing or Leave', run: () => void leave() },
+    { id: 'container.reopen', title: 'Dev Containers: Reopen in Container', run: () => void reopenInContainer() },
+    { id: 'container.local', title: 'Dev Containers: Reopen Locally', run: () => void reopenLocally() },
     { id: 'view.debug', title: 'View: Show Run and Debug', keybinding: 'Ctrl+Shift+D', run: () => state().showSideView('debug') },
     { id: 'view.preview', title: 'View: Toggle Markdown Preview', run: togglePreview },
     { id: 'git.branch', title: 'Git: Switch or Create Branch…', run: () => void pickBranch() },

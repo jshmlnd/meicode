@@ -3,6 +3,8 @@ import { useChoice } from '../agent/models'
 import { countProblems, useProblems } from '../lsp/problems'
 import { toggleLanguages, useLanguages } from '../lsp/manager'
 import { pickBranch } from '../scm/git'
+import { reopenInContainer } from '../container/actions'
+import { useContainer } from '../container/state'
 import { useDebug } from '../debug/state'
 import { useShare } from '../liveshare/state'
 import { useStore } from '../store'
@@ -17,6 +19,7 @@ export function StatusBar() {
   const counted = `${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}`
   const completions = useChoice((s) => s.completionsOn)
   const share = useShare((s) => (s.role === 'host' ? `Sharing ${s.code}` : s.role === 'guest' ? (s.ended ? 'Session ended' : s.busy ? 'Joining…' : `Live with ${s.hostName}`) : null))
+  const dev = useContainer()
   const debugging = useDebug((s) => (s.status === 'off' ? null : `${s.name} (${s.status})`))
   return (
     <footer className="status-bar">
@@ -30,6 +33,11 @@ export function StatusBar() {
       {languages.seen && (
         <button title="Show Problems" onClick={() => useStore.getState().showPanel('problems')}>
           {counted}
+        </button>
+      )}
+      {(dev.inside || dev.config) && (
+        <button title={dev.inside ? 'Reopen Locally from the palette' : 'Reopen in Container'} disabled={dev.busy} onClick={() => void (dev.inside ? null : reopenInContainer())}>
+          {dev.busy ? 'Starting dev container…' : dev.inside ? `Dev Container: ${dev.inside}` : 'Reopen in Container'}
         </button>
       )}
       {share && (

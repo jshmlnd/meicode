@@ -1,8 +1,8 @@
 // Every process meicode starts is created here. In a dev container window each of them runs inside it.
 import { type ChildProcess, execFile, spawn as start } from 'node:child_process'
-import { lstatSync } from 'node:fs'
+import { existsSync, lstatSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { delimiter, isAbsolute, join } from 'node:path'
 import { type IPty, spawn } from '@lydell/node-pty'
 import { execCommand, type Inside, toInside } from '../shared/container'
 import type { WindowContext } from './windows'
@@ -182,7 +182,10 @@ export function spawnPty(
   const run = inside
     ? (() => {
         const c = execCommand(inside, opts.shell, [opts.args ?? []].flat(), { cwd: insideCwd(inside, opts.cwd), env: opts.env })
-        return viaNode(c.file, c.args)
+        // A terminal needs a console program: this app's own exe has none, so node from the path runs the CLI.
+        const node = (process.env['PATH'] ?? '').split(delimiter).filter(isAbsolute).map((d) => join(d, 'node.exe')).find((f) => existsSync(f))
+        if (!node) throw new Error('Install Node.js to open a terminal in a dev container.')
+        return { file: node, args: [c.file, ...c.args], env: {} as Record<string, string> }
       })()
     : { file: opts.shell, args: opts.args ?? [], env: opts.env }
   const pty = spawn(run.file, run.args, {
