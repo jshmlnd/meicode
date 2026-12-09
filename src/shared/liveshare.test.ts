@@ -7,6 +7,10 @@ const roundTrip = (text: string) => {
   return { out, parts: split(text).length }
 }
 
+test('a part longer than a part can be is refused', () => {
+  expect(() => new Joiner().push('x|0|1|' + 'y'.repeat(PART * 2))).toThrow('broken part')
+})
+
 test.each([['', 1], ['x'.repeat(PART), 1], ['x'.repeat(PART + 1), 2], ['x'.repeat(PART * 3), 3]])('a text of %#: parts and the text back', (text, parts) => {
   const r = roundTrip(text)
   expect(r.parts).toBe(parts)

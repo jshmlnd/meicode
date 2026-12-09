@@ -51,7 +51,7 @@ export class Joiner {
     const m = /^([0-9a-z]+)\|(\d+)\|(\d+)\|/.exec(part)
     if (!m) throw new Error('broken part')
     const [id, i, n] = [m[1]!, Number(m[2]), Number(m[3])]
-    if (n < 1 || n > MAX_PARTS || i >= n) throw new Error('broken part')
+    if (n < 1 || n > MAX_PARTS || i >= n || part.length > PART + 64) throw new Error('broken part')
     let entry = this.open.get(id)
     if (!entry) {
       if (this.open.size >= MAX_OPEN) throw new Error('too many unfinished messages')

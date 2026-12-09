@@ -18,6 +18,8 @@ export interface Person { id: string; name: string; color: number }
 export interface HostDeps {
   signaling: Signaling
   fs: Pick<MeicodeApi['fs'], 'read' | 'readDir' | 'onEvent'>
+  /** Throws when the path leads out of the folder or into .git behind a link. */
+  check(path: string): Promise<void>
   models: Models
   accept(ice: unknown[], send: (data: unknown) => void): Peer
   approve(name: string): Promise<boolean>
@@ -128,6 +130,7 @@ export function startHost(d: HostDeps): Host {
         const { id, path } = m
         if (!allowed(path) || (path !== '' && !g.offered.has(path))) return reply({ t: 'dirs', id, entries: { error: 'Not allowed.' } })
         try {
+          await d.check(path).catch(() => Promise.reject(new Error('Not allowed.')))
           const entries: DirEntry[] = (await d.fs.readDir(path)).filter((e) => e.name.toLowerCase() !== '.git')
           entries.forEach((e) => g.offered.add(e.path))
           reply({ t: 'dirs', id, entries })
@@ -140,12 +143,22 @@ export function startHost(d: HostDeps): Host {
         const { id, path } = m
         if (!allowed(path) || !g.offered.has(path)) return reply({ t: 'opened', id, content: { error: 'Not allowed.' } })
         try {
+          await d.check(path).catch(() => Promise.reject(new Error('Not allowed.')))
           const file = await d.fs.read(path)
           if (file.kind !== 'text') return reply({ t: 'opened', id, content: file })
           if (file.text.length > MAX_FILE) return reply({ t: 'opened', id, content: { kind: 'tooLarge', size: file.text.length } })
           const shared = await share(path)
           if (typeof shared === 'string') return reply({ t: 'opened', id, content: shared === 'binary' ? { kind: 'binary' } : { kind: 'tooLarge', size: 0 } })
-          if (guests.get(g.id) !== g) return d.models.drop(path)
+          if (guests.get(g.id) !== g) {
+            // Nobody else has it: let go, or the text stays bound to a model that may be disposed.
+            if (!shared.users.size) {
+              shared.unbind()
+              shared.doc.destroy()
+              docs.delete(path)
+              d.models.drop(path)
+            }
+            return
+          }
           shared.users.add(g.id)
           g.open.add(path)
           reply({ t: 'opened', id, content: { kind: 'text', text: shared.model.getValue(), eol: file.eol, bom: file.bom, stamp: file.stamp } })

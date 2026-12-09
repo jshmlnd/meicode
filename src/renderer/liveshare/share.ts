@@ -92,6 +92,7 @@ export async function startSharing(): Promise<void> {
     host = startHost({
       signaling,
       fs: api().fs,
+      check: api().liveshare.check,
       models: hostModels,
       accept,
       approve: async (who) =>

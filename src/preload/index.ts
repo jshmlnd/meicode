@@ -174,6 +174,7 @@ const api: MeicodeApi = {
     join: call('liveshare:join'),
     send: (message) => ipcRenderer.send('liveshare:send', message),
     stop: call('liveshare:stop'),
+    check: call('liveshare:check'),
     onMessage: on('liveshare:message')
   },
   pty: {

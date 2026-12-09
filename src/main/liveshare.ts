@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto'
 import { ipcMain } from 'electron'
 import { newCode } from '../shared/room'
 import { handle } from './ipc'
+import { agentPath } from './paths'
 import { contextFor, createWindow, send, type WindowContext } from './windows'
 
 const SETUP = 'Set "liveshare.server" in settings to the wss:// address of your LiveShare server.'
@@ -84,5 +85,10 @@ export function registerLiveshareIpc(settings: { server: () => string | null; na
     createWindow(null, { code })
   })
   handle('liveshare:stop', stop)
+  // A guest may only reach what is really inside the folder: no link leads out, and .git is closed.
+  handle('liveshare:check', (ctx, path: string) => {
+    if (!ctx.root) throw new Error('No folder is open.')
+    agentPath(ctx.root, path)
+  })
   ipcMain.on('liveshare:send', (e, message: unknown) => links.get(contextFor(e.sender))?.send(message))
 }

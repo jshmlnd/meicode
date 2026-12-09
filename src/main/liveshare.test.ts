@@ -121,3 +121,20 @@ test('a server that goes away is reported', async () => {
   await own.close()
   await expect.poll(() => types(host)).toContain('closed')
 })
+
+test('check refuses a link that leads out of the folder, and .git, and passes plain paths', async () => {
+  const { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const outside = mkdtempSync(join(tmpdir(), 'ls-out-'))
+  writeFileSync(join(outside, 'secret.txt'), 's')
+  const root = mkdtempSync(join(tmpdir(), 'ls-root-'))
+  mkdirSync(join(root, 'src'))
+  symlinkSync(outside, join(root, 'docs'), 'junction')
+  const ctx = { ...make(), root } as WindowContext
+  await expect(call('liveshare:check', ctx, 'src')).resolves.toBeUndefined()
+  await expect(call('liveshare:check', ctx, 'docs')).rejects.toThrow()
+  await expect(call('liveshare:check', ctx, 'docs/secret.txt')).rejects.toThrow()
+  await expect(call('liveshare:check', ctx, '.git/config')).rejects.toThrow()
+  await expect(call('liveshare:check', ctx, '')).resolves.toBeUndefined()
+})

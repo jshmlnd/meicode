@@ -214,6 +214,7 @@ export interface MeicodeApi {
     join(code: string): Promise<void>             // a new window for it
     send(message: unknown): void                  // to the signaling room
     stop(): Promise<void>
+    check(path: string): Promise<void>            // rejects when the path leads out of the folder or into .git
     onMessage(cb: (message: unknown) => void): Unsubscribe // from the room, plus {type:'closed'} when the connection was lost
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void

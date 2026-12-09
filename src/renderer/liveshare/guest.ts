@@ -187,7 +187,9 @@ export function join(d: GuestDeps): Promise<Guest> {
         if (!docs.has(path)) throw new Error('That file is not open.')
         const { result } = await request<Extract<Msg, { t: 'saved' }>>({ t: 'save', path })
         if ('error' in result) throw new Error(result.error)
-        return result
+        // Yjs is the truth here; keeping the stamp the file was opened with means a window focus never reloads over it.
+        const content = await opened.get(path)
+        return 'stamp' in result ? { stamp: content?.kind === 'text' ? content.stamp : '' } : result
       },
       async readDir(path): Promise<DirEntry[]> {
         const { entries } = await request<Extract<Msg, { t: 'dirs' }>>({ t: 'dir', path })

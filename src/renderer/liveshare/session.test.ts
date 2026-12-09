@@ -6,7 +6,7 @@ import { fakeFs, fakeModels, FakeModel, hub, pair, peerOf } from './testing'
 
 const FILES = { 'a.txt': 'hello\nworld', 'src/b.ts': 'let b = 1', '.git/config': 'secret', 'big.txt': 'x'.repeat(MAX_FILE + 1) }
 
-function setup(files: Record<string, string> = { ...FILES }, host: { approve?: (name: string) => Promise<boolean>; timeouts?: { approve?: number; connect?: number }; neverConnect?: boolean } = {}) {
+function setup(files: Record<string, string> = { ...FILES }, host: { approve?: (name: string) => Promise<boolean>; timeouts?: { approve?: number; connect?: number }; neverConnect?: boolean; check?: (path: string) => Promise<void> } = {}) {
   const net = hub()
   const fs = fakeFs(files)
   const models = fakeModels(files)
@@ -17,6 +17,7 @@ function setup(files: Record<string, string> = { ...FILES }, host: { approve?: (
     signaling: net.host(),
     fs,
     models,
+    check: host.check ?? (async () => undefined),
     approve,
     name: 'Host',
     folder: 'proj',
@@ -262,8 +263,16 @@ describe('saving', () => {
 
   test('a guest saves through the host', async () => {
     const { s, g } = await opened()
-    expect(await g.fs.write('a.txt', 'ignored', '\n', false)).toEqual({ stamp: '' })
+    const before = await g.fs.read('a.txt')
+    expect(await g.fs.write('a.txt', 'ignored', '\n', false)).toEqual({ stamp: before.kind === 'text' ? before.stamp : 'x' })
     expect(s.models.saves).toEqual(['a.txt'])
+  })
+
+  test('after a save, reading the file again still says what it said at the start, so nothing reloads', async () => {
+    const { g } = await opened()
+    const before = await g.fs.read('a.txt')
+    const saved = await g.fs.write('a.txt', '', '\n', false)
+    expect('stamp' in saved && before.kind === 'text' && saved.stamp === before.stamp).toBe(true)
   })
 
   test('a conflict and a failure are reported the way the host sees them', async () => {
@@ -277,6 +286,34 @@ describe('saving', () => {
   test('a file that is not open cannot be saved', async () => {
     const { g } = await opened()
     await expect(g.fs.write('src/b.ts', '', '\n', false)).rejects.toThrow('not open')
+  })
+})
+
+describe('links and leaving early', () => {
+  test('a folder or file the host says leads out of the folder is not served', async () => {
+    const s = setup({ 'a.txt': 'x', 'link/x.txt': 's', 'ln.txt': 'y' }, { check: async (p) => { if (p === 'link' || p.startsWith('link/') || p === 'ln.txt') throw new Error('outside') } })
+    const g = await s.guest()
+    await listing(g)
+    await expect(g.fs.readDir('link')).rejects.toThrow('Not allowed')
+    await expect(g.fs.read('ln.txt')).rejects.toThrow('Not allowed')
+    expect((await g.fs.read('a.txt')).kind).toBe('text')
+  })
+
+  test('a guest leaving while its file loads leaves no shared text behind', async () => {
+    const s = setup()
+    const g = await s.guest()
+    await listing(g)
+    const load = s.models.get.getMockImplementation()!
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    s.models.get.mockImplementationOnce(async (p: string) => (await gate, load(p)))
+    const reading = g.fs.read('a.txt').catch(() => undefined)
+    await new Promise((r) => setTimeout(r, 20))
+    g.leave()
+    release()
+    await reading
+    await new Promise((r) => setTimeout(r, 20))
+    expect(s.host.textOf('a.txt')).toBeNull()
   })
 })
 
