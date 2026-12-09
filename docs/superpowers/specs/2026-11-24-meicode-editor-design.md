@@ -254,6 +254,7 @@ The flow is drawn on the node canvas and saved to `.meicode/workflow.json` (comm
 - In a container window, the spawn function runs every process inside the container. Paths are translated between the Windows path and the container's workspace path (for example `/workspaces/<name>`), including file URIs that language servers and debug adapters send.
 - Language servers, formatters and debug adapters must be installed inside the container (via the devcontainer's features or Dockerfile). meicode does not install them.
 - Out of scope: Docker Compose multi-container setups beyond what the CLI handles, and running meicode's own UI inside the container.
+- As built (M11): the CLI is the owner's own global `@devcontainers/cli` (found on the PATH beside `devcontainer.cmd`, run with node; it is not bundled). The offer is a status-bar button and the palette commands "Dev Containers: Reopen in Container / Reopen Locally". Debugging in a container is Python only; JavaScript says it is not available yet. A terminal and a workflow step in a container run through the CLI with `node` from the PATH. Closing a window ends the CLI processes on Windows; programs inside the container may keep running, and containers are never stopped.
 
 ## 7. Decisions made by the designer (not discussed with the owner)
 
