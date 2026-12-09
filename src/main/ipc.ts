@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { userInfo } from 'node:os'
 import { join } from 'node:path'
 import { app, ipcMain, shell } from 'electron'
 import type { Eol, Settings } from '../shared/api'
@@ -12,6 +13,7 @@ import { registerFormatIpc } from './formatters'
 import { Git } from './git'
 import { noteRename, noteVersion, registerHistoryIpc } from './history'
 import { registerGitHubIpc } from './github'
+import { registerLiveshareIpc } from './liveshare'
 import { registerLspIpc } from './lsp'
 import { registerNotesIpc } from './notes'
 import { log } from './output'
@@ -126,6 +128,10 @@ export function registerIpc(): void {
   registerReviewIpc()
   registerHistoryIpc()
   registerDebugIpc(() => currentSettings()['debug.jsDebugPath'])
+  registerLiveshareIpc({
+    server: () => currentSettings()['liveshare.server'],
+    name: () => currentSettings()['liveshare.name'] ?? userInfo().username
+  })
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)

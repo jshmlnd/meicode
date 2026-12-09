@@ -12,7 +12,9 @@ export const DEFAULT_SETTINGS: Settings = {
   'workbench.colorTheme': null,
   'workbench.iconTheme': null,
   'github.clientId': null,
-  'debug.jsDebugPath': null
+  'debug.jsDebugPath': null,
+  'liveshare.server': null,
+  'liveshare.name': null
 }
 
 const positive = (v: unknown) => typeof v === 'number' && v > 0
@@ -26,6 +28,8 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   'workbench.iconTheme': textOrNull,
   'github.clientId': textOrNull,
   'debug.jsDebugPath': textOrNull,
+  'liveshare.server': textOrNull,
+  'liveshare.name': textOrNull,
   'git.blame.inline': (v) => typeof v === 'boolean',
   'editor.formatOnSave': (v) => typeof v === 'boolean',
   'ai.ollama.url': (v) => typeof v === 'string' && /^https?:\/\/[^/]/.test(v) && URL.canParse(v)

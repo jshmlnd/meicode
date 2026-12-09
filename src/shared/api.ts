@@ -30,6 +30,8 @@ export interface Settings {
   'workbench.iconTheme': string | null
   'github.clientId': string | null // of the owner's OAuth App; not a secret
   'debug.jsDebugPath': string | null // js-debug's src/dapDebugServer.js
+  'liveshare.server': string | null  // the owner's signaling Worker: wss://…
+  'liveshare.name': string | null    // shown to others; null = the Windows user name
 }
 export interface SearchMatch { path: string; line: number; column: number; preview: string } // 1-based
 export type StatusCode = '.' | 'M' | 'A' | 'D' | 'R' | 'C' | 'U' | '?'
@@ -204,6 +206,15 @@ export interface MeicodeApi {
     onMessage(cb: (session: number, message: unknown) => void): Unsubscribe
     onEnd(cb: (run: number, why: string) => void): Unsubscribe // the adapter ended by itself
     onLog(cb: (run: number, text: string) => void): Unsubscribe
+  }
+  liveshare: {
+    state(): Promise<{ server: string | null; name: string; join: string | null }> // join: the code this window was opened to join
+    share(): Promise<string>                      // the code; rejects with the reason
+    open(code: string): Promise<void>             // this window as a guest
+    join(code: string): Promise<void>             // a new window for it
+    send(message: unknown): void                  // to the signaling room
+    stop(): Promise<void>
+    onMessage(cb: (message: unknown) => void): Unsubscribe // from the room, plus {type:'closed'} when the connection was lost
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

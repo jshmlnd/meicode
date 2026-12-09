@@ -9,6 +9,8 @@ export interface WindowContext {
   win: BrowserWindow
   root: string | null
   disposers: (() => void)[]
+  /** The LiveShare code this window was opened to join. */
+  join?: { code: string }
 }
 
 /** Test runs stay off the screen, at full speed. */
@@ -22,7 +24,7 @@ export const onRecentChanged = (cb: () => void) => void (recentChanged = cb)
 
 const stateFile = () => join(app.getPath('userData'), 'state.json')
 
-export function createWindow(folder: string | null): WindowContext {
+export function createWindow(folder: string | null, joining?: { code: string }): WindowContext {
   const win = new BrowserWindow({
     title: 'meicode',
     width: 1280,
@@ -37,7 +39,7 @@ export function createWindow(folder: string | null): WindowContext {
       offscreen: hidden
     }
   })
-  const ctx: WindowContext = { win, root: null, disposers: [] }
+  const ctx: WindowContext = { win, root: null, disposers: [], join: joining }
   contexts.set(win.webContents, ctx)
   const contents = win.webContents
 

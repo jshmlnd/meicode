@@ -22,7 +22,9 @@ test('missing file gives the defaults', () => {
     'workbench.colorTheme': null,
     'workbench.iconTheme': null,
     'github.clientId': null,
-    'debug.jsDebugPath': null
+    'debug.jsDebugPath': null,
+    'liveshare.server': null,
+    'liveshare.name': null
   })
 })
 
@@ -47,7 +49,9 @@ test.each([
   '{"workbench.colorTheme": 5}',
   '{"workbench.iconTheme": {}}',
   '{"github.clientId": 5}',
-  '{"debug.jsDebugPath": 5}'
+  '{"debug.jsDebugPath": 5}',
+  '{"liveshare.server": 5}',
+  '{"liveshare.name": false}'
 ])('wrongly typed %s falls back to the default', (text) => {
   expect(loadSettings(file(text))).toEqual(DEFAULT_SETTINGS)
 })
