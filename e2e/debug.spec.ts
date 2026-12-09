@@ -24,11 +24,16 @@ async function start(files: Record<string, string>, settings: object = {}) {
   const pids = () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((e) => e.start) : []) as { start: number }[]
   return { repo, profile, app, page, heard, pids }
 }
-async function answer(app: ElectronApplication, response: number) {
-  await app.evaluate(({ dialog }, response) => {
+/** `ms`: how long the person takes. */
+async function answer(app: ElectronApplication, response: number, ms = 0) {
+  await app.evaluate(({ dialog }, [response, ms]) => {
     const said: string[] = ((globalThis as { said?: string[] }).said ??= [])
-    dialog.showMessageBox = (async (_w: unknown, o: { message: string }) => (said.push(o.message), { response })) as never
-  }, response)
+    dialog.showMessageBox = (async (_w: unknown, o: { message: string }) => {
+      said.push(o.message)
+      await new Promise((r) => setTimeout(r, ms))
+      return { response }
+    }) as never
+  }, [response, ms] as const)
   return () => app.evaluate(() => (globalThis as { said?: string[] }).said ?? [])
 }
 async function openFile(page: Page, name: string) {
@@ -64,7 +69,7 @@ test('without launch.json: a breakpoint, variables, stepping, watch, console and
   await page.keyboard.press('F5')
   await page.waitForTimeout(500)
   expect(heard('initialize')).toHaveLength(0)
-  const said = await answer(app, 0)
+  const said = await answer(app, 0, 700)
 
   await margin(page, 6)
   await expect(page.locator('.code-view:not([hidden]) .breakpoint.bp')).toHaveCount(1)
@@ -75,8 +80,12 @@ test('without launch.json: a breakpoint, variables, stepping, watch, console and
   await page.keyboard.press('Control+Shift+D')
   await expect(view(page)).toContainText('Debug a.js')
   await page.keyboard.press('F5')
+  await page.keyboard.press('F5')
 
   await expect(bar(page).getByRole('button', { name: 'Continue' })).toBeEnabled()
+  // One from the cancelled start above, one for the two F5 just pressed.
+  expect((await said()).filter((q) => q.includes('Trust'))).toHaveLength(2)
+  expect(heard('launch').filter((l) => !l.arguments.__pendingTargetId)).toHaveLength(1)
   expect((await said()).at(-1)).toContain('Trust this folder?')
   expect(heard('launch')[0]!.arguments).toMatchObject({ type: 'pwa-node', program: expect.stringMatching(/a\.js$/), console: 'internalConsole', outputCapture: 'std' })
   await expect.poll(() => arrowAt(page)).toBe(6)

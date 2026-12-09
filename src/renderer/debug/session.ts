@@ -31,7 +31,7 @@ interface Run {
 let run: Run | null = null
 /** Also those of a run that is ending: its answers still come. */
 const connections = new Map<number, Dap>()
-let last: Launch | null = null
+let last: { launch: Launch; file: string | null } | null = null
 /** Goes up when what is shown is no longer true, so that late answers are dropped. */
 let epoch = 0
 
@@ -382,7 +382,7 @@ export async function stopDebug(): Promise<void> {
 
 export async function startDebug(launch: Launch, file: string | null = null): Promise<void> {
   await stopDebug()
-  last = launch
+  last = { launch, file }
   const mine: Run = { id: null, root: '', attached: launch.request === 'attach', sessions: new Map() }
   run = mine
   set({ ...OFF, ...nothingShown(), status: 'starting', name: launch.name, error: null })
@@ -409,8 +409,9 @@ export async function startDebug(launch: Launch, file: string | null = null): Pr
   }
 }
 
-export async function restartDebug(file: string | null = null): Promise<void> {
-  if (last) await startDebug(last, file)
+/** The same file again, whichever tab a stop has brought to the front. */
+export async function restartDebug(): Promise<void> {
+  if (last) await startDebug(last.launch, last.file)
 }
 
 export function connectDebug(): () => void {

@@ -127,8 +127,12 @@ export async function startAdapter(o: StartOptions, hooks: Hooks, ms = 15_000): 
   const child = spawnServer(node, [o.jsDebugPath, pipe], o.root)
   const run = new AdapterRun(child, pipe, { ...hooks, end: (why) => failed(why) })
   let failed = (why: string): void => hooks.end(why)
+  // Why it failed: the window has no run yet to show the adapter's errors under.
+  let errors = ''
+  child.stderr!.on('data', (chunk: Buffer) => (errors = (errors + chunk.toString()).slice(-1000)))
   await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('The debug adapter did not start in time.')), ms)
+    const refuse = (why: string) => reject(new Error([why, errors.trim()].filter(Boolean).join('\n')))
+    const timer = setTimeout(() => refuse('The debug adapter did not start in time.'), ms)
     let said = ''
     const settle = () => {
       clearTimeout(timer)
@@ -136,7 +140,8 @@ export async function startAdapter(o: StartOptions, hooks: Hooks, ms = 15_000): 
     }
     failed = (why) => {
       settle()
-      reject(new Error(why))
+      // What it wrote last can arrive after it ended.
+      setTimeout(() => refuse(why), 50)
     }
     child.stdout!.on('data', (chunk: Buffer) => {
       said = (said + chunk.toString()).slice(-1000)
@@ -161,6 +166,8 @@ export function terminalCommand(args: string[], path: string): { shell: string; 
 
 /** One run in a window. */
 const runs = new Map<WindowContext, { id: number; run: AdapterRun }>()
+/** The newest start of a window whose adapter is not up yet. */
+const starting = new Map<WindowContext, number>()
 let nextRun = 1
 
 /** `why`: told to the window, when it did not ask for this itself. */
@@ -168,6 +175,7 @@ export function stopDebugging(ctx: WindowContext, why?: string): void {
   const found = runs.get(ctx)
   found?.run.stop()
   runs.delete(ctx)
+  starting.delete(ctx)
   if (found && why) send(ctx, 'debug:end', found.id, why)
 }
 
@@ -186,6 +194,9 @@ export function registerDebugIpc(jsDebugPath: () => string | null): void {
     if (!(await isTrusted(ctx))) return 'untrusted'
     stopDebugging(ctx)
     const id = nextRun++
+    starting.set(ctx, id)
+    // Before the wait: the window may close while the adapter starts.
+    ctx.disposers.push(() => stopDebugging(ctx))
     const options = { adapter, root, path: process.env['PATH'] ?? '', jsDebugPath: jsDebugPath(), python }
     const result = await startAdapter(options, {
       message: (session, m) => send(ctx, 'debug:message', session, m),
@@ -196,8 +207,12 @@ export function registerDebugIpc(jsDebugPath: () => string | null): void {
       log: (text) => send(ctx, 'debug:log', id, text)
     })
     if ('missing' in result) return result
+    if (starting.get(ctx) !== id) {
+      result.run.stop()
+      throw new Error('The debugger was stopped.')
+    }
+    starting.delete(ctx)
     runs.set(ctx, { id, run: result.run })
-    ctx.disposers.push(() => stopDebugging(ctx))
     return { run: id, session: result.session }
   })
   handle('debug:connect', (ctx, id: number) => own(ctx, id).connect())

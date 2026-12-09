@@ -153,7 +153,7 @@ kbd { font: inherit; color: var(--fg-muted); }
 .debug-start, .debug-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 12px; }
 .debug-start select, .debug-start span { flex: 1; min-width: 0; }
 .debug-toolbar button { border: 1px solid var(--border); }
-.debug-note { margin: 0; padding: 2px 12px; overflow-wrap: anywhere; }
+.debug-note { margin: 0; padding: 2px 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .debug-section summary { padding: 4px 8px; font-weight: 600; cursor: pointer; }
 .debug-section form, .debug-section .link, .debug-check { padding: 0 12px; }
 .debug-section form input { width: 100%; }

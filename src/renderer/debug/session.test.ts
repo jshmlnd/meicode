@@ -295,3 +295,15 @@ test('the exception filters stay to be ticked after a run', async () => {
   await stopDebug()
   expect(useDebug.getState().filters.map((f) => f.filter)).toEqual(['uncaught', 'all'])
 })
+
+test('restart debugs the file the run was started with', async () => {
+  const starting = startDebug(launch, 'a.js')
+  await vi.waitFor(() => expect(commands(1)).toContain('launch'))
+  event(1, 'initialized')
+  await starting
+  const again = restartDebug()
+  await vi.waitFor(() => expect(commands(2)).toContain('launch'))
+  event(2, 'initialized')
+  await again
+  expect(api.resolve.mock.calls.at(-1)).toEqual([launch, 'a.js'])
+})

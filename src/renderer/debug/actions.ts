@@ -38,11 +38,16 @@ export function chosen(): Launch | null {
   return launches.find((l) => l.name === selected) ?? (file ? defaultLaunch(file) : null)
 }
 
+let asking = false
+
 export async function start(again = false): Promise<void> {
+  // A second F5 while the first is still asking or saving.
+  if (asking) return
   const launch = chosen()
   if (!useStore.getState().root) return void toast('Open a folder first.')
   if (!again && !launch) return void toast('Open a JavaScript, TypeScript or Python file, or add .vscode/launch.json.')
   const { workspace, lsp } = window.meicode
+  asking = true
   try {
     if ((await lsp.trusted()) !== true) {
       const question = "Debugging runs this folder's code. Trust this folder?"
@@ -56,10 +61,13 @@ export async function start(again = false): Promise<void> {
     for (const doc of dirtyKeys().filter((d) => !d.startsWith(':'))) await saveDoc(doc)
     useStore.getState().showSideView('debug')
     useStore.getState().showPanel('debug')
-    if (again) await restartDebug(activeFile())
+    asking = false
+    if (again) await restartDebug()
     else await startDebug(launch!, activeFile())
   } catch (e) {
     toast('Could not start debugging', { description: errorText(e) })
+  } finally {
+    asking = false
   }
 }
 
@@ -77,11 +85,12 @@ function atCursor(run: (path: string, line: number) => void): void {
 }
 
 const running = () => useDebug.getState().status !== 'off'
+const started = () => running() && useDebug.getState().status !== 'starting'
 
 export const DEBUG_COMMANDS = [
   { id: 'debug.start', title: 'Debug: Start or Continue', keybinding: 'F5', run: startOrContinue },
   { id: 'debug.stop', title: 'Debug: Stop', keybinding: 'Shift+F5', when: running, run: () => void stopDebug() },
-  { id: 'debug.restart', title: 'Debug: Restart', keybinding: 'Ctrl+Shift+F5', when: running, run: () => void start(true) },
+  { id: 'debug.restart', title: 'Debug: Restart', keybinding: 'Ctrl+Shift+F5', when: started, run: () => void start(true) },
   { id: 'debug.pause', title: 'Debug: Pause', keybinding: 'F6', when: running, run: pause },
   { id: 'debug.over', title: 'Debug: Step Over', keybinding: 'F10', when: running, run: () => step('over') },
   { id: 'debug.into', title: 'Debug: Step Into', keybinding: 'F11', when: running, run: () => step('in') },

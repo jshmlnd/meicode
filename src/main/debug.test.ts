@@ -70,8 +70,7 @@ test('an adapter that exits, talks nonsense or never listens', async () => {
     writeFileSync(file, body)
     return file
   }
-  await expect(s.start({ jsDebugPath: script('process.stderr.write("broken here"); process.exit(1)') })).rejects.toThrow('The debug adapter ended.')
-  expect(s.logged.join()).toContain('broken here')
+  await expect(s.start({ jsDebugPath: script('process.stderr.write("broken here"); process.exit(1)') })).rejects.toThrow(/The debug adapter ended\.[\s\S]*broken here/)
   await expect(s.start({ jsDebugPath: script('console.log("hello"); setInterval(() => {}, 1000)') }, 700)).rejects.toThrow('did not start in time')
   // A python adapter that talks rubbish.
   writeFileSync(join(s.dir, 'rubbish.cmd'), `@if "%~1"=="-c" exit /b 0\r\n@node "${script('console.log("x".repeat(100000)); setInterval(() => {}, 1000)')}"\r\n`)

@@ -116,7 +116,9 @@ test('real js-debug and debugpy', async () => {
 
   // An uncaught exception. js-debug leaves the box off, so it is ticked during a first run.
   await run(page, 'loop js')
-  await group(page, 'Breakpoints').getByRole('checkbox', { name: 'Uncaught Exceptions' }).check()
+  // The last adapter's boxes stay until this one has told its own.
+  await expect(group(page, 'Breakpoints').getByRole('checkbox', { name: 'Caught Exceptions', exact: true })).toBeVisible()
+  await group(page, 'Breakpoints').getByRole('checkbox', { name: 'Uncaught Exceptions', exact: true }).check()
   await bar(page).getByRole('button', { name: 'Stop' }).click()
   for (const [name, file] of [['throw js', 'throw.js'], ['throw py', 'throw.py']] as const) {
     await run(page, name)
