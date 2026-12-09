@@ -11,7 +11,8 @@ export const DEFAULT_SETTINGS: Settings = {
   'editor.formatOnSave': false,
   'workbench.colorTheme': null,
   'workbench.iconTheme': null,
-  'github.clientId': null
+  'github.clientId': null,
+  'debug.jsDebugPath': null
 }
 
 const positive = (v: unknown) => typeof v === 'number' && v > 0
@@ -24,6 +25,7 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   'workbench.colorTheme': textOrNull,
   'workbench.iconTheme': textOrNull,
   'github.clientId': textOrNull,
+  'debug.jsDebugPath': textOrNull,
   'git.blame.inline': (v) => typeof v === 'boolean',
   'editor.formatOnSave': (v) => typeof v === 'boolean',
   'ai.ollama.url': (v) => typeof v === 'string' && /^https?:\/\/[^/]/.test(v) && URL.canParse(v)

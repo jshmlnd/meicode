@@ -28,6 +28,7 @@ export interface Settings {
   'workbench.colorTheme': string | null
   'workbench.iconTheme': string | null
   'github.clientId': string | null // of the owner's OAuth App; not a secret
+  'debug.jsDebugPath': string | null // js-debug's src/dapDebugServer.js
 }
 export interface SearchMatch { path: string; line: number; column: number; preview: string } // 1-based
 export type StatusCode = '.' | 'M' | 'A' | 'D' | 'R' | 'C' | 'U' | '?'

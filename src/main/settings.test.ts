@@ -21,7 +21,8 @@ test('missing file gives the defaults', () => {
     'editor.formatOnSave': false,
     'workbench.colorTheme': null,
     'workbench.iconTheme': null,
-    'github.clientId': null
+    'github.clientId': null,
+    'debug.jsDebugPath': null
   })
 })
 
@@ -45,7 +46,8 @@ test.each([
   '{"editor.formatOnSave": 1}',
   '{"workbench.colorTheme": 5}',
   '{"workbench.iconTheme": {}}',
-  '{"github.clientId": 5}'
+  '{"github.clientId": 5}',
+  '{"debug.jsDebugPath": 5}'
 ])('wrongly typed %s falls back to the default', (text) => {
   expect(loadSettings(file(text))).toEqual(DEFAULT_SETTINGS)
 })
