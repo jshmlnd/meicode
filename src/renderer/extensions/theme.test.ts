@@ -125,7 +125,7 @@ test('terminal colors', () => {
   expect(terminalColors(theme({ 'terminal.ansiRed': '#ff0000', 'terminal.ansiBrightBlue': '#0000ff', 'terminal.background': '#010203', 'terminal.foreground': '#eeeeee', 'terminalCursor.foreground': '#00ff00', 'terminal.selectionBackground': '#ffffff40' }))).toMatchObject({
     background: '#010203', foreground: '#eeeeee', cursor: '#00ff00', selectionBackground: '#ffffff40', red: '#ff0000', brightBlue: '#0000ff'
   })
-  expect(terminalColors(null)).toEqual({ background: '#1e1c1e', foreground: '#cccccc', cursor: '#ff2990' })
+  expect(terminalColors(null)).toEqual({ background: '#1e1c1e', foreground: '#ddd6cc', cursor: '#ff2990' })
   const light = terminalColors(theme({}, 'light'))
   expect(light.background).toBe('#ffffff')
   for (const name of ['foreground', 'yellow', 'white', 'brightWhite', 'brightYellow', 'green'] as const) expect(contrast(light[name]!, '#ffffff'), name).toBeGreaterThan(2)

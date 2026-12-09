@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T00:00:00Z",
+  "title": "Design System: meicode",
+  "extensions": {
+    "colorMeta": {
+      "accent-pink": { "role": "primary", "displayName": "Conductor's Pink", "canonical": "#ff2990", "tonalRamp": ["#3d0a24", "#6b1140", "#99185c", "#cc2078", "#ff2990", "#ff5aab", "#ff8fc6", "#ffc4e2"] },
+      "desk": { "role": "neutral", "displayName": "Desk", "canonical": "color-mix(in srgb, var(--bg) 60%, black)", "tonalRamp": ["#0a090a", "#121012", "#1e1c1e", "#262226", "#302b30", "#3b353b", "#a39b94", "#ddd6cc"] },
+      "leaf-editor": { "role": "neutral", "displayName": "Editor Leaf", "canonical": "#1e1c1e", "tonalRamp": ["#0a090a", "#121012", "#1e1c1e", "#262226", "#302b30", "#3b353b", "#5a535a", "#a39b94"] },
+      "ink": { "role": "neutral", "displayName": "Ivory Ink", "canonical": "#ddd6cc", "tonalRamp": ["#4a443f", "#6e6760", "#a39b94", "#bdb6ad", "#ddd6cc", "#eee8df", "#fbf7f0", "#ffffff"] }
+    },
+    "typographyMeta": {
+      "ui": { "displayName": "UI", "purpose": "All interface text; Libre Franklin with tabular numerals." },
+      "pane-title": { "displayName": "Pane Title", "purpose": "Spectral italic tempo markings over each pane; nothing else uses it." },
+      "label": { "displayName": "Label", "purpose": "Panel tabs, status bar, small meta." },
+      "prose-heading": { "displayName": "Prose Heading", "purpose": "Markdown preview headings only." },
+      "code": { "displayName": "Code", "purpose": "Logs, search matches, command inputs." }
+    },
+    "shadows": [
+      { "name": "menu", "value": "0 2px 4px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.5)", "purpose": "Context menus floating over the desk." },
+      { "name": "palette", "value": "0 2px 4px rgb(0 0 0 / 0.3), 0 24px 64px rgb(0 0 0 / 0.55)", "purpose": "Command palette." }
+    ],
+    "motion": [
+      { "name": "ease", "value": "cubic-bezier(0.2, 0.7, 0.2, 1)", "purpose": "The one easing for hover, fade, lift and pencil draw." },
+      { "name": "hover", "value": "150ms", "purpose": "Background, color and border transitions." },
+      { "name": "draw", "value": "240ms", "purpose": "Pencil stroke drawing in on the active mark." },
+      { "name": "menu-fade", "value": "120ms", "purpose": "Menu appearance." },
+      { "name": "palette-lift", "value": "160ms", "purpose": "Palette appearance." }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one filled action; pink with dark ink.",
+      "html": "<button class=\"ds-btn-primary\">Commit</button>",
+      "css": ".ds-btn-primary { background: #ff2990; color: #1e1c1e; padding: 5px 12px; font: 500 13px 'Libre Franklin', system-ui, sans-serif; border: 0; border-radius: 6px; cursor: pointer; transition: background-color .15s cubic-bezier(.2,.7,.2,1); } .ds-btn-primary:hover { background: #ff5aab; } .ds-btn-primary:focus-visible { outline: 2px solid #ff2990; outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Default toolbar and row button; fills on hover.",
+      "html": "<button class=\"ds-btn-ghost\">Refresh</button>",
+      "css": ".ds-btn-ghost { background: none; color: #ddd6cc; padding: 2px 6px; font: 13px 'Libre Franklin', system-ui, sans-serif; border: 0; border-radius: 6px; cursor: pointer; transition: background-color .15s cubic-bezier(.2,.7,.2,1); } .ds-btn-ghost:hover { background: #2f2a2f; } .ds-btn-ghost:focus-visible { outline: 2px solid #ff2990; outline-offset: -2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Recessed field with staff-line border.",
+      "html": "<input class=\"ds-input\" placeholder=\"Search\">",
+      "css": ".ds-input { background: #1a181a; color: #ddd6cc; border: 1px solid #3b363b; border-radius: 6px; padding: 3px 8px; font: 13px 'Libre Franklin', system-ui, sans-serif; transition: border-color .15s cubic-bezier(.2,.7,.2,1); } .ds-input::placeholder { color: #a39b94; opacity: .8; } .ds-input:hover { border-color: #6a6368; } .ds-input:focus-visible { outline: 2px solid #ff2990; outline-offset: -2px; }"
+    },
+    {
+      "name": "Editor Tab",
+      "kind": "nav",
+      "refersTo": "tab-active",
+      "description": "Folder-style tab; the active one joins the leaf and carries the pencil stroke.",
+      "html": "<div class=\"ds-tab-well\"><span class=\"ds-tab\">notes.md</span><span class=\"ds-tab ds-tab-on\">App.tsx<i></i></span></div>",
+      "css": ".ds-tab-well { display: flex; gap: 2px; align-items: flex-end; height: 38px; padding: 4px 6px 0; background: #191719; } .ds-tab { position: relative; height: 32px; padding: 6px 12px; border-radius: 8px 8px 0 0; color: #a39b94; font: 13px 'Libre Franklin', system-ui, sans-serif; } .ds-tab:hover { background: #1b191b; } .ds-tab-on { background: #1e1c1e; color: #fbf7f0; } .ds-tab-on i { position: absolute; left: 10px; right: 10px; bottom: 0; height: 4px; background: #ff2990; border-radius: 2px; }"
+    },
+    {
+      "name": "Rail Item",
+      "kind": "nav",
+      "refersTo": "leaf",
+      "description": "Activity bar button; the pressed one gets Selected Wash and a pencil stroke.",
+      "html": "<button class=\"ds-rail\" aria-pressed=\"true\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"><path d=\"M4 4h10l6 6v10H4z\"/></svg><i></i></button>",
+      "css": ".ds-rail { position: relative; width: 40px; height: 40px; display: grid; place-items: center; background: #632444; color: #fbf7f0; border: 0; border-radius: 10px; } .ds-rail i { position: absolute; left: 12px; right: 12px; bottom: 3px; height: 4px; border-radius: 2px; background: #ff2990; }"
+    },
+    {
+      "name": "Leaf",
+      "kind": "card",
+      "refersTo": "leaf",
+      "description": "A pane: lifted tone, 10px radius, staff-line ring, italic pane title.",
+      "html": "<section class=\"ds-leaf\"><h2>Files</h2><p>src</p></section>",
+      "css": ".ds-leaf { position: relative; width: 240px; min-height: 120px; background: #262226; border: 1px solid #3b363b; border-radius: 10px; color: #ddd6cc; font: 13px 'Libre Franklin', system-ui, sans-serif; } .ds-leaf h2 { margin: 0; padding: 10px 14px 6px; font: italic 400 15px/1.3 'Spectral', Georgia, serif; } .ds-leaf p { margin: 0; padding: 2px 14px; }"
+    },
+    {
+      "name": "Context Menu",
+      "kind": "custom",
+      "refersTo": "menu",
+      "description": "Floating raised surface with the two-layer shadow.",
+      "html": "<div class=\"ds-menu\"><button>Rename<kbd>F2</kbd></button><button class=\"ds-on\">Delete<kbd>Del</kbd></button></div>",
+      "css": ".ds-menu { display: flex; flex-direction: column; min-width: 200px; padding: 5px; background: #302b30; border: 1px solid #3b363b; border-radius: 10px; box-shadow: 0 2px 4px rgb(0 0 0 / .3), 0 12px 32px rgb(0 0 0 / .5); } .ds-menu button { display: flex; justify-content: space-between; gap: 24px; padding: 4px 10px; background: none; border: 0; border-radius: 6px; color: #ddd6cc; font: 13px 'Libre Franklin', system-ui, sans-serif; text-align: left; } .ds-menu button:hover, .ds-menu .ds-on { background: #632444; color: #fbf7f0; } .ds-menu kbd { font: inherit; color: #a39b94; }"
+    },
+    {
+      "name": "Status Bar",
+      "kind": "custom",
+      "refersTo": "status-bar",
+      "description": "The folio strip: the one solid pink field.",
+      "html": "<div class=\"ds-status\"><span>main</span><span>Ln 12, Col 4</span></div>",
+      "css": ".ds-status { display: flex; gap: 12px; align-items: center; height: 24px; padding: 0 8px; background: #ff2990; color: #1e1c1e; font: 500 12px 'Libre Franklin', system-ui, sans-serif; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Score on a Music Stand",
+    "overview": "The editor is a score on a stand. Panes are loose leaves of paper lying on a dark desk, not tiles in a grid. Text is warm ivory ink, borders are staff-line hairlines, and the owner's pink is the conductor's pencil: it marks the one thing you are on and almost nothing else. The build keeps this: leaves float with 6px gutters between them, the desk shows through, and the single solid pink field is the status bar, a folio strip at the foot.\n\nThe system is dense and quiet for long keyboard sessions. Color is tonal (desk, then leaf, then lifted leaf); pink appears as a thin uneven stroke under the active rail item, editor tab and panel tab, as a focus ring, as the drag mark on a gutter, and as the status bar. Pane titles are set in an italic serif like tempo markings; everything else is one grotesque with tabular numerals.\n\nExtension themes recolor the window by overriding the CSS variables; the desk and tab well derive from the editor color, so the layered look survives any theme.",
+    "keyCharacteristics": [
+      "Loose leaves (10px radius, 1px staff-line ring) on a desk darker than any leaf.",
+      "One accent, used as a pencil stroke, a focus ring and the status bar.",
+      "Spectral italic for pane titles only; Libre Franklin for everything else, tabular numerals throughout.",
+      "Flat leaves; depth comes from tone, shadow only on floating menus and the palette.",
+      "Motion is short (120-240ms) on one easing; the pencil draws itself in."
+    ],
+    "rules": [
+      { "name": "The Pencil Rule", "body": "Pink marks only where you are: the active tab, rail item, panel tab, focused row, the gutter being dragged, and the status bar. It is never a decorative fill.", "section": "colors" },
+      { "name": "The Dark-Ink-on-Pink Rule", "body": "Text on the accent is --on-accent (#1e1c1e), never white; white on this pink is 3.5:1.", "section": "colors" },
+      { "name": "The Desk Follows Rule", "body": "Desk and tab well are computed from --bg, never hard-coded, so themes keep the layering.", "section": "colors" },
+      { "name": "The Tempo Marking Rule", "body": "Spectral italic is for pane titles and nothing else; every other label stays in Libre Franklin.", "section": "typography" },
+      { "name": "The Fixed Cells Rule", "body": "Numerals are tabular everywhere so counts and line numbers do not jitter.", "section": "typography" },
+      { "name": "The Flat Leaf Rule", "body": "A leaf at rest carries no shadow; only things that float above the desk do.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do read every color from the CSS variables so extension themes recolor the window.",
+      "Do mark the current thing with the pencil stroke or the 2px pink focus outline.",
+      "Do put dark ink (--on-accent) on pink fills.",
+      "Do keep leaves flat with a 1px staff-line ring and 10px radius; float only menus and the palette with shadows.",
+      "Do keep motion between 120 and 240ms on cubic-bezier(0.2, 0.7, 0.2, 1) and honor reduced motion."
+    ],
+    "donts": [
+      "Don't tile panes edge to edge with a 1px grid line everywhere; leaves sit apart on the desk.",
+      "Don't fill large areas with pink beyond the status bar and the primary button.",
+      "Don't set UI text in Spectral or titles in Libre Franklin.",
+      "Don't hard-code desk or tab-well colors; derive them from --bg."
+    ]
+  }
+}

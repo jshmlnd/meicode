@@ -42,15 +42,15 @@ test('the interface around the panel did not change', async () => {
   for (const [selector, expected] of Object.entries(LOOKS)) expect([selector, ...(await look(selector))]).toEqual([selector, ...expected])
 })
 
-// As it was before Tailwind came in.
+// The look of the shell (the score), which Tailwind coming in must not change.
 const LOOKS: Record<string, string[]> = {
-  '.side-bar h2': ['rgba(0, 0, 0, 0)', 'rgb(157, 157, 157)', '8px 12px', '0px', '11px', '0px', '0px', 'border-box', '16.5px'],
-  '.activity-bar button': ['rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)', '2px 6px', '0px', '13px', '0px 0px 0px 2px', '0px', 'border-box', '19.5px'],
-  '.right-bar input': ['rgb(45, 45, 48)', 'rgb(204, 204, 204)', '3px 6px', '0px', '13px', '1px', '4px', 'border-box', '19.5px'],
-  '.panel-tabs button': ['rgba(0, 0, 0, 0)', 'rgb(157, 157, 157)', '2px 6px', '0px', '12px', '0px', '4px', 'border-box', '18px'],
+  '.side-bar h2': ['rgba(0, 0, 0, 0)', 'rgb(221, 214, 204)', '10px 14px 6px', '0px', '15px', '0px', '0px', 'border-box', '19.5px'],
+  '.activity-bar button': ['color(srgb 0.387294 0.14102 0.265412)', 'rgb(251, 247, 240)', '0px', '0px', '13px', '0px', '10px', 'border-box', '19.5px'],
+  '.right-bar input': ['oklab(0.159961 0.00484131 -0.00327615)', 'rgb(221, 214, 204)', '3px 8px', '0px', '13px', '1px', '6px', 'border-box', '19.5px'],
+  '.panel-tabs button': ['rgba(0, 0, 0, 0)', 'rgb(163, 155, 148)', '4px 8px', '0px', '12px', '0px', '6px', 'border-box', '18px'],
   '.status-bar': ['rgb(255, 41, 144)', 'rgb(30, 28, 30)', '0px 8px', '0px', '12px', '0px', '0px', 'border-box', '18px'],
-  '[role=treeitem]': ['rgba(0, 0, 0, 0)', 'rgb(204, 204, 204)', '0px', '0px', '13px', '0px', '0px', 'border-box', '19.5px'],
-  '.status-bar button': ['rgba(0, 0, 0, 0)', 'rgb(30, 28, 30)', '2px 6px', '0px', '12px', '0px', '4px', 'border-box', '18px']
+  '[role=treeitem]': ['rgba(0, 0, 0, 0)', 'rgb(221, 214, 204)', '0px', '0px', '13px', '0px', '0px', 'border-box', '19.5px'],
+  '.status-bar button': ['rgba(0, 0, 0, 0)', 'rgb(30, 28, 30)', '2px 6px', '0px', '12px', '0px', '6px', 'border-box', '18px']
 }
 
 test('a model is picked from the live list, and remembered', async () => {
