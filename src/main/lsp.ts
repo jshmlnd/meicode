@@ -3,6 +3,8 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { ipcMain } from 'electron'
 import { SERVERS, type ServerId, type ServerInfo } from '../shared/servers'
+import type { Inside } from '../shared/container'
+import { findInside } from './container'
 import { stopDebugging } from './debug'
 import { handle, rootOf } from './ipc'
 import { repoOf, store } from './notes'
@@ -74,7 +76,11 @@ export function findProgram(root: string | null, names: string[], path: string):
 const major = (version: string | undefined) => Number(/(\d+)\./.exec(version ?? '')?.[1] ?? 0)
 
 /** Older ones have no server. */
-async function findTypeScript(root: string, names: string[], path: string): Promise<string | null> {
+async function findTypeScript(root: string, names: string[], path: string, inside?: Inside): Promise<string | null> {
+  if (inside) {
+    const there = await findInside(inside, names)
+    return there && major((await execProgram(there, ['--version'], root, { inside })).stdout) >= 7 ? there : null
+  }
   let own = 0
   try {
     own = major((JSON.parse(readFileSync(join(root, 'node_modules/typescript/package.json'), 'utf8')) as { version?: string }).version)
@@ -100,7 +106,8 @@ export class ServerHost {
   constructor(
     private root: string,
     private path: string,
-    private hooks: Hooks
+    private hooks: Hooks,
+    private inside?: Inside
   ) {}
 
   async start(id: ServerId): Promise<'running' | 'missing' | 'unneeded'> {
@@ -119,11 +126,14 @@ export class ServerHost {
   }
 
   private async launch(info: ServerInfo): Promise<ChildProcess | 'missing'> {
-    const find = info.id === 'typescript' ? findTypeScript : findProgram
-    const program = await find(this.root, info.commands, this.path)
+    const program = this.inside
+      ? info.id === 'typescript'
+        ? await findTypeScript(this.root, info.commands, this.path, this.inside)
+        : await findInside(this.inside, info.commands)
+      : await (info.id === 'typescript' ? findTypeScript : findProgram)(this.root, info.commands, this.path)
     if (!program) return 'missing'
     this.hooks.log(`> ${program} ${info.args.join(' ')}`)
-    const child = spawnServer(program, info.args, this.root)
+    const child = spawnServer(program, info.args, this.root, this.inside)
     const framer = new Framer()
     child.stdout!.on('data', (chunk: Buffer) => {
       try {
@@ -183,7 +193,7 @@ function hostOf(ctx: WindowContext): ServerHost {
       message: (id, m) => send(ctx, 'lsp:message', id, m),
       exit: (id, code) => send(ctx, 'lsp:exit', id, code),
       log: (text) => log(ctx, 'Languages', text)
-    })
+    }, ctx.container)
     host = made
     hosts.set(ctx, made)
     // A reload may also bring another folder.

@@ -1,11 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
-import { type Inside, parseUp } from '../shared/container'
+import { basename, delimiter, isAbsolute, join } from 'node:path'
+import { execCommand, FIND, type Inside, parseUp } from '../shared/container'
 import { parseJsonc } from '../shared/jsonc'
 import { handle } from './ipc'
-import { findProgram } from './lsp'
 import { log } from './output'
-import { execProgram, killTree } from './spawn'
+import { execHost, type ExecResult, killTree, viaNode } from './spawn'
 import type { WindowContext } from './windows'
 
 const LONG = 30 * 60_000
@@ -24,7 +23,26 @@ export function configFor(root: string): { name: string } | null {
   return { name: typeof name === 'string' && name ? name : basename(root) }
 }
 
-export const findCli = (path: string): string | null => findProgram(null, ['devcontainer'], path)
+/** The CLI's own script, found beside the devcontainer.cmd that npm put on the path. It is run by node, not through that .cmd, whose quoting would break the quotes in our arguments. */
+export const findCli = (path: string): string | null =>
+  path
+    .split(delimiter)
+    .filter((dir) => isAbsolute(dir) && existsSync(join(dir, 'devcontainer.cmd')))
+    .map((dir) => join(dir, 'node_modules', '@devcontainers', 'cli', 'devcontainer.js'))
+    .find((script) => existsSync(script)) ?? null
+
+const runNode = (script: string, args: string[], cwd: string, onStart?: (c: import('node:child_process').ChildProcess) => void): Promise<ExecResult> => {
+  const n = viaNode(script, args)
+  return execHost(n.file, n.args, { cwd, env: n.env, onStart })
+}
+
+/** A program in the container: the repo's own first, then the container's PATH. Null when there is none. */
+export async function findInside(inside: Inside, names: string[]): Promise<string | null> {
+  const run = execCommand(inside, 'sh', ['-c', FIND, inside.workspace, ...names])
+  const { code, stdout } = await runNode(run.file, run.args, inside.root)
+  const found = stdout.split(/\r?\n/)[0]?.trim()
+  return code === 0 && found ? found : null
+}
 
 export type Runner = (file: string, args: string[], cwd: string, onStderr: (text: string) => void) => Promise<{ code: number; stdout: string }>
 
@@ -32,11 +50,9 @@ export type Runner = (file: string, args: string[], cwd: string, onStderr: (text
 const run: Runner = async (file, args, cwd, onStderr) => {
   let timer: NodeJS.Timeout | undefined
   let late = false
-  const result = execProgram(file, args, cwd, {
-    onStart: (c) => {
-      c.stderr?.on('data', (d: Buffer) => onStderr(d.toString()))
-      timer = setTimeout(() => ((late = true), killTree(c)), LONG)
-    }
+  const result = runNode(file, args, cwd, (c) => {
+    c.stderr?.on('data', (d: Buffer) => onStderr(d.toString()))
+    timer = setTimeout(() => ((late = true), killTree(c)), LONG)
   })
   const { code, stdout } = await result.finally(() => clearTimeout(timer))
   if (late) throw new Error('It took too long.')

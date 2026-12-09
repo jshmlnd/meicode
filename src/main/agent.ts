@@ -98,7 +98,7 @@ async function run(ctx: WindowContext, command: string, ms: number) {
   ctx.disposers.push(stop)
   const timer = setTimeout(stop, Math.min(Math.max(Number(ms) || 0, 1000), 600_000))
   try {
-    const { code, output } = await runShell(rootOf(ctx), command, controller.signal)
+    const { code, output } = await runShell(rootOf(ctx), command, controller.signal, ctx.container)
     return { code, output: cut(output) }
   } finally {
     clearTimeout(timer)
