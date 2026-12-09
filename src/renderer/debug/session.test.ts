@@ -37,7 +37,8 @@ const api = {
   onEnd: (cb: typeof ended) => ((ended = cb), () => {}),
   onLog: () => () => {}
 }
-window.meicode = { debug: api, lsp: { root: async () => 'E:\\ws' } } as never
+let root = 'E:\\ws'
+window.meicode = { debug: api, lsp: { root: async () => root } } as never
 
 const event = (session: number, name: string, body: unknown = {}) => message(session, { seq: ++seq, type: 'event', event: name, body })
 const reverse = (session: number, command: string, args: unknown) => message(session, { seq: ++seq, type: 'request', command, arguments: args })
@@ -75,6 +76,7 @@ async function started(session = nextSession) {
 
 connectDebug()
 beforeEach(async () => {
+  root = 'E:\\ws'
   await stopDebug()
   sent = []
   replies = []
@@ -306,4 +308,14 @@ test('restart debugs the file the run was started with', async () => {
   event(2, 'initialized')
   await again
   expect(api.resolve.mock.calls.at(-1)).toEqual([launch, 'a.js'])
+})
+
+test('in a container the adapter is told posix paths, and its frames are read back from them', async () => {
+  root = '/workspaces/p'
+  toggle('src/a.js', 9)
+  script = (_s, command, args) => (command === 'stackTrace' ? { stackFrames: [frame(1, '/workspaces/p/src/a.js'), frame(2, '/workspaces/p2/x.js'), frame(3, '/workspaces/p/../etc/x')] } : answers[command]?.(args))
+  await started()
+  expect(sent.find(([, c]) => c === 'setBreakpoints')![2]).toMatchObject({ source: { path: '/workspaces/p/src/a.js' } })
+  event(1, 'stopped', { reason: 'breakpoint', threadId: 1 })
+  await vi.waitFor(() => expect(useDebug.getState().frames.map((f) => f.path)).toEqual(['src/a.js', null, null]))
 })

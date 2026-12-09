@@ -79,3 +79,12 @@ test('a hostile file does nothing special', () => {
   expect(Object.getPrototypeOf(config)).toBe(Object.prototype)
   expect(config['x']).toBeUndefined()
 })
+
+test('in a container the variables are posix paths', () => {
+  const config = resolveLaunch(
+    one({ program: '${file}', args: ['${workspaceFolder}', '${relativeFile}', '${fileDirname}', '${pathSeparator}', '${workspaceFolderBasename}'] }),
+    { ...vars, root: '/workspaces/proj' }
+  )
+  expect(config['program']).toBe('/workspaces/proj/src/app.test.ts')
+  expect(config['args']).toEqual(['/workspaces/proj', 'src/app.test.ts', '/workspaces/proj/src', '/', 'proj'])
+})

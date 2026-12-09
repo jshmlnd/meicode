@@ -4,6 +4,7 @@ import { basename, join } from 'node:path'
 import { expect, test, vi } from 'vitest'
 import { execCommand, FIND, WRAP, type Inside } from '../shared/container'
 import { configFor, findCli, findInside, reopenIn, up, type Runner } from './container'
+import { startAdapter } from './debug'
 import { format } from './formatters'
 import { ServerHost } from './lsp'
 import { execProgram, runShell, spawnPty, spawnServer } from './spawn'
@@ -214,4 +215,33 @@ test('a formatter inside gets the container path of the file; a missing one and 
   await expect(format(bad.root, 'a.ts', 'x', '', 5000, bad.inside)).rejects.toThrow('prettier: syntax error')
   const slow = fakeCli({ find: '/usr/bin/prettier', hang: true }, prettier)
   await expect(format(slow.root, 'a.ts', 'x', '', 300, slow.inside)).rejects.toThrow('took too long')
+})
+
+// ---- Debugging inside
+
+test('a Python adapter inside: found in the container, debugpy checked there, started through the CLI', async () => {
+  const f = fakeCli({ find: '/usr/bin/python3' })
+  const result = await startAdapter({ adapter: 'python', root: f.root, path: '', jsDebugPath: null, inside: f.inside }, { message: () => {}, end: () => {}, log: () => {} })
+  if (!('run' in result)) throw new Error(result.missing)
+  await vi.waitFor(() => expect(f.calls().length).toBe(3))
+  result.run.stop()
+  const calls = f.calls().map((c) => c.slice(c.indexOf('sh') + 3))
+  expect(calls).toContainEqual(['/workspaces/p', '/usr/bin/python3', '-c', 'import debugpy'])
+  expect(calls).toContainEqual(['/workspaces/p', '/usr/bin/python3', '-m', 'debugpy.adapter'])
+})
+
+test('a Python adapter inside says what is missing in the container', async () => {
+  const hooks = { message: () => {}, end: () => {}, log: () => {} }
+  const none = fakeCli({ find: null })
+  expect(await startAdapter({ adapter: 'python', root: none.root, path: '', jsDebugPath: null, inside: none.inside }, hooks)).toEqual({ missing: 'Install Python in the container.' })
+  const bare = fakeCli({ find: '/usr/bin/python3', code: 1 })
+  expect(await startAdapter({ adapter: 'python', root: bare.root, path: '', jsDebugPath: null, inside: bare.inside }, hooks)).toEqual({ missing: 'Run: /usr/bin/python3 -m pip install debugpy' })
+})
+
+test('JavaScript debugging is said not to be available in a container', async () => {
+  const f = fakeCli()
+  expect(await startAdapter({ adapter: 'js', root: f.root, path: '', jsDebugPath: process.execPath, inside: f.inside }, { message: () => {}, end: () => {}, log: () => {} })).toEqual({
+    missing: 'JavaScript debugging is not available in a Dev Container yet.'
+  })
+  expect(f.calls()).toEqual([])
 })

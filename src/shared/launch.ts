@@ -58,16 +58,17 @@ export interface Vars {
 function value(name: string, { root, file, env, home }: Vars): string {
   if (name.startsWith('env:')) return env[name.slice(4)] ?? ''
   if (name === 'workspaceFolder' || name === 'workspaceRoot' || name === 'cwd') return root
-  if (name === 'workspaceFolderBasename') return root.slice(root.lastIndexOf('\\') + 1)
+  const sep = root.startsWith('/') ? '/' : '\\'
+  if (name === 'workspaceFolderBasename') return root.slice(root.lastIndexOf(sep) + 1)
   if (name === 'userHome') return home
-  if (name === 'pathSeparator' || name === '/') return '\\'
+  if (name === 'pathSeparator' || name === '/') return sep
   if (!/^(file|relativeFile|relativeFileDirname|fileBasename|fileBasenameNoExtension|fileDirname|fileExtname)$/.test(name)) {
     throw new Error(`meicode cannot replace \${${name}} in launch.json.`)
   }
   if (file === null) throw new Error('Open the file to debug first.')
-  const relative = file.replaceAll('/', '\\')
-  const absolute = `${root}\\${relative}`
-  const base = relative.slice(relative.lastIndexOf('\\') + 1)
+  const relative = sep === '/' ? file : file.replaceAll('/', '\\')
+  const absolute = `${root}${sep}${relative}`
+  const base = relative.slice(relative.lastIndexOf(sep) + 1)
   const dot = base.lastIndexOf('.')
   const ending = dot > 0 ? base.slice(dot) : ''
   return {

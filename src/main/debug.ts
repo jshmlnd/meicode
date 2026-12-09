@@ -5,7 +5,9 @@ import { homedir } from 'node:os'
 import { createConnection, type Socket } from 'node:net'
 import { isAbsolute } from 'node:path'
 import { ipcMain } from 'electron'
+import type { Inside } from '../shared/container'
 import { type Adapter, type Launch, resolveLaunch } from '../shared/launch'
+import { findInside } from './container'
 import { handle, rootOf } from './ipc'
 import { findProgram, frame, Framer, isTrusted } from './lsp'
 import { openTerminal } from './pty'
@@ -23,6 +25,8 @@ export interface StartOptions {
   path: string
   jsDebugPath: string | null
   python?: string
+  /** The window's dev container: the adapter runs in it. */
+  inside?: Inside
 }
 export interface Hooks {
   message(session: number, message: unknown): void
@@ -110,6 +114,15 @@ export class AdapterRun {
 
 /** Resolves with the first session ready; `missing` says what the owner has to install. */
 export async function startAdapter(o: StartOptions, hooks: Hooks, ms = 15_000): Promise<{ run: AdapterRun; session: number } | { missing: string }> {
+  const { inside } = o
+  if (o.adapter === 'python' && inside) {
+    const python = o.python?.startsWith('/') ? o.python : await findInside(inside, [o.python ?? 'python3', 'python'])
+    if (!python) return { missing: 'Install Python in the container.' }
+    if ((await execProgram(python, ['-c', 'import debugpy'], o.root, { inside })).code !== 0) return { missing: `Run: ${python} -m pip install debugpy` }
+    const run = new AdapterRun(spawnServer(python, ['-m', 'debugpy.adapter'], o.root, inside), null, hooks)
+    return { run, session: run.stdio() }
+  }
+  if (inside) return { missing: 'JavaScript debugging is not available in a Dev Container yet.' }
   if (o.adapter === 'python') {
     const given = o.python && isAbsolute(o.python) ? o.python : null
     const python = given ?? findProgram(o.python ? null : o.root, [o.python ?? 'python'], o.path)
@@ -187,7 +200,7 @@ function own(ctx: WindowContext, id: number): AdapterRun {
 
 export function registerDebugIpc(jsDebugPath: () => string | null): void {
   handle('debug:resolve', (ctx, launch: Launch, file: string | null) =>
-    resolveLaunch(launch, { root: realpathSync.native(rootOf(ctx)), file, env: process.env as Record<string, string>, home: homedir() })
+    resolveLaunch(launch, { root: ctx.container?.workspace ?? realpathSync.native(rootOf(ctx)), file, env: process.env as Record<string, string>, home: homedir() })
   )
   handle('debug:start', async (ctx, adapter: Adapter, python?: string) => {
     const root = rootOf(ctx)
@@ -197,7 +210,7 @@ export function registerDebugIpc(jsDebugPath: () => string | null): void {
     starting.set(ctx, id)
     // Before the wait: the window may close while the adapter starts.
     ctx.disposers.push(() => stopDebugging(ctx))
-    const options = { adapter, root, path: process.env['PATH'] ?? '', jsDebugPath: jsDebugPath(), python }
+    const options = { adapter, root, path: process.env['PATH'] ?? '', jsDebugPath: jsDebugPath(), python, inside: ctx.container }
     const result = await startAdapter(options, {
       message: (session, m) => send(ctx, 'debug:message', session, m),
       end: (why) => {
@@ -225,7 +238,8 @@ export function registerDebugIpc(jsDebugPath: () => string | null): void {
   })
   handle('debug:terminal', (ctx, id: number, args: string[], cwd: string, env: Record<string, string | null>) => {
     own(ctx, id)
-    const command = terminalCommand(args, process.env['PATH'] ?? '')
+    // In a container the program is the container's: its first argument is looked up there, not here.
+    const command = ctx.container ? { shell: String(args[0]), args: args.slice(1) } : terminalCommand(args, process.env['PATH'] ?? '')
     const pty = spawnPty(ctx, { ...command, cwd: typeof cwd === 'string' && cwd ? cwd : rootOf(ctx), env, cols: 120, rows: 30 })
     const terminal = openTerminal(ctx, pty)
     pty.onData(terminal.print)

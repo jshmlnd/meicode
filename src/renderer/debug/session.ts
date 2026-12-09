@@ -1,3 +1,4 @@
+import { dapSource, fromDapSource } from '../../shared/container'
 import type { Launch } from '../../shared/launch'
 import { errorText } from '../errors'
 import { type Breakpoint, breakpointsFor, change, useBreakpoints } from './breakpoints'
@@ -62,8 +63,9 @@ const nothingShown = () => ({
   focus: null, frames: [], scopes: [], at: null, watches: get().watches.map((w) => ({ ...w, value: '', ref: 0, error: false }))
 })
 
-/** The path inside the folder, or null. */
+/** The path inside the folder, or null. A container's root is posix, a Windows one is not. */
 function inside(root: string, given: string | undefined): string | null {
+  if (root.startsWith('/')) return fromDapSource(root, given) || null
   const path = given?.replaceAll('/', '\\')
   if (!path ||!path.toLowerCase().startsWith(`${root.toLowerCase()}\\`)) return null
   return path.slice(root.length + 1).replaceAll('\\', '/')
@@ -76,7 +78,7 @@ const filtersOn = (filters: Filter[]) => {
 
 async function setBreakpoints(session: Session, path: string): Promise<void> {
   const all = breakpointsFor(path).filter((b) => b.enabled)
-  const source = { path: `${run!.root}\\${path.replaceAll('/', '\\')}`, name: path.slice(path.lastIndexOf('/') + 1) }
+  const source = { path: dapSource(run!.root, path), name: path.slice(path.lastIndexOf('/') + 1) }
   const breakpoints = all.map(({ line, condition, hitCondition, logMessage }) => ({ line, condition, hitCondition, logMessage }))
   const answer = await session.dap.request('setBreakpoints', { source, breakpoints: JSON.parse(JSON.stringify(breakpoints)) as unknown })
   all.forEach((b, i) => {
