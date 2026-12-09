@@ -289,3 +289,9 @@ test('a path written with either slash is inside the folder, one beside it is no
   await tick()
   expect(useDebug.getState().frames.map((f) => f.path)).toEqual([null, 'src/a.js'])
 })
+
+test('the exception filters stay to be ticked after a run', async () => {
+  await started()
+  await stopDebug()
+  expect(useDebug.getState().filters.map((f) => f.filter)).toEqual(['uncaught', 'all'])
+})

@@ -359,7 +359,7 @@ export function setWatches(expressions: string[]): void {
   void refreshWatches()
 }
 
-const OFF = { status: 'off' as const, name: null, sessions: [], filters: [], terminal: null }
+const OFF = { status: 'off' as const, name: null, sessions: [], terminal: null }
 
 export async function stopDebug(): Promise<void> {
   const mine = run

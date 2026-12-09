@@ -227,6 +227,13 @@ The flow is drawn on the node canvas and saved to `.meicode/workflow.json` (comm
 - Launch configs are read from `.vscode/launch.json`, so existing repos work as-is.
 - **Adapters are installed by the owner and wired on demand.** M9 wires js-debug (JS/TS) and debugpy (Python). Reference adapters for later: js-debug (standalone DAP server), debugpy, delve, codelldb (C/C++/Rust/Swift), netcoredbg, the Java debug server through jdtls, and Dart's debug adapter. Other languages run through the Terminal until an adapter is added.
 
+**Decided while building M9:**
+- Debugging needs the folder to be trusted. The owner sets `debug.jsDebugPath` to js-debug's `dapDebugServer.js` and installs debugpy with their own Python.
+- js-debug is reached through a named pipe with a random name, never a network port. `debugServer` in a configuration is ignored.
+- `preLaunchTask` and `postDebugTask` are not run. Without a launch.json, F5 debugs the active JS, TS or Python file.
+- Breakpoints and watches are kept per folder on this computer. Files outside the folder are not opened from the call stack.
+- Not built: compounds, tasks, browser debugging, hover and inline values, set variable, function and data breakpoints, other adapters.
+
 ### M10 — LiveShare
 - **Peer-to-peer:** Yjs documents synced over WebRTC. A **signaling server** introduces the peers. It's a small Cloudflare Worker (a Durable Object per session) that only relays connection offers and never sees code.
 - **Sessions:** the host clicks Share and gets a short code that dies when sharing stops. The host approves each person who joins.
