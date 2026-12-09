@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, dialog, session, shell, type WebContents } from 'electron'
+import type { Inside } from '../shared/container'
 import { addRecent } from './recent'
 import { watchFolder } from './watch'
 
@@ -11,6 +12,8 @@ export interface WindowContext {
   disposers: (() => void)[]
   /** The LiveShare code this window was opened to join. */
   join?: { code: string }
+  /** Set when this window runs its tools inside the folder's dev container. */
+  container?: Inside
 }
 
 /** Test runs stay off the screen, at full speed. */
@@ -62,7 +65,7 @@ export function createWindow(folder: string | null, joining?: { code: string }):
       pendingRoots.delete(ctx)
     }
     if (ctx.root) ctx.disposers.push(watchFolder(ctx.root, (events) => send(ctx, 'fs:event', events)))
-    win.setTitle(ctx.root ? `${basename(ctx.root)} - meicode` : 'meicode')
+    win.setTitle(ctx.root ? `${basename(ctx.root)}${ctx.container ? ` [Dev Container: ${ctx.container.name}]` : ''} - meicode` : 'meicode')
   })
   // The page is an app, not a browser: a dropped file or stray link must not replace it.
   win.webContents.on('will-navigate', (e) => e.preventDefault())

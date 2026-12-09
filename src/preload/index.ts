@@ -167,6 +167,11 @@ const api: MeicodeApi = {
     onEnd: on('debug:end'),
     onLog: on('debug:log')
   },
+  container: {
+    state: call('container:state'),
+    reopen: call('container:reopen'),
+    reopenLocal: call('container:local')
+  },
   liveshare: {
     state: call('liveshare:state'),
     share: call('liveshare:share'),

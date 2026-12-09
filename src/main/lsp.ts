@@ -201,7 +201,8 @@ export async function isTrusted(ctx: WindowContext): Promise<boolean | null> {
 }
 
 export function registerLspIpc(): void {
-  handle('lsp:root', realRoot)
+  // Servers in a container speak its paths, so the window's addresses are built from the workspace there.
+  handle('lsp:root', (ctx) => ctx.container?.workspace ?? realRoot(ctx))
   handle('lsp:trusted', isTrusted)
   handle('lsp:trust', async (ctx, on: boolean) => {
     rootOf(ctx)

@@ -207,6 +207,12 @@ export interface MeicodeApi {
     onEnd(cb: (run: number, why: string) => void): Unsubscribe // the adapter ended by itself
     onLog(cb: (run: number, text: string) => void): Unsubscribe
   }
+  container: {
+    /** config: the name, when the folder has a devcontainer.json and the window is not inside; inside: the name, when it is. */
+    state(): Promise<{ config: string | null; inside: string | null; busy: boolean }>
+    reopen(): Promise<void>       // starts the container, then reloads the window inside it; rejects with the reason
+    reopenLocal(): Promise<void>
+  }
   liveshare: {
     state(): Promise<{ server: string | null; name: string; join: string | null }> // join: the code this window was opened to join
     share(): Promise<string>                      // the code; rejects with the reason

@@ -7,6 +7,7 @@ import { registerAgentIpc } from './agent'
 import { registerAiIpc } from './ai'
 import { registerExtensionsIpc } from './extensions'
 import { registerCloneIpc } from './clone'
+import { registerContainerIpc } from './container'
 import { registerDebugIpc } from './debug'
 import * as files from './fs'
 import { registerFormatIpc } from './formatters'
@@ -121,6 +122,7 @@ export function registerIpc(): void {
   registerAgentIpc()
   registerSkillsIpc()
   registerLspIpc()
+  registerContainerIpc()
   registerFormatIpc()
   registerExtensionsIpc()
   registerGitHubIpc()
