@@ -1,3 +1,4 @@
+import type { ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, delimiter, isAbsolute, join } from 'node:path'
 import { execCommand, FIND, type Inside, parseUp } from '../shared/container'
@@ -37,21 +38,30 @@ const runNode = (script: string, args: string[], cwd: string, onStart?: (c: impo
 }
 
 /** A program in the container: the repo's own first, then the container's PATH. Null when there is none. */
-export async function findInside(inside: Inside, names: string[]): Promise<string | null> {
+export async function findInside(inside: Inside, names: string[], ms = 30_000): Promise<string | null> {
   const run = execCommand(inside, 'sh', ['-c', FIND, inside.workspace, ...names])
-  const { code, stdout } = await runNode(run.file, run.args, inside.root)
+  let timer: NodeJS.Timeout | undefined
+  let late = false
+  const { code, stdout, stderr } = await runNode(run.file, run.args, inside.root, (c) => {
+    timer = setTimeout(() => ((late = true), killTree(c)), ms)
+  }).finally(() => clearTimeout(timer))
+  if (late) throw new Error('The dev container did not answer in time.')
   const found = stdout.split(/\r?\n/)[0]?.trim()
-  return code === 0 && found ? found : null
+  if (code === 0 && found) return found
+  // 127 is the lookup's own "not found"; any other failure is the CLI or the container.
+  if (code === 127) return null
+  throw new Error(stderr.trim().split(/\r?\n/).slice(-3).join('\n') || 'The dev container could not be reached.')
 }
 
-export type Runner = (file: string, args: string[], cwd: string, onStderr: (text: string) => void) => Promise<{ code: number; stdout: string }>
+export type Runner = (file: string, args: string[], cwd: string, onStderr: (text: string) => void, onChild?: (child: ChildProcess) => void) => Promise<{ code: number; stdout: string }>
 
 /** The CLI writes its progress to stderr and its answer to stdout. */
-const run: Runner = async (file, args, cwd, onStderr) => {
+const run: Runner = async (file, args, cwd, onStderr, onChild) => {
   let timer: NodeJS.Timeout | undefined
   let late = false
   const result = runNode(file, args, cwd, (c) => {
     c.stderr?.on('data', (d: Buffer) => onStderr(d.toString()))
+    onChild?.(c)
     timer = setTimeout(() => ((late = true), killTree(c)), LONG)
   })
   const { code, stdout } = await result.finally(() => clearTimeout(timer))
@@ -60,7 +70,7 @@ const run: Runner = async (file, args, cwd, onStderr) => {
 }
 
 /** Starts the folder's container, or rejects with something fit to show. */
-export async function up(cli: string, root: string, onLog: (line: string) => void, runner: Runner = run): Promise<Inside> {
+export async function up(cli: string, root: string, onLog: (line: string) => void, runner: Runner = run, onChild?: (child: ChildProcess) => void): Promise<Inside> {
   const tail: string[] = []
   let partial = ''
   const line = (text: string) => {
@@ -72,10 +82,11 @@ export async function up(cli: string, root: string, onLog: (line: string) => voi
     const lines = (partial + text).split(/\r?\n/)
     partial = lines.pop()!
     lines.filter(Boolean).forEach(line)
-  })
+  }, onChild)
   if (partial) line(partial)
   const said = tail.join('\n')
-  if (/docker/i.test(said + stdout) && /daemon|pipe|connect|not running/i.test(said + stdout) && code !== 0) {
+  // The Docker engine's own words, not any text that has "connect" in it.
+  if (code !== 0 && /Cannot connect to the Docker daemon|error during connect|docker_engine|Is the docker daemon running/i.test(said + stdout)) {
     throw new Error('Docker does not seem to be running. Start Docker Desktop and try again.')
   }
   if (code !== 0) throw new Error(parseErrorOr(stdout, said))
@@ -100,7 +111,11 @@ export async function reopenIn(ctx: WindowContext, d: { path: string; run?: Runn
   if (!cli) throw new Error(INSTALL)
   starting.add(ctx)
   try {
-    ctx.container = await up(cli, ctx.root, (text) => log(ctx, 'Dev Container', text), d.run)
+    const root = ctx.root
+    const inside = await up(cli, root, (text) => log(ctx, 'Dev Container', text), d.run, (child) => ctx.disposers.push(() => killTree(child)))
+    // The window may have gone, or moved to another folder, while it built.
+    if (ctx.win.isDestroyed() || ctx.root !== root) throw new Error('The window changed while the container was starting.')
+    ctx.container = inside
   } finally {
     starting.delete(ctx)
   }

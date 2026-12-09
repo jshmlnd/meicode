@@ -65,7 +65,7 @@ test('a failed up says why', async () => {
 
 function windowFor(root: string | null) {
   const reload = vi.fn()
-  const ctx = { root, disposers: [], win: { webContents: { reload } } } as unknown as WindowContext
+  const ctx = { root, disposers: [], win: { webContents: { reload }, isDestroyed: () => false } } as unknown as WindowContext
   return { ctx, reload }
 }
 
@@ -121,14 +121,18 @@ const a = process.argv.slice(2)
 const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'))
 fs.appendFileSync(path.join(__dirname, 'calls.jsonl'), JSON.stringify(a) + '\\n')
 const script = a[a.lastIndexOf('sh') + 2] || ''
-if (script.startsWith('for n in')) process.exit(cfg.find ? (console.log(cfg.find), 0) : 1)
+if (script.startsWith('for n in')) {
+  if (cfg.hangFind) setInterval(() => {}, 1000)
+  else if (cfg.find) (console.log(cfg.find), process.exit(0))
+  else (cfg.stderr && process.stderr.write(cfg.stderr), process.exit(cfg.code || 127))
+}
 if (cfg.stderr) process.stderr.write(cfg.stderr)
 if (cfg.stdout) { process.stdout.write(cfg.stdout); process.exit(cfg.code || 0) }
-if (cfg.hang) setInterval(() => {}, 1000)
+if (cfg.hang || cfg.hangFind) setInterval(() => {}, 1000)
 else { process.stdin.pipe(process.stdout); process.stdin.on('end', () => process.exit(cfg.code || 0)) }
 `
 
-function fakeCli(config: { find?: string | null; code?: number; stderr?: string; stdout?: string; hang?: boolean } = {}, folder: Record<string, string> = {}) {
+function fakeCli(config: { find?: string | null; code?: number; stderr?: string; stdout?: string; hang?: boolean; hangFind?: boolean } = {}, folder: Record<string, string> = {}) {
   const dir = tempFolder({ 'fake.cjs': FAKE, 'config.json': JSON.stringify(config) })
   const root = tempFolder(folder)
   const inside: Inside = { cli: join(dir, 'fake.cjs'), root, workspace: '/workspaces/p', name: 'p' }
@@ -244,4 +248,43 @@ test('JavaScript debugging is said not to be available in a container', async ()
     missing: 'JavaScript debugging is not available in a Dev Container yet.'
   })
   expect(f.calls()).toEqual([])
+})
+
+// ---- Fixes after the final review
+
+test('an offline build is not called a stopped Docker, and the real reason is shown', async () => {
+  const root = tempFolder({ '.devcontainer/devcontainer.json': '{}' })
+  const build: Runner = async (_f, _a, _c, onStderr) => (onStderr('Could not connect to deb.debian.org\nCommand failed: docker build\n'), { code: 1, stdout: '' })
+  await expect(up('c', root, () => {}, build)).rejects.toThrow('Command failed: docker build')
+})
+
+test('findInside: not found is null, a CLI that fails is an error, one that hangs gives up', async () => {
+  expect(await findInside(fakeCli({ find: null }).inside, ['x'])).toBeNull()
+  await expect(findInside(fakeCli({ find: null, code: 3, stderr: 'no such container' }).inside, ['x'])).rejects.toThrow('no such container')
+  await expect(findInside(fakeCli({ hangFind: true }).inside, ['x'], 300)).rejects.toThrow('did not answer')
+})
+
+test('a window that moved to another folder while the container started is left alone', async () => {
+  const { root, path } = folderWithCli()
+  const { ctx, reload } = windowFor(root)
+  const run: Runner = async () => {
+    ctx.root = tempFolder()
+    return { code: 0, stdout: JSON.stringify({ outcome: 'success', remoteWorkspaceFolder: '/workspaces/x' }) }
+  }
+  await expect(reopenIn(ctx, { path, run })).rejects.toThrow('changed')
+  expect(ctx.container).toBeUndefined()
+  expect(reload).not.toHaveBeenCalled()
+})
+
+test('the CLI that is still starting the container is ended with the window', async () => {
+  const { root, path } = folderWithCli()
+  const { ctx } = windowFor(root)
+  let during = -1
+  const run: Runner = async (_f, _a, _c, _e, onChild) => {
+    onChild?.({ pid: 0 } as never)
+    during = ctx.disposers.length
+    return { code: 1, stdout: '' }
+  }
+  await reopenIn(ctx, { path, run }).catch(() => {})
+  expect(during).toBe(1)
 })

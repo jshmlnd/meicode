@@ -64,6 +64,8 @@ export function createWindow(folder: string | null, joining?: { code: string }):
       ctx.root = root
       pendingRoots.delete(ctx)
     }
+    // Another folder is not in that folder's container.
+    if (ctx.container && ctx.container.root !== ctx.root) ctx.container = undefined
     if (ctx.root) ctx.disposers.push(watchFolder(ctx.root, (events) => send(ctx, 'fs:event', events)))
     win.setTitle(ctx.root ? `${basename(ctx.root)}${ctx.container ? ` [Dev Container: ${ctx.container.name}]` : ''} - meicode` : 'meicode')
   })

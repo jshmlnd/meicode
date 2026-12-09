@@ -26,3 +26,14 @@ test('other kinds of roots', () => {
   expect(toPath('\\\\server\\share\\r', toUri('\\\\server\\share\\r', 'a.ts'))).toBe('a.ts')
   expect(toPath('E:\\', toUri('E:\\', 'a.ts'))).toBe('a.ts')
 })
+
+test('in a container the root is a posix path: addresses have three slashes and read back, case matters', () => {
+  const posix = '/workspaces/my proj'
+  expect(toUri(posix, '')).toBe('file:///workspaces/my%20proj')
+  expect(toUri(posix, 'src/ü.ts')).toBe('file:///workspaces/my%20proj/src/%C3%BC.ts')
+  for (const path of ['src/a.ts', 'ü/#?&%.ts']) expect(toPath(posix, toUri(posix, path))).toBe(path)
+  expect(toPath(posix, 'file:///workspaces/my%20proj/a.ts')).toBe('a.ts')
+  expect(toPath(posix, 'file:///workspaces/My%20proj/a.ts')).toBeNull()
+  expect(toPath(posix, 'file:///workspaces/my%20proj2/a.ts')).toBeNull()
+  expect(toPath(posix, 'file:///workspaces/my%20proj/../x')).toBeNull()
+})

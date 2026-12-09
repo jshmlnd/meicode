@@ -24,7 +24,7 @@ if (a[0] === 'exec') {
   const programs = JSON.parse(env.FAKE_DC_PROGRAMS ?? '{}')
   if (script.startsWith('for n in')) {
     const found = [cwd, program, ...args].slice(1).find((n) => programs[n])
-    if (!found) process.exit(1)
+    if (!found) process.exit(127)
     console.log(programs[found])
     process.exit(0)
   }

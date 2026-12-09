@@ -14,7 +14,7 @@ export const WRAP = 'cd "$0" && exec "$@"'
 
 /** $0 is the workspace, the rest are program names: the repo's own tools first, then the container's PATH. */
 export const FIND =
-  'for n in "$@"; do for d in node_modules/.bin .venv/bin venv/bin; do [ -x "$0/$d/$n" ] && { echo "$0/$d/$n"; exit 0; }; done; p=$(command -v "$n") && { echo "$p"; exit 0; }; done; exit 1'
+  'for n in "$@"; do for d in node_modules/.bin .venv/bin venv/bin; do [ -x "$0/$d/$n" ] && { echo "$0/$d/$n"; exit 0; }; done; p=$(command -v "$n") && { echo "$p"; exit 0; }; done; exit 127'
 
 const slashed = (p: string) => p.replaceAll('\\', '/').replace(/\/+$/, '')
 const absolute = (p: string) => /^[a-z]:(\/|$)/i.test(p) || p.startsWith('//')
