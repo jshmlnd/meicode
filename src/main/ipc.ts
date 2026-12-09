@@ -6,6 +6,7 @@ import { registerAgentIpc } from './agent'
 import { registerAiIpc } from './ai'
 import { registerExtensionsIpc } from './extensions'
 import { registerCloneIpc } from './clone'
+import { registerDebugIpc } from './debug'
 import * as files from './fs'
 import { registerFormatIpc } from './formatters'
 import { Git } from './git'
@@ -124,6 +125,7 @@ export function registerIpc(): void {
   registerCloneIpc()
   registerReviewIpc()
   registerHistoryIpc()
+  registerDebugIpc(() => currentSettings()['debug.jsDebugPath'])
 
   handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
     searchText(rootOf(ctx), query, opts)

@@ -156,6 +156,16 @@ const api: MeicodeApi = {
     gone: call('history:gone'),
     onChange: on('history:change')
   },
+  debug: {
+    start: call('debug:start'),
+    connect: call('debug:connect'),
+    send: (session, message) => ipcRenderer.send('debug:send', session, message),
+    stop: call('debug:stop'),
+    terminal: call('debug:terminal'),
+    onMessage: on('debug:message'),
+    onEnd: on('debug:end'),
+    onLog: on('debug:log')
+  },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),

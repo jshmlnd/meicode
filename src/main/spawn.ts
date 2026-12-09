@@ -150,7 +150,7 @@ export function spawnServer(program: string, args: string[], cwd: string): Child
 
 export function spawnPty(
   ctx: Pick<WindowContext, 'root' | 'disposers'>,
-  opts: { shell: string; args?: string; cwd?: string; env?: Record<string, string>; cols: number; rows: number }
+  opts: { shell: string; args?: string | string[]; cwd?: string; env?: Record<string, string | null>; cols: number; rows: number }
 ): IPty {
   // The user's own shell keeps Windows' normal behavior.
   const { NoDefaultCurrentDirectoryInExePath: _, ...env } = process.env as Record<string, string>
@@ -159,7 +159,8 @@ export function spawnPty(
     cwd: opts.cwd ?? ctx.root ?? homedir(),
     cols: opts.cols,
     rows: opts.rows,
-    env: { ...env, ...opts.env }
+    // Null takes a variable away.
+    env: Object.fromEntries(Object.entries({ ...env, ...opts.env }).filter(([, value]) => value !== null)) as Record<string, string>
   })
   let alive = true
   pty.onExit(() => (alive = false))

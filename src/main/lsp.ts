@@ -3,6 +3,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { ipcMain } from 'electron'
 import { SERVERS, type ServerId, type ServerInfo } from '../shared/servers'
+import { stopDebugging } from './debug'
 import { handle, rootOf } from './ipc'
 import { repoOf, store } from './notes'
 import { log } from './output'
@@ -208,7 +209,10 @@ export function registerLspIpc(): void {
     store().setTrusted(id, on)
     for (const w of allWindows()) {
       if ((await repoOf(w).catch(() => null)) !== id) continue
-      if (!on) hosts.get(w)?.dispose()
+      if (!on) {
+        hosts.get(w)?.dispose()
+        stopDebugging(w)
+      }
       send(w, 'lsp:trust', on)
     }
   })

@@ -1,5 +1,6 @@
 import type { ProviderId } from './ai'
 import type { ReviewFile } from './diff'
+import type { Adapter } from './launch'
 import type { Issue, NewPull, Pull, PullDraft, RepoName, RepoRef, Run } from './github'
 import type { Manifest } from './manifest'
 import type { ServerId } from './servers'
@@ -192,6 +193,16 @@ export interface MeicodeApi {
     forget(path: string): Promise<void>; clear(): Promise<void>
     gone(): Promise<{ path: string; time: number }[]> // files with versions that are not there
     onChange(cb: () => void): Unsubscribe
+  }
+  debug: {
+    start(adapter: Adapter, python?: string): Promise<{ run: number; session: number } | { missing: string } | 'untrusted'>
+    connect(run: number): Promise<number> // a further session of the same adapter
+    send(session: number, message: unknown): void
+    stop(run: number): Promise<void>
+    terminal(run: number, args: string[], cwd: string, env: Record<string, string | null>): Promise<number> // a terminal id
+    onMessage(cb: (session: number, message: unknown) => void): Unsubscribe
+    onEnd(cb: (run: number, why: string) => void): Unsubscribe // the adapter ended by itself
+    onLog(cb: (run: number, text: string) => void): Unsubscribe
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }
