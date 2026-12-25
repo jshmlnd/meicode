@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Group, Panel, type PanelImperativeHandle, Separator, useDefaultLayout } from 'react-resizable-panels'
+import { DebugView } from '../debug/DebugView'
 import { EditorArea } from '../editor/EditorArea'
 import { Explorer } from '../explorer/Explorer'
 import { RightBar } from '../notes/RightBar'
@@ -8,10 +9,11 @@ import { SearchView } from '../search/SearchView'
 import { ScmView } from '../scm/ScmView'
 import { useStore } from '../store'
 import { ActivityBar } from './ActivityBar'
+import { TitleBar } from './TitleBar'
 import { StatusBar } from './StatusBar'
 import { Welcome } from './Welcome'
 
-const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control' }
+const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', debug: 'Run and Debug' }
 
 export function Workbench() {
   const root = useStore((s) => s.root)
@@ -26,6 +28,7 @@ export function Workbench() {
 
   return (
     <div className="workbench">
+      <TitleBar />
       <div className="main-row">
         <ActivityBar />
         <Group orientation="horizontal" {...columns}>
@@ -33,7 +36,7 @@ export function Workbench() {
             id="side"
             panelRef={side}
             collapsible
-            defaultSize="240px"
+            defaultSize="280px"
             minSize="170px"
             groupResizeBehavior="preserve-pixel-size"
             onResize={({ inPixels }) => {
@@ -55,6 +58,9 @@ export function Workbench() {
                   </div>
                   <div className="column" hidden={sideView !== 'scm'}>
                     <ScmView />
+                  </div>
+                  <div className="column" hidden={sideView !== 'debug'}>
+                    <DebugView />
                   </div>
                 </>
               ) : (
@@ -87,8 +93,8 @@ export function Workbench() {
             id="right"
             panelRef={right}
             collapsible
-            defaultSize="280px"
-            minSize="200px"
+            defaultSize="340px"
+            minSize="240px"
             groupResizeBehavior="preserve-pixel-size"
             onResize={({ inPixels }) => useStore.getState().setRightOpen(inPixels > 0)}
           >

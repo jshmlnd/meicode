@@ -1,4 +1,4 @@
-import { toast } from 'zjkm-ui/toaster'
+import { toast } from '../ui/toast'
 import { isDirty } from '../editor/models'
 import { errorText } from '../errors'
 import { pick } from '../palette/Palette'

@@ -1,11 +1,13 @@
 import { useState } from 'react'
-import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
+import { Button } from '@/components/button'
+import { List } from '@/components/list'
+import { MultiLineTextField } from '@/components/multi-line-text-field'
+import { Scrollbar } from '@/components/scrollbar'
 import type { GitFileStatus } from '../../shared/api'
 import { open } from '../editor/actions'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
-import { finishBranch, startBranch } from '../workflow/actions'
-import { attempt, cancel, isChanged, isConflict, isStaged, popStash, publish, pull, push, report, stash } from './git'
+import { attempt, cancel, isChanged, isConflict, isStaged, publish, report } from './git'
 
 export function ScmView() {
   const git = useStore((s) => s.git)
@@ -26,84 +28,66 @@ export function ScmView() {
     setMessage((now) => (now === message ? '' : now))
   }
 
+  const sections = [
+    {
+      id: 'conflicts',
+      title: 'Merge Conflicts',
+      count: conflicts.length,
+      content: conflicts.map((f) => (
+        <div key={f.path} className="scm-row">
+          <button className="scm-file" title={f.path} onClick={() => open({ kind: 'file', path: f.path })}>
+            {f.path}
+          </button>
+          <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => void resolve(f.path)}>
+            Mark Resolved
+          </Button>
+          <span className="code code-U">!</span>
+        </div>
+      ))
+    },
+    {
+      id: 'staged',
+      title: 'Staged Changes',
+      count: staged.length,
+      content: <Files files={staged} staged action="Unstage" run={(paths) => attempt('Unstage', () => window.meicode.git.unstage(paths))} />
+    },
+    {
+      id: 'changes',
+      title: 'Changes',
+      count: changed.length,
+      content: <Files files={changed} staged={false} action="Stage" run={(paths) => attempt('Stage', () => window.meicode.git.stage(paths))} />
+    }
+  ].filter((s) => s.count > 0 || s.id === 'changes')
+
   return (
     <div className="column">
-      <div className="view-actions">
-        {(
-          [
-            ['Pull', pull],
-            ['Push', push],
-            ['Stash', stash],
-            ['Pop Stash', popStash]
-          ] as const
-        ).map(([label, run]) => (
-          <button key={label} disabled={!!busy} onClick={() => void run()}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="view-actions">
-        <button disabled={!!busy} onClick={() => void startBranch()}>
-          Start…
-        </button>
-        <button disabled={!!busy} onClick={() => void finishBranch()}>
-          Finish
-        </button>
-      </div>
-      {needsPublish && (
-        <button className="primary publish" disabled={!!busy} onClick={() => void publish()}>
-          Publish Branch
-        </button>
-      )}
       <div className="commit-box">
-        <textarea
-          aria-label="Commit message"
+        {needsPublish && (
+          <Button size="sm" disabled={!!busy} onClick={() => void publish()}>
+            Publish Branch
+          </Button>
+        )}
+        <MultiLineTextField
+          label="Commit message"
+          hideLabel
           placeholder="Message (Ctrl+Enter to commit)"
-          rows={3}
+          minRows={2}
           value={message}
-          onChange={(e) => setMessage(e.target.value)}
+          onValueChange={setMessage}
           onKeyDown={(e) => e.ctrlKey && e.key === 'Enter' && void commit()}
         />
-        <button className="primary" disabled={!canCommit} onClick={() => void commit()}>
+        <Button size="sm" disabled={!canCommit} onClick={() => void commit()}>
           {busy ? `${busy}…` : 'Commit'}
-        </button>
-        {['Pull', 'Push', 'Publish', 'Commit', 'Finish'].includes(busy ?? '') && <button onClick={cancel}>Cancel {busy}</button>}
+        </Button>
+        {['Pull', 'Push', 'Publish', 'Commit', 'Finish'].includes(busy ?? '') && (
+          <Button variant="outline" size="sm" onClick={cancel}>
+            Cancel {busy}
+          </Button>
+        )}
       </div>
-      <ThinScrollbar label="Changes" className="fill">
-        {conflicts.length > 0 && (
-          <section aria-label="Merge Conflicts">
-            <header className="scm-row">
-              <strong>Merge Conflicts</strong>
-              <kbd>{conflicts.length}</kbd>
-            </header>
-            {conflicts.map((f) => (
-              <div key={f.path} className="scm-row">
-                <button className="scm-file" title={f.path} onClick={() => open({ kind: 'file', path: f.path })}>
-                  {f.path}
-                </button>
-                <button onClick={() => void resolve(f.path)}>Mark Resolved</button>
-                <span className="code code-U">!</span>
-              </div>
-            ))}
-          </section>
-        )}
-        {staged.length > 0 && (
-          <FileGroup
-            title="Staged Changes"
-            files={staged}
-            staged
-            action="Unstage"
-            run={(paths) => attempt('Unstage', () => window.meicode.git.unstage(paths))}
-          />
-        )}
-        <FileGroup
-          title="Changes"
-          files={changed}
-          staged={false}
-          action="Stage"
-          run={(paths) => attempt('Stage', () => window.meicode.git.stage(paths))}
-        />
-      </ThinScrollbar>
+      <Scrollbar variant="gooey" autoHide label="Source control files" className="fill">
+        <List variant="gooey" className="px-2 pb-2" defaultValue={['conflicts', 'staged', 'changes']} sections={sections} />
+      </Scrollbar>
     </div>
   )
 }
@@ -116,28 +100,19 @@ async function resolve(path: string): Promise<void> {
   if (answer === 0) await attempt('Mark resolved', () => window.meicode.git.stage([path]))
 }
 
-function FileGroup(props: {
-  title: string
+function Files(props: {
   files: GitFileStatus[]
   staged: boolean
   action: 'Stage' | 'Unstage'
   run: (paths: string[]) => Promise<void>
 }) {
-  const { title, files, staged, action, run } = props
+  const { files, staged, action, run } = props
   const sign = <Icon name={action === 'Stage' ? 'add' : 'remove'} />
   // Both sides of a rename move together.
   const pathsOf = (f: GitFileStatus) => (f.origPath && staged ? [f.path, f.origPath] : [f.path])
+  if (files.length === 0) return <p className="text-muted-foreground">Nothing has changed.</p>
   return (
-    <section aria-label={title}>
-      <header className="scm-row">
-        <strong>{title}</strong>
-        <kbd>{files.length}</kbd>
-        {files.length > 0 && (
-          <button className="push" title={`${action} All`} aria-label={`${action} all`} onClick={() => void run(files.flatMap(pathsOf))}>
-            {sign}
-          </button>
-        )}
-      </header>
+    <>
       {files.map((f) => {
         const code = staged ? f.index : f.worktree
         return (
@@ -145,13 +120,16 @@ function FileGroup(props: {
             <button className="scm-file" title={f.path} onClick={() => open({ kind: 'diff', path: f.path, staged })}>
               {f.path}
             </button>
-            <button title={action} aria-label={`${action} ${f.path}`} onClick={() => void run(pathsOf(f))}>
+            <Button variant="ghost" size="sm" className="size-7 px-0" title={action} aria-label={`${action} ${f.path}`} onClick={() => void run(pathsOf(f))}>
               {sign}
-            </button>
+            </Button>
             <span className={`code code-${code}`}>{code === '?' ? 'U' : code}</span>
           </div>
         )
       })}
-    </section>
+      <Button variant="outline" size="sm" className="mt-2" aria-label={`${action} all`} onClick={() => void run(files.flatMap(pathsOf))}>
+        {sign} {action} All
+      </Button>
+    </>
   )
 }

@@ -1,0 +1,41 @@
+# Documentation
+
+Every command is in **Help > Show All Commands** (Ctrl+Shift+P). Ctrl+P opens a file by name.
+
+## Files
+
+- **New Text File** starts without a name. You choose one when you save it.
+- **Autosave** saves files and notes a second after you stop typing. It leaves new text files, `settings.json` and files that changed on disk to you.
+- **Save as** can write anywhere, but Meicode only opens files in the open folder.
+
+## Search and replace
+
+Find in Files looks through the open folder, except files that git ignores. Turn on **Replace** below the search box to change every match. With **Regex** on, `$1` stands for the first group. Save your edits first: files with unsaved edits are not changed.
+
+## Terminal
+
+- **Split Terminal** puts a second one beside it. **New Terminal Window** opens a window of its own.
+- **Run Task** lists the scripts in `package.json` and the tasks in `.vscode/tasks.json`. **Run Build Task** starts the default build task, or the `build` script. Tasks that only depend on other tasks are not listed.
+- **Run Active File** saves the file and runs it with the program for its type, such as `node` or `python`, which has to be installed.
+- **Run Selected Text** sends the selection, or the line of the cursor, to the open terminal.
+
+## Debugging
+
+- **Run > Start Debugging** (F5) runs the open JavaScript, TypeScript or Python file, or a configuration of the type `node`, `python` or `debugpy` from `.vscode/launch.json`. The first time, Meicode asks before it downloads the debugger. Node.js or Python has to be installed. For Python, a `.venv` or `venv` in the folder is used.
+- Click left of a line number, or press F9, to set a breakpoint. F10 steps over, F11 into and Shift+F11 out. F6 pauses, Shift+F5 stops.
+- While the program is paused, **Run and Debug** shows its variables and call stack, and the **Debug Console** evaluates what you type.
+- The program cannot ask for input there. Use **Run without Debugging** for that. A `preLaunchTask` is not run.
+
+## Extensions
+
+**Settings > Extensions** finds and installs themes, file icons, snippets and languages from Open VSX. Choose the theme and the icons at the top of that page. A theme changes the editor, not the rest of Meicode. An extension's own program is never kept or run, so extensions that are programs cannot be installed. Languages that Meicode already colors keep their colors, and icons that are a font are not shown.
+
+## AI
+
+Add a key in **Settings > AI Keys**, then choose a model in the AI panel. The agent asks before it runs a command. Commands you always allow are listed in **Settings > Permissions**.
+
+## Settings
+
+Everything is stored in `settings.json`, which you can also edit by hand: **File > Preferences > Settings (JSON)**.
+
+A snippet's text can hold places to jump to with Tab: `$1`, `$2`, and `$0` for the last one. `${1:name}` starts with a suggestion.

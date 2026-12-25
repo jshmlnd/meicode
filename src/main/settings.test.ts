@@ -1,8 +1,8 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { DEFAULT_SETTINGS, loadSettings } from './settings'
+import { DEFAULT_SETTINGS, loadSettings, setSetting } from './settings'
 
 const file = (text: string) => {
   const p = join(mkdtempSync(join(tmpdir(), 'meicode-set-')), 'settings.json')
@@ -17,7 +17,13 @@ test('missing file gives the defaults', () => {
     'editor.wordWrap': 'off',
     'terminal.shell': null,
     'git.blame.inline': true,
-    'ai.ollama.url': 'http://localhost:11434'
+    'ai.ollama.url': 'http://localhost:11434',
+    'files.autoSave': false,
+    'layout.density': 'comfortable',
+    'editor.colorTheme': null,
+    'explorer.iconTheme': null,
+    keybindings: {},
+    snippets: {}
   })
 })
 
@@ -37,7 +43,12 @@ test.each([
   '{"git.blame.inline": "yes"}',
   '{"ai.ollama.url": "localhost"}',
   '{"ai.ollama.url": "file:///c:/x"}',
-  '{"ai.ollama.url": 5}'
+  '{"ai.ollama.url": 5}',
+  '{"files.autoSave": "yes"}',
+  '{"layout.density": "huge"}',
+  '{"keybindings": {"a": 5}}',
+  '{"keybindings": []}',
+  '{"snippets": {"a": {"prefix": "x"}}}'
 ])('wrongly typed %s falls back to the default', (text) => {
   expect(loadSettings(file(text))).toEqual(DEFAULT_SETTINGS)
 })
@@ -48,4 +59,23 @@ test('a shell path is kept', () => {
 
 test('a file saved with a BOM still loads', () => {
   expect(loadSettings(file('﻿{"editor.tabSize": 2}'))['editor.tabSize']).toBe(2)
+})
+
+test('setting one keeps everything else in the file', () => {
+  const p = file('﻿{"mine": 1, "editor.tabSize": 2}')
+  setSetting(p, 'editor.fontSize', 20)
+  expect(JSON.parse(readFileSync(p, 'utf8'))).toEqual({ mine: 1, 'editor.tabSize': 2, 'editor.fontSize': 20 })
+  const fresh = join(mkdtempSync(join(tmpdir(), 'meicode-set-')), 'settings.json')
+  setSetting(fresh, 'files.autoSave', true)
+  expect(loadSettings(fresh)).toEqual({ ...DEFAULT_SETTINGS, 'files.autoSave': true })
+})
+
+test('a file with a mistake, a wrong value or an unknown key is not written', () => {
+  const p = file('{oops')
+  expect(() => setSetting(p, 'editor.fontSize', 20)).toThrow('mistake')
+  expect(readFileSync(p, 'utf8')).toBe('{oops')
+  const good = file('{}')
+  expect(() => setSetting(good, 'editor.fontSize', -1)).toThrow()
+  expect(() => setSetting(good, 'toString', 'x')).toThrow()
+  expect(readFileSync(good, 'utf8')).toBe('{}')
 })

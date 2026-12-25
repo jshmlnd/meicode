@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/renderer/styles.css"
+        ],
+        "createdAt": "2026-11-23T17:49:00.234Z",
+        "reason": "agent triage: editor gutter change bars (added/modified/deleted) specified in the M1 plan Task 13, not card accents"
+      }
+    ]
+  }
+}

@@ -2,7 +2,7 @@ import type { editor } from 'monaco-editor/editor/editor.api'
 import type { Eol, FileContent, FsEvent } from '../../shared/api'
 import { languageForPath } from '../../shared/languages'
 import { monaco, setupMonaco } from '../monaco/setup'
-import { noteId, renamed, SETTINGS_DOC } from './tabs'
+import { isUntitled, noteId, renamed, SETTINGS_DOC } from './tabs'
 
 type Model = editor.ITextModel
 interface Doc {
@@ -28,14 +28,17 @@ export function onDirtyChange(cb: () => void): () => void {
 
 function language(key: string): string {
   if (key === SETTINGS_DOC) return 'json'
+  if (isUntitled(key)) return 'plaintext'
   return noteId(key) === null ? languageForPath(key) : 'markdown'
 }
 
 async function read(key: string): Promise<FileContent> {
   const note = noteId(key)
   if (note !== null) return window.meicode.notes.read(note)
+  if (isUntitled(key)) return { kind: 'text', text: '', eol: '\r\n', bom: false, stamp: '' }
   if (key !== SETTINGS_DOC) return window.meicode.fs.read(key)
-  return { kind: 'text', text: await window.meicode.settings.readRaw(), eol: '\n', bom: false, stamp: '' }
+  const text = await window.meicode.settings.readRaw()
+  return { kind: 'text', text, eol: '\n', bom: false, stamp: text }
 }
 
 export function getModel(key: string): Promise<Model | 'binary' | 'tooLarge'> {
@@ -81,7 +84,7 @@ export const affectedBy = ({ type, path }: FsEvent): string[] =>
   [...docs.keys()].filter(
     (key) =>
       key === path ||
-      (path === '' && key !== SETTINGS_DOC) ||
+      (path === '' && key !== SETTINGS_DOC && !isUntitled(key)) ||
       // Windows reports a renamed folder once, without its files.
       (type !== 'change' && key.startsWith(path + '/'))
   )
@@ -97,8 +100,10 @@ export function save(key: string, overwrite = false): Promise<'saved' | 'conflic
     const text = doc.model.getValue(LF)
     const note = noteId(key)
     const expected = overwrite ? undefined : doc.stamp
-    if (key === SETTINGS_DOC) await window.meicode.settings.writeRaw(text)
-    else {
+    if (key === SETTINGS_DOC) {
+      await window.meicode.settings.writeRaw(text)
+      doc.stamp = text
+    } else {
       // The path may have changed while this save waited in line.
       const path = [...docs].find(([, d]) => d === doc)?.[0] ?? key
       const result =
@@ -122,6 +127,18 @@ export function save(key: string, overwrite = false): Promise<'saved' | 'conflic
     () => {}
   )
   return result
+}
+
+/** What Save as writes, and how to tell that this version of it is safe on disk. */
+export function snapshot(key: string): { text: string; eol: Eol; bom: boolean; saved: () => void } | null {
+  const doc = docs.get(key)
+  if (!doc) return null
+  const version = doc.model.getAlternativeVersionId()
+  const saved = () => {
+    doc.savedVersion = version
+    changed()
+  }
+  return { text: doc.model.getValue(LF), eol: doc.eol, bom: doc.bom, saved }
 }
 
 export const reconcileDiskChange = (isDirtyNow: boolean): 'reload' | 'keep-and-warn' =>
@@ -166,6 +183,11 @@ export function release(key: string): void {
   docs.delete(key)
   doc.model.dispose()
   changed()
+}
+
+/** Call when the known languages changed. */
+export function refreshLanguages(): void {
+  for (const [key, doc] of docs) if (doc.model.getLanguageId() !== language(key)) monaco.editor.setModelLanguage(doc.model, language(key))
 }
 
 export function renameDocs(from: string, to: string): void {

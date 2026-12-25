@@ -16,7 +16,7 @@ test('quick open finds a file, and > switches to commands', async () => {
   await expect(page.getByRole('tab', { name: 'Output' })).toBeInViewport()
 
   await page.keyboard.press('Control+Shift+P')
-  await page.getByRole('combobox').fill('>settings')
+  await page.getByRole('combobox').fill('>open settings.json')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('tab', { name: 'settings.json' })).toBeVisible()
   await expect(page.locator('.view-lines')).toContainText('editor.fontSize')

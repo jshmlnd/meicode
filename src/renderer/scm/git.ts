@@ -1,4 +1,4 @@
-import { toast } from 'zjkm-ui/toaster'
+import { toast } from '../ui/toast'
 import type { GitFileStatus, GitResult } from '../../shared/api'
 import { errorText } from '../errors'
 import { pick } from '../palette/Palette'

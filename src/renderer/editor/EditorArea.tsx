@@ -1,5 +1,4 @@
-import { Fragment } from 'react'
-import { Group, Panel, Separator } from 'react-resizable-panels'
+import { ResizableSplitPanels } from '@/components/resizable-split-panels'
 import { useStore } from '../store'
 import { EditorGroup } from './EditorGroup'
 
@@ -7,16 +6,11 @@ export function EditorArea() {
   const groups = useStore((s) => s.editor.groups)
   return (
     <main className="editors">
-      <Group orientation="horizontal">
-        {groups.map((g, i) => (
-          <Fragment key={g.id}>
-            {i > 0 && <Separator className="sash" />}
-            <Panel id={g.id} minSize="120px">
-              <EditorGroup group={g} />
-            </Panel>
-          </Fragment>
-        ))}
-      </Group>
+      <ResizableSplitPanels
+        variant="gooey"
+        className="h-full"
+        panels={groups.map((g, i) => ({ id: g.id, label: `Editor group ${i + 1}`, min: 10, content: <EditorGroup group={g} /> }))}
+      />
     </main>
   )
 }

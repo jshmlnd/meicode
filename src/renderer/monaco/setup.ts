@@ -5,11 +5,13 @@ import 'monaco-editor/features/register.all'
 import 'monaco-editor/languages/definitions/register.all'
 import { shikiToMonaco } from '@shikijs/monaco'
 import darkPlus from '@shikijs/themes/dark-plus'
-import { createHighlighterCore, type LanguageInput } from 'shiki/core'
+import { createHighlighterCore, type HighlighterCore, type LanguageInput, type LanguageRegistration, type ThemeRegistrationRaw } from 'shiki/core'
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import { registerCompletions } from '../agent/completions'
 import { cssColor } from '../cssColor'
 import { LANGUAGE_IDS } from '../../shared/languages'
+import type { ColorTheme, ExtensionSnippet } from '../extensions/parse'
+import { registerSnippets } from './snippets'
 
 const GRAMMARS: Record<string, LanguageInput> = {
   javascript: () => import('@shikijs/langs/javascript'),
@@ -70,29 +72,80 @@ const overrides = (accent: string, background: string) => ({
   'button.foreground': background,
   'inputOption.activeBorder': accent,
   'progressBar.background': accent,
-  'list.activeSelectionBackground': '#631f44',
-  'list.focusBackground': '#631f44',
-  'editorSuggestWidget.selectedBackground': '#631f44',
-  'menu.selectionBackground': '#631f44',
-  'textLink.foreground': '#ff6cb3'
+  'list.activeSelectionBackground': '#52233b',
+  'list.focusBackground': '#52233b',
+  'editorSuggestWidget.selectedBackground': '#52233b',
+  'menu.selectionBackground': '#52233b',
+  'textLink.foreground': '#f472b6'
 })
+
+/** What extensions add to the editor. */
+export interface Highlighting {
+  key: string
+  theme: ColorTheme | undefined
+  grammars: Record<string, unknown>[]
+  rules: (readonly [language: string, rules: monaco.languages.LanguageConfiguration])[]
+  languages: string[]
+  snippets: ExtensionSnippet[]
+}
+let extra: Highlighting = { key: '[[],null]', theme: undefined, grammars: [], rules: [], languages: [], snippets: [] }
+const EXTENSION_THEME = 'extension'
+let highlighter: HighlighterCore | undefined
+let extraRules: monaco.IDisposable[] = []
+// shikiToMonaco wraps these each time.
+const { setTheme, create } = monaco.editor
+
+/** Colors every language with what is installed now. The function that comes back lets go of the last highlighter. */
+async function highlight(): Promise<() => void> {
+  const { theme, grammars, rules, languages } = extra
+  const [injections, own] = [true, false].map((injects) => (grammars as unknown as LanguageRegistration[]).filter((g) => !!g.injectTo === injects)) as [LanguageRegistration[], LanguageRegistration[]]
+  const next = await createHighlighterCore({
+    themes: [{ ...darkPlus, name: THEME, colors: { ...darkPlus.colors, ...overrides(cssColor('--accent'), cssColor('--bg')) } }],
+    // First, so that the languages they add to know them.
+    langs: injections,
+    // shortcut: it skips the few patterns it cannot translate; switch to oniguruma WASM if an extension's language looks wrong
+    engine: createJavaScriptRegexEngine({ forgiving: true })
+  })
+  await next.loadLanguage(...LANGUAGE_IDS.map((id) => GRAMMARS[id]!))
+  const known = next.getLoadedLanguages()
+  const fresh = own.filter((g) => !known.includes(g.name))
+  // Together, because they may contain each other; one by one if something is wrong with one.
+  await next.loadLanguage(...fresh).catch(async () => {
+    for (const g of fresh) await next.loadLanguage(g).catch((e: unknown) => console.warn(`No colors for ${g.name}`, e))
+  })
+  if (theme) await next.loadTheme({ ...theme, name: EXTENSION_THEME } as ThemeRegistrationRaw)
+
+  for (const id of languages) monaco.languages.register({ id })
+  extraRules.forEach((r) => r.dispose())
+  extraRules = rules.map(([id, r]) => monaco.languages.setLanguageConfiguration(id, r))
+  Object.assign(monaco.editor, { setTheme, create })
+  shikiToMonaco(next, monaco)
+  monaco.editor.setTheme(theme ? EXTENSION_THEME : THEME)
+  const last = highlighter
+  highlighter = next
+  return () => last?.dispose()
+}
 
 async function setup(): Promise<typeof monaco> {
   self.MonacoEnvironment = { getWorker: () => new EditorWorker() }
-  const highlighter = await createHighlighterCore({
-    themes: [{ ...darkPlus, name: THEME, colors: { ...darkPlus.colors, ...overrides(cssColor('--accent'), cssColor('--bg')) } }],
-    langs: LANGUAGE_IDS.map((id) => GRAMMARS[id]!),
-    // shortcut: JS regex engine; switch to oniguruma WASM in M6 if a .vsix grammar needs it
-    engine: createJavaScriptRegexEngine({ forgiving: true })
-  })
   for (const id of LANGUAGE_IDS) monaco.languages.register({ id })
   for (const [id, rules] of Object.entries(MISSING_RULES)) monaco.languages.setLanguageConfiguration(id, rules)
-  shikiToMonaco(highlighter, monaco)
-  monaco.editor.setTheme(THEME)
+  await highlight()
   registerCompletions(monaco.languages)
+  registerSnippets(monaco.languages, () => extra.snippets)
   return monaco
 }
 
 let ready: Promise<typeof monaco> | undefined
 export const setupMonaco = (): Promise<typeof monaco> => (ready ??= setup())
+
+/** Call the function that comes back once no document uses a language that is gone. */
+export async function setHighlighting(next: Highlighting): Promise<() => void> {
+  if (next.key === extra.key) return () => {}
+  extra = next
+  // Not needed before the first file; setup uses it then.
+  if (!ready) return () => {}
+  await ready
+  return highlight()
+}
 export { monaco }

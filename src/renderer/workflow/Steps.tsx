@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { AnimatedCheckbox } from 'zjkm-ui/animated-checkbox'
+import { Button } from '@/components/button'
+import { Switch } from '@/components/switch'
+import { TextInput } from '@/components/text-input'
 import { type Flow, HIDDEN, MAX_COMMAND, MAX_STEPS, type Step } from '../../shared/workflow'
 import { Icon } from '../ui/Icon'
 
@@ -30,8 +32,10 @@ export function Steps({ flow, edit }: { flow: Flow; edit: (change: (f: Flow) => 
             <header className="scm-row">
               <strong>{title}</strong>
               {rows.length < MAX_STEPS && (
-                <button
-                  className="push"
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="push w-8 px-0"
                   title="Add Step"
                   aria-label={`Add step: ${title}`}
                   onClick={() => {
@@ -40,33 +44,39 @@ export function Steps({ flow, edit }: { flow: Flow; edit: (change: (f: Flow) => 
                   }}
                 >
                   <Icon name="add" />
-                </button>
+                </Button>
               )}
             </header>
             {rows.map(({ step, at }) => (
               <div key={at} className="flow-step">
-                <input
-                  aria-label="Command"
+                <TextInput
+                  label="Command"
+                  hideLabel
+                  className="min-w-0 flex-1 font-mono"
                   placeholder="npm test"
                   autoFocus={at === fresh}
                   maxLength={MAX_COMMAND}
                   value={step.run}
-                  onChange={(e) => change(at, { run: e.target.value.replaceAll(HIDDEN, '') })}
+                  onValueChange={(run) => change(at, { run: run.replaceAll(HIDDEN, '') })}
                 />
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-8 px-0"
                   title="Remove Step"
                   aria-label={`Remove step ${step.run}`}
                   onClick={() => edit((f) => ({ ...f, steps: f.steps.filter((_, i) => i !== at) }))}
                 >
                   <Icon name="close" />
-                </button>
-                <AnimatedCheckbox
-                  color="var(--accent)"
+                </Button>
+                <Switch
+                  variant="gooey"
+                  size="sm"
+                  label="Required"
+                  className="basis-full"
                   checked={step.required}
-                  onChange={(e) => change(at, { required: e.target.checked })}
-                >
-                  Required
-                </AnimatedCheckbox>
+                  onCheckedChange={(required) => change(at, { required })}
+                />
               </div>
             ))}
           </section>

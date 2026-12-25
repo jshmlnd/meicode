@@ -1,3 +1,4 @@
+import { Button } from '@/components/button'
 import { open } from '../editor/actions'
 import { useAgent } from './state'
 import { revert } from './restore'
@@ -26,9 +27,9 @@ export function Changes() {
             <span className={`code-${LETTERS[status]}`} title={status}>
               {LETTERS[status]}
             </span>
-            <button aria-label={`Revert ${path}`} onClick={() => void revert(checkpoint, path)}>
+            <Button variant="ghost" size="sm" className="h-7 px-2" aria-label={`Revert ${path}`} onClick={() => void revert(checkpoint, path)}>
               Revert
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

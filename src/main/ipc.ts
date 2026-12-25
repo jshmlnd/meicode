@@ -1,19 +1,21 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { app, ipcMain, shell } from 'electron'
-import type { Eol, Settings } from '../shared/api'
+import { join, relative } from 'node:path'
+import { app, dialog, ipcMain, shell } from 'electron'
+import type { Eol, SavedAs, SearchOptions, Settings } from '../shared/api'
 import { registerAgentIpc } from './agent'
 import { registerAiIpc } from './ai'
+import { registerDebugIpc } from './debug'
+import { registerExtensionsIpc } from './extensions'
 import * as files from './fs'
 import { Git } from './git'
 import { registerNotesIpc } from './notes'
 import { log } from './output'
 import { createPty, registerPtyEvents } from './pty'
 import { registerSkillsIpc } from './skills'
-import { canonicalRel, resolveInWorkspace } from './paths'
-import { listFiles, searchText } from './search'
+import { canonicalRel, resolveInWorkspace, toRel } from './paths'
+import { listFiles, replaceText, searchText } from './search'
 import { cancelSteps } from './steps'
-import { DEFAULT_SETTINGS, loadSettings, watchSettings } from './settings'
+import { DEFAULT_SETTINGS, loadSettings, setSetting, watchSettings } from './settings'
 import {
   allWindows, contextFor, createWindow, openFolderDialog, recentFolders, send, setRoot, type WindowContext
 } from './windows'
@@ -56,6 +58,7 @@ export function registerIpc(): void {
   handle('workspace:root', (ctx) => ctx.root)
   handle('workspace:openFolder', (ctx) => openFolderDialog(ctx))
   handle('workspace:newWindow', () => void createWindow(null))
+  handle('workspace:newTerminalWindow', (ctx) => void createWindow(ctx.root, true))
   handle('workspace:recent', () => recentFolders())
   handle('workspace:open', (ctx, folder: string) => {
     if (!recentFolders().includes(folder)) throw new Error('not a recent folder')
@@ -73,8 +76,16 @@ export function registerIpc(): void {
       return JSON.stringify(DEFAULT_SETTINGS, null, 2) + '\n'
     }
   })
-  handle('settings:writeRaw', (_ctx, text: string) => writeFileSync(settingsFile(), text))
-  watchSettings(settingsFile(), (s) => allWindows().forEach((ctx) => send(ctx, 'settings:change', s)))
+  const settingsChanged = (s: Settings) => allWindows().forEach((ctx) => send(ctx, 'settings:change', s))
+  handle('settings:writeRaw', (_ctx, text: string) => {
+    writeFileSync(settingsFile(), text)
+    settingsChanged(currentSettings())
+  })
+  handle('settings:set', (_ctx, key: string, value: unknown) => {
+    setSetting(settingsFile(), key, value)
+    settingsChanged(currentSettings())
+  })
+  watchSettings(settingsFile(), settingsChanged)
 
   handle('pty:create', (ctx, cols: number, rows: number) =>
     createPty(ctx, currentSettings()['terminal.shell'], cols, rows)
@@ -105,9 +116,12 @@ export function registerIpc(): void {
   registerAiIpc()
   registerAgentIpc()
   registerSkillsIpc()
+  registerExtensionsIpc()
+  registerDebugIpc()
 
-  handle('search:text', (ctx, query: string, opts: { regex: boolean; caseSensitive: boolean }) =>
-    searchText(rootOf(ctx), query, opts)
+  handle('search:text', (ctx, query: string, opts: SearchOptions) => searchText(rootOf(ctx), query, opts))
+  handle('search:replace', (ctx, query: string, replacement: string, opts: SearchOptions) =>
+    replaceText(rootOf(ctx), query, replacement, opts, noteSave)
   )
   handle('search:files', (ctx) => listFiles(rootOf(ctx)))
 
@@ -116,6 +130,20 @@ export function registerIpc(): void {
     const abs = inside(ctx, rel)
     noteSave(abs)
     return files.writeFile(abs, text, eol, bom, expectedStamp)
+  })
+  // Only the dialog names the file, so this may write outside the folder.
+  handle('fs:saveAs', async (ctx, name: string, text: string, eol: Eol, bom: boolean): Promise<SavedAs | null> => {
+    const { filePath: file } = await dialog.showSaveDialog(ctx.win, { defaultPath: ctx.root ? join(ctx.root, name) : name })
+    if (!file) return null
+    let path: string | null = null
+    try {
+      if (ctx.root) path = toRel(ctx.root, resolveInWorkspace(ctx.root, relative(ctx.root, file)))
+    } catch {
+      // Outside the folder.
+    }
+    noteSave(file)
+    await files.writeFile(file, text, eol, bom)
+    return { path: path && (await canonicalRel(ctx.root!, join(ctx.root!, path))), file }
   })
   handle('fs:readDir', (ctx, rel: string) => files.readDir(inside(ctx, rel), rel))
   const named = async (ctx: WindowContext, rel: string, make: (abs: string) => Promise<void>) => {

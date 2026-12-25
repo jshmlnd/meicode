@@ -34,7 +34,25 @@ const byExtension = new Map(
   )
 )
 
+/** From installed extensions: whole file names, and extensions with their dot. */
+let extra = new Map<string, string>()
+let extraIds: string[] = []
+
+export function setExtraLanguages(languages: { id: string; extensions: string[]; filenames: string[] }[]): void {
+  extra = new Map(languages.flatMap((l) => [...l.extensions, ...l.filenames].map((name) => [name.toLowerCase(), l.id] as const)))
+  extraIds = languages.map((l) => l.id)
+}
+
+export const languageIds = (): string[] => [...new Set([...LANGUAGE_IDS, ...extraIds])]
+
 export function languageForPath(path: string): string {
-  const ext = /[^/]*\.([^./]+)$/.exec(path)?.[1]
-  return (ext && byExtension.get(ext.toLowerCase())) || 'plaintext'
+  const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase()
+  const named = extra.get(name)
+  if (named) return named
+  // Longest extension first: '.blade.php' before '.php'.
+  for (let dot = name.indexOf('.'); dot >= 0; dot = name.indexOf('.', dot + 1)) {
+    const id = byExtension.get(name.slice(dot + 1)) ?? extra.get(name.slice(dot))
+    if (id) return id
+  }
+  return 'plaintext'
 }

@@ -1,7 +1,9 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { AnimatedCheckbox } from 'zjkm-ui/animated-checkbox'
-import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
-import { toast } from 'zjkm-ui/toaster'
+import { Button } from '@/components/button'
+import { Scrollbar } from '@/components/scrollbar'
+import { Switch } from '@/components/switch'
+import { TextInput } from '@/components/text-input'
+import { toast } from '../ui/toast'
 import { provider, type ProviderId } from '../../shared/ai'
 import type { Skill } from '../../shared/api'
 import { errorText } from '../errors'
@@ -20,15 +22,15 @@ export function Settings() {
   }, [])
 
   return (
-    <ThinScrollbar label="AI settings" className="fill">
+    <Scrollbar variant="gooey" autoHide label="AI settings" className="fill">
       <div className="ai-settings">
         <h3>Keys</h3>
         {providers.filter(({ id }) => provider(id).keyHeader).map((p) => <Key key={p.id} {...p} />)}
-        <p className="empty">Keys are encrypted on this computer. Ollama needs none; its address is in settings.json.</p>
+        <p className="empty">Keys are encrypted on this computer. Ollama needs none; its address is in Settings, under Preferences.</p>
         <Completions />
         <Skills />
       </div>
-    </ThinScrollbar>
+    </Scrollbar>
   )
 }
 
@@ -40,9 +42,7 @@ function Completions() {
       <h3>Inline completions</h3>
       <p className="empty">The text around the cursor is sent while you type. A small, fast model fits best.</p>
       <div className="ai-skill">
-        <AnimatedCheckbox color="var(--accent)" disabled={!model} checked={on} onChange={() => toggleCompletions()}>
-          Complete while typing
-        </AnimatedCheckbox>
+        <Switch variant="gooey" size="sm" label="Complete while typing" disabled={!model} checked={on} onCheckedChange={toggleCompletions} />
         <ModelPicker label="Completion model" value={model} onPick={(completions) => useChoice.setState({ completions })} />
       </div>
     </>
@@ -57,21 +57,23 @@ function Skills() {
   return (
     <>
       <h3>Skills</h3>
-      <p className="empty">The agent loads a skill when it fits. Checked skills are part of every request, and of its cost.</p>
+      <p className="empty">The agent loads a skill when it fits. Skills that are on are part of every request, and of its cost.</p>
       {skills.map((s) => (
         <div key={s.name} className="ai-skill" title={s.description}>
-          <AnimatedCheckbox
-            color="var(--accent)"
-            aria-label={s.name}
+          <Switch
+            variant="gooey"
+            size="sm"
+            label={s.name}
             checked={s.alwaysOn}
-            onChange={(e) => {
-              const alwaysOn = e.target.checked
-              setSkills(skills.map((x) => (x.name === s.name ? { ...x, alwaysOn } : x)))
-              window.meicode.skills.setAlwaysOn(s.name, alwaysOn).catch(failed).then(load)
+            onCheckedChange={(alwaysOn) => {
+              setSkills((now) => now.map((x) => (x.name === s.name ? { ...x, alwaysOn } : x)))
+              // Only then: a list from before the next click would flip that switch back.
+              window.meicode.skills.setAlwaysOn(s.name, alwaysOn).catch((e: unknown) => {
+                failed(e)
+                return load()
+              })
             }}
-          >
-            {s.name}
-          </AnimatedCheckbox>
+          />
           <small>{s.source === 'bundled' ? '' : s.source === 'user' ? 'yours' : 'this repository'}</small>
         </div>
       ))}
@@ -94,21 +96,23 @@ function Key({ id, ready }: { id: ProviderId; ready: boolean }) {
   return (
     <form className="ai-key" role="group" aria-label={name} onSubmit={onSubmit}>
       <span>{name}</span>
-      <input
+      <TextInput
         type="password"
-        aria-label={`${name} key`}
+        label={`${name} key`}
+        hideLabel
+        className="min-w-0 flex-1"
         placeholder={ready ? 'Saved' : 'Paste a key'}
         autoComplete="off"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onValueChange={setText}
       />
-      <button className="primary">Save</button>
+      <Button type="submit">Save</Button>
       {ready && (
         <>
           <small>Saved</small>
-          <button type="button" className="link" onClick={() => void save(null)}>
+          <Button variant="ghost" size="sm" onClick={() => void save(null)}>
             Remove
-          </button>
+          </Button>
         </>
       )}
     </form>

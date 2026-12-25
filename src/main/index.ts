@@ -1,7 +1,8 @@
 import { resolve } from 'node:path'
-import { app, BrowserWindow, dialog, Menu } from 'electron'
+import { app, type BrowserWindow, ipcMain, Menu } from 'electron'
 import { registerIpc } from './ipc'
-import { contextFor, createWindow, onRecentChanged, openFolderDialog, recentFolders, setRoot } from './windows'
+import { checkForUpdates } from './updates'
+import { contextFor, createWindow } from './windows'
 
 function folderArg(): string | null {
   const i = process.argv.indexOf('--folder')
@@ -9,41 +10,23 @@ function folderArg(): string | null {
   return value ? resolve(value) : null
 }
 
-function inFocusedWindow(run: (ctx: ReturnType<typeof contextFor>) => void | Promise<void>): void {
-  const win = BrowserWindow.getFocusedWindow()
-  const ctx = win ? contextFor(win.webContents) : createWindow(null)
-  Promise.resolve()
-    .then(() => run(ctx))
-    .catch((e: Error) => dialog.showErrorBox('meicode', e.message))
-}
-
-function buildMenu(): void {
-  const recent = recentFolders()
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      {
-        label: 'File',
-        submenu: [
-          { label: 'New Window', accelerator: 'Ctrl+Shift+N', click: () => void createWindow(null) },
-          { label: 'Open Folder…', accelerator: 'Ctrl+O', click: () => inFocusedWindow(openFolderDialog) },
-          {
-            label: 'Open Recent',
-            enabled: recent.length > 0,
-            submenu: recent.map((f) => ({ label: f, click: () => inFocusedWindow((ctx) => setRoot(ctx, f)) }))
-          },
-          { type: 'separator' },
-          { role: 'quit' }
-        ]
-      },
-      { label: 'View', submenu: [{ role: 'toggleDevTools' }, { role: 'togglefullscreen' }] }
-    ])
-  )
-}
-
 void app.whenReady().then(() => {
   registerIpc()
-  buildMenu()
-  onRecentChanged(buildMenu)
+  const onWindow = (name: string, run: (win: BrowserWindow) => unknown) =>
+    ipcMain.handle(`window:${name}`, (e) => run(contextFor(e.sender).win))
+  onWindow('minimize', (win) => win.minimize())
+  onWindow('toggleMaximize', (win) => (win.isMaximized() ? win.unmaximize() : win.maximize()))
+  onWindow('close', (win) => win.close())
+  onWindow('isMaximized', (win) => win.isMaximized())
+  onWindow('toggleFullScreen', (win) => win.setFullScreen(!win.isFullScreen()))
+  onWindow('toggleDevTools', (win) => win.webContents.toggleDevTools())
+  ipcMain.handle('window:edit', (e, action: string) => {
+    if (action === 'undo' || action === 'redo' || action === 'cut' || action === 'copy' || action === 'paste') e.sender[action]()
+  })
+  ipcMain.handle('app:quit', () => app.quit())
+  ipcMain.handle('app:checkForUpdates', () => checkForUpdates())
+  // The page draws the menus and handles their keys. These two must work even if the page does not.
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'View', submenu: [{ role: 'toggleDevTools' }, { role: 'togglefullscreen' }] }]))
   createWindow(folderArg())
 })
 app.on('window-all-closed', () => app.quit())

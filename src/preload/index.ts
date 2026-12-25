@@ -10,10 +10,23 @@ const on = (channel: string) => (cb: (...args: never[]) => void) => {
 }
 
 const api: MeicodeApi = {
+  window: {
+    minimize: call('window:minimize'),
+    toggleMaximize: call('window:toggleMaximize'),
+    close: call('window:close'),
+    isMaximized: call('window:isMaximized'),
+    toggleFullScreen: call('window:toggleFullScreen'),
+    toggleDevTools: call('window:toggleDevTools'),
+    onMaximized: on('window:maximized'),
+    edit: call('window:edit'),
+    checkForUpdates: call('app:checkForUpdates'),
+    quit: call('app:quit')
+  },
   workspace: {
     root: call('workspace:root'),
     openFolder: call('workspace:openFolder'),
     newWindow: call('workspace:newWindow'),
+    newTerminalWindow: call('workspace:newTerminalWindow'),
     recent: call('workspace:recent'),
     open: call('workspace:open'),
     reveal: call('workspace:reveal'),
@@ -23,11 +36,13 @@ const api: MeicodeApi = {
     get: call('settings:get'),
     readRaw: call('settings:readRaw'),
     writeRaw: call('settings:writeRaw'),
+    set: call('settings:set'),
     onChange: on('settings:change')
   },
   fs: {
     read: call('fs:read'),
     write: call('fs:write'),
+    saveAs: call('fs:saveAs'),
     readDir: call('fs:readDir'),
     createFile: call('fs:createFile'),
     createDir: call('fs:createDir'),
@@ -35,7 +50,7 @@ const api: MeicodeApi = {
     trash: call('fs:trash'),
     onEvent: on('fs:event')
   },
-  search: { text: call('search:text'), files: call('search:files') },
+  search: { text: call('search:text'), files: call('search:files'), replace: call('search:replace') },
   git: {
     status: call('git:status'),
     show: call('git:show'),
@@ -101,6 +116,28 @@ const api: MeicodeApi = {
     setAlwaysOn: call('skills:setAlwaysOn'),
     load: call('skills:load'),
     file: call('skills:file')
+  },
+  extensions: {
+    list: call('extensions:list'),
+    search: call('extensions:search'),
+    install: call('extensions:install'),
+    remove: call('extensions:remove'),
+    read: call('extensions:read'),
+    images: call('extensions:images'),
+    onChange: on('extensions:change')
+  },
+  debug: {
+    list: call('debug:list'),
+    install: call('debug:install'),
+    start: call('debug:start'),
+    stop: call('debug:stop'),
+    setBreakpoints: call('debug:setBreakpoints'),
+    step: call('debug:step'),
+    stack: call('debug:stack'),
+    scopes: call('debug:scopes'),
+    variables: call('debug:variables'),
+    evaluate: call('debug:evaluate'),
+    onEvent: on('debug:event')
   },
   pty: {
     create: call('pty:create'),

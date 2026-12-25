@@ -1,3 +1,4 @@
+import { StatusBar as Bar, type StatusItem } from '@/components/status-bar'
 import { toggleCompletions } from '../agent/completions'
 import { useChoice } from '../agent/models'
 import { pickBranch } from '../scm/git'
@@ -8,19 +9,16 @@ export function StatusBar() {
   const git = useStore((s) => s.git)
   const cursor = useStore((s) => s.cursor)
   const completions = useChoice((s) => s.completionsOn)
-  return (
-    <footer className="status-bar">
-      {git && (
-        <button title="Switch Branch" aria-label={`Branch ${git.branch ?? 'detached'}`} onClick={() => void pickBranch()}>
-          <Icon name="branch" /> {git.branch ?? 'detached'}
-          {git.ahead > 0 && ` ↑${git.ahead}`}
-          {git.behind > 0 && ` ↓${git.behind}`}
-        </button>
-      )}
-      <span className="push">{cursor && `Ln ${cursor.line}, Col ${cursor.column}`}</span>
-      <button title="Toggle AI Completions" aria-pressed={completions} onClick={toggleCompletions}>
-        Completions {completions ? 'on' : 'off'}
-      </button>
-    </footer>
-  )
+  const items: StatusItem[] = []
+  if (git) {
+    const moved = (git.ahead > 0 ? ` ↑${git.ahead}` : '') + (git.behind > 0 ? ` ↓${git.behind}` : '')
+    items.push({
+      id: 'branch', label: (git.branch ?? 'detached') + moved, icon: <Icon name="branch" />, hint: 'Switch branch', onSelect: () => void pickBranch()
+    })
+  }
+  if (cursor) items.push({ id: 'cursor', label: `Ln ${cursor.line}, Col ${cursor.column}`, end: true })
+  items.push({
+    id: 'completions', label: `Completions ${completions ? 'on' : 'off'}`, hint: 'Toggle AI completions', onSelect: toggleCompletions, end: true
+  })
+  return <Bar variant="gooey" items={items} className="shrink-0" />
 }

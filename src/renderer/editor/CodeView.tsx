@@ -1,9 +1,11 @@
 import type { editor } from 'monaco-editor/editor/editor.api'
 import { useEffect, useRef, useState } from 'react'
+import { useDebugDecorations } from '../debug/useDebugDecorations'
 import { monaco, setupMonaco } from '../monaco/setup'
 import { errorText } from '../errors'
 import { useStore } from '../store'
 import { useScmDecorations } from '../scm/useScmDecorations'
+import { watchFocus } from './focus'
 import { getModel } from './models'
 
 export function editorOptions(): editor.IEditorOptions & editor.IGlobalEditorOptions {
@@ -11,8 +13,16 @@ export function editorOptions(): editor.IEditorOptions & editor.IGlobalEditorOpt
   return {
     automaticLayout: true,
     fixedOverflowWidgets: true,
+    tabCompletion: 'onlySnippets',
     ...(s && { fontSize: s['editor.fontSize'], tabSize: s['editor.tabSize'], wordWrap: s['editor.wordWrap'] })
   }
+}
+
+const editors = new Map<string, editor.IStandaloneCodeEditor>()
+/** The editor of the active group, if it shows text. */
+export function activeEditor(): editor.IStandaloneCodeEditor | undefined {
+  const ed = editors.get(useStore.getState().editor.activeGroup)
+  return ed?.getModel() ? ed : undefined
 }
 
 const MESSAGES = {
@@ -30,20 +40,26 @@ export function CodeView({ groupId, doc, hidden }: { groupId: string; doc: strin
   const reveal = useStore((s) => s.reveal)
   const focused = useStore((s) => s.editor.activeGroup === groupId)
   const [shown, setShown] = useState<string>()
+  const watch = useRef<ReturnType<typeof watchFocus>>(null)
+  // The last place to go to; going there clears it, which is no new request.
+  const asked = useRef(reveal)
+  if (reveal) asked.current = reveal
 
   useEffect(() => {
     let created: editor.IStandaloneCodeEditor | undefined
     let gone = false
     void setupMonaco().then(() => {
       if (gone) return
-      created = monaco.editor.create(host.current!, { ...editorOptions(), model: null })
+      created = monaco.editor.create(host.current!, { ...editorOptions(), glyphMargin: true, model: null })
       created.onDidChangeCursorPosition(({ position }) =>
         useStore.setState({ cursor: { line: position.lineNumber, column: position.column } })
       )
+      editors.set(groupId, created)
       setEd(created)
     })
     return () => {
       gone = true
+      if (created && editors.get(groupId) === created) editors.delete(groupId)
       created?.dispose()
     }
   }, [])
@@ -75,6 +91,12 @@ export function CodeView({ groupId, doc, hidden }: { groupId: string; doc: strin
   }, [ed, doc])
 
   useScmDecorations(ed, shown === doc ? doc : undefined)
+  useDebugDecorations(ed, shown === doc ? doc : undefined)
+
+  useEffect(() => {
+    watch.current = watchFocus()
+    return watch.current.stop
+  }, [doc, focused, hidden, asked.current])
 
   useEffect(() => {
     if (!ed || shown !== doc || !focused || hidden) return
@@ -84,8 +106,10 @@ export function CodeView({ groupId, doc, hidden }: { groupId: string; doc: strin
       ed.revealPositionInCenter(position)
       useStore.setState({ reveal: null })
     }
+    if (watch.current?.movedOn()) return
     // Browsing the tree keeps focus there, so F2 and Delete still mean the file.
-    if (!document.activeElement?.closest('[role=tree]')) ed.focus()
+    // So do the arrow keys that walk along the tabs.
+    if (!document.activeElement?.matches('[role=tree] *, [aria-label="Open files"] :focus-visible')) ed.focus()
   }, [ed, shown, doc, focused, hidden, reveal])
 
   return (

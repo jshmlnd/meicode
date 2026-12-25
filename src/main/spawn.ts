@@ -1,5 +1,5 @@
 // Every process meicode starts is created here; M11 routes spawnPty into dev containers.
-import { type ChildProcess, execFile, spawn as start } from 'node:child_process'
+import { type ChildProcess, type ChildProcessWithoutNullStreams, execFile, spawn as start } from 'node:child_process'
 import { lstatSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -37,6 +37,12 @@ export function execHost(
     child.stdin?.on('error', () => {})
     child.stdin?.end(opts.input ?? '')
   })
+}
+
+/** Starts a program that meicode talks to. What it starts itself keeps Windows' normal behavior. */
+export function startProgram(cmd: string, args: string[], cwd: string, more: Record<string, string> = {}): ChildProcessWithoutNullStreams {
+  const { NoDefaultCurrentDirectoryInExePath: _, ...env } = process.env
+  return start(cmd, args, { cwd, env: { ...env, ...more }, windowsHide: true })
 }
 
 /** Ends a program and everything it started: git leaves the actual network work to a child of its own. */

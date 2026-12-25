@@ -1,4 +1,4 @@
-import { toast } from 'zjkm-ui/toaster'
+import { toast } from '../ui/toast'
 import { basesOf, branchOf, type Flow, matches, targetsOf, WORKFLOW_FILE } from '../../shared/workflow'
 import { open } from '../editor/actions'
 import { errorText } from '../errors'

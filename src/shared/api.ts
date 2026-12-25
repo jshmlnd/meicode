@@ -19,7 +19,16 @@ export interface Settings {
   'git.blame.inline': boolean    // default true
   'terminal.shell': string | null // null = pwsh.exe if on PATH, else powershell.exe
   'ai.ollama.url': string        // default 'http://localhost:11434'
+  'files.autoSave': boolean      // default false
+  'layout.density': 'comfortable' | 'compact' // default 'comfortable'
+  // Of an installed extension, as 'publisher.name/Label'; null = meicode's own
+  'editor.colorTheme': string | null
+  'explorer.iconTheme': string | null
+  keybindings: Record<string, string | null>  // by command id; null = no shortcut
+  snippets: Record<string, Snippet>           // by name
 }
+export interface Snippet { prefix: string; body: string; language?: string } // language: missing = all
+export interface SearchOptions { regex: boolean; caseSensitive: boolean }
 export interface SearchMatch { path: string; line: number; column: number; preview: string } // 1-based
 export type StatusCode = '.' | 'M' | 'A' | 'D' | 'R' | 'C' | 'U' | '?'
 export interface GitFileStatus { path: string; index: StatusCode; worktree: StatusCode; origPath?: string }
@@ -32,6 +41,39 @@ export type GitResult =
 export interface Repo { id: number; name: string; path: string }
 export interface Item { id: number; kind: 'todo' | 'note'; repoId: number | null; text: string; done: boolean } // text: a note's title
 export interface NotesList { repos: Repo[]; current: number | null; items: Item[] } // current: the window's repo
+
+/** path: workspace-relative, or null outside the folder. */
+export interface SavedAs { path: string | null; file: string }
+/** latest: null when nothing was published yet. */
+export interface UpdateInfo { current: string; latest: string | null; newer: boolean; url: string }
+
+/** What meicode uses of an installed extension. Paths are relative to its folder. */
+export interface Extension {
+  id: string // publisher.name, lower case
+  name: string; version: string; description: string
+  themes: { label: string; path: string; light: boolean }[]
+  iconThemes: { label: string; path: string }[]
+  snippets: { language: string; path: string }[]
+  grammars: { language: string | null; scopeName: string; path: string; injectTo: string[] }[]
+  languages: { id: string; extensions: string[]; filenames: string[]; configuration: string | null }[]
+  ignored: boolean // it has more, such as a program, which meicode does not run
+}
+export interface FoundExtension { id: string; name: string; publisher: string; version: string; description: string; downloads: number }
+
+export type DebuggerId = 'js' | 'python'
+export interface DebuggerInfo { id: DebuggerId; name: string; detail: string; version: string; bytes: number; installed: boolean }
+/** Lines from 1, by workspace-relative path. */
+export type Breakpoints = Record<string, number[]>
+/** path: workspace-relative, or null if the file is not in the folder. `label`: a note between frames, no place to go to. */
+export interface StackFrame { id: number; name: string; path: string | null; source: string; line: number; column: number; label: boolean }
+/** ref: asks for what is inside; 0 = nothing. */
+export interface Variable { name: string; value: string; ref: number }
+export type DebugStep = 'continue' | 'next' | 'stepIn' | 'stepOut' | 'pause'
+export type DebugEvent =
+  | { type: 'stopped'; session: number; thread: number; reason: string; text: string }
+  | { type: 'continued'; session: number }
+  | { type: 'output'; text: string; error: boolean }
+  | { type: 'ended' }
 
 /** path: workspace-relative */
 export interface Change { path: string; status: 'added' | 'modified' | 'deleted' }
@@ -46,21 +88,33 @@ export interface AiRequest {
 }
 
 export interface MeicodeApi {
-  workspace: { root(): Promise<string | null>; openFolder(): Promise<void>; newWindow(): Promise<void>; recent(): Promise<string[]>; open(path: string): Promise<void>
+  window: { minimize(): Promise<void>; toggleMaximize(): Promise<void>; close(): Promise<void>; isMaximized(): Promise<boolean>
+    toggleFullScreen(): Promise<void>; toggleDevTools(): Promise<void>
+    onMaximized(cb: (maximized: boolean) => void): Unsubscribe
+    /** Does it to whatever has the keyboard, like the keys do. */
+    edit(action: 'undo' | 'redo' | 'cut' | 'copy' | 'paste'): Promise<void>
+    checkForUpdates(): Promise<UpdateInfo>
+    quit(): Promise<void> } // every window
+  workspace: { root(): Promise<string | null>; openFolder(): Promise<void>; newWindow(): Promise<void>; newTerminalWindow(): Promise<void>; recent(): Promise<string[]>; open(path: string): Promise<void>
     reveal(rel: string): Promise<void>
     ask(message: string, buttons: string[]): Promise<number> } // index of the button; the last one is Cancel
-  settings: { get(): Promise<Settings>; readRaw(): Promise<string>; writeRaw(text: string): Promise<void>; onChange(cb: (s: Settings) => void): Unsubscribe }
+  settings: { get(): Promise<Settings>; readRaw(): Promise<string>; writeRaw(text: string): Promise<void>
+    set<K extends keyof Settings>(key: K, value: Settings[K]): Promise<void>; onChange(cb: (s: Settings) => void): Unsubscribe }
   fs: {
     read(rel: string): Promise<FileContent>
     /** With `expectedStamp`, refuses to overwrite a file that changed since. */
     write(rel: string, text: string, eol: Eol, bom: boolean, expectedStamp?: string): Promise<WriteResult>
+    /** Asks where to; null if that was cancelled. */
+    saveAs(name: string, text: string, eol: Eol, bom: boolean): Promise<SavedAs | null>
     readDir(rel: string): Promise<DirEntry[]>
     // These return the path as the disk spells it, whatever was typed.
     createFile(rel: string): Promise<string>; createDir(rel: string): Promise<string>
     rename(from: string, to: string): Promise<string>; trash(rel: string): Promise<void>
     onEvent(cb: (e: FsEvent[]) => void): Unsubscribe
   }
-  search: { text(query: string, opts: { regex: boolean; caseSensitive: boolean }): Promise<SearchMatch[]>; files(): Promise<string[]> }
+  search: { text(query: string, opts: SearchOptions): Promise<SearchMatch[]>; files(): Promise<string[]>
+    /** Returns the files it changed, and those it left alone because they changed meanwhile. */
+    replace(query: string, replacement: string, opts: SearchOptions): Promise<{ changed: string[]; skipped: string[] }> }
   git: {
     status(): Promise<GitStatus | null>            // null = folder is not a git repo
     show(ref: 'HEAD' | 'INDEX', rel: string): Promise<string | null> // LF-normalized; null if absent
@@ -124,6 +178,28 @@ export interface MeicodeApi {
     setAlwaysOn(name: string, on: boolean): Promise<void>
     load(name: string): Promise<{ text: string; dir: string; files: string[] }> // files: the other files of the skill
     file(name: string, path: string): Promise<string>
+  }
+  extensions: {
+    list(): Promise<Extension[]>
+    search(query: string, category: string): Promise<FoundExtension[]>
+    install(id: string): Promise<Extension>; remove(id: string): Promise<void>
+    read(id: string, path: string): Promise<string>
+    images(id: string, paths: string[]): Promise<Record<string, string | null>> // data addresses
+    onChange(cb: () => void): Unsubscribe
+  }
+  debug: {
+    list(): Promise<DebuggerInfo[]>
+    install(id: DebuggerId): Promise<void>
+    /** `config`: as in launch.json, with full paths. */
+    start(id: DebuggerId, config: Record<string, unknown>, breakpoints: Breakpoints): Promise<void>
+    stop(): Promise<void>
+    setBreakpoints(path: string, lines: number[]): Promise<void>
+    step(step: DebugStep, session?: number, thread?: number): Promise<void>
+    stack(session: number, thread: number): Promise<StackFrame[]>
+    scopes(session: number, frame: number): Promise<Variable[]>
+    variables(session: number, ref: number): Promise<Variable[]>
+    evaluate(session: number, expression: string, frame?: number): Promise<Variable>
+    onEvent(cb: (e: DebugEvent) => void): Unsubscribe
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
-import { listFiles, MAX_MATCHES, searchText } from './search'
+import { listFiles, MAX_MATCHES, replaceText, searchText } from './search'
 
 function folder(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'meicode-search-'))
@@ -78,4 +78,33 @@ test('a minified file does not freeze the app', async () => {
 test('columns stay right with several matches after wide characters', async () => {
   const dir = folder({ 'a.txt': 'é foo 😀 foo foo@' })
   expect((await searchText(dir, 'foo', plain)).map((m) => m.column)).toEqual([3, 10, 14])
+})
+
+test('replaces every match and nothing else', async () => {
+  const dir = folder({ 'a.txt': '﻿é foo foo\r\nbar foo', 'src/b.ts': 'Foo\n', '.gitignore': 'out/\n', 'out/c.txt': 'foo' })
+  const text = (p: string) => readFileSync(join(dir, p), 'utf8')
+  expect(await replaceText(dir, 'foo', '$1 ü', plain)).toEqual({ changed: ['a.txt'], skipped: [] })
+  expect(text('a.txt')).toBe('﻿é $1 ü $1 ü\r\nbar $1 ü')
+  expect([text('src/b.ts'), text('out/c.txt')]).toEqual(['Foo\n', 'foo'])
+  await replaceText(dir, '(F)(o+)', '$2-$1', { regex: true, caseSensitive: true })
+  expect(text('src/b.ts')).toBe('oo-F\n')
+  expect(await replaceText(dir, 'oo-', '', plain)).toMatchObject({ changed: ['src/b.ts'] })
+  expect(text('src/b.ts')).toBe('F\n')
+})
+
+test('what cannot be replaced safely is left alone', async () => {
+  const dir = folder({ 'many.txt': 'x\n'.repeat(MAX_MATCHES + 1) })
+  await expect(replaceText(dir, 'x', 'y', plain)).rejects.toThrow('narrower')
+  expect(readFileSync(join(dir, 'many.txt'), 'utf8')).not.toContain('y')
+  await expect(replaceText(dir, '(', 'y', { regex: true, caseSensitive: true })).rejects.toThrow()
+  const wide = folder({})
+  writeFileSync(join(wide, 'wide.txt'), Buffer.from('﻿foo', 'utf16le'))
+  expect(await replaceText(wide, 'foo', 'y', plain)).toEqual({ changed: [], skipped: ['wide.txt'] })
+})
+
+test('replacing stops before it changes anything if not all matches could be read', async () => {
+  const line = `foo ${'x'.repeat(2_000_000)}\n`
+  const dir = folder(Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`${i}.txt`, line])))
+  await expect(replaceText(dir, 'foo', 'bar', { regex: false, caseSensitive: true })).rejects.toThrow('narrower')
+  expect(await searchText(dir, 'bar', { regex: false, caseSensitive: true })).toEqual([])
 })

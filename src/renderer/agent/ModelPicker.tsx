@@ -1,53 +1,49 @@
 import { useEffect, useState } from 'react'
-import {
-  ModelSelector, ModelSelectorContent, ModelSelectorEmpty, ModelSelectorGroup, ModelSelectorInput, ModelSelectorItem,
-  ModelSelectorList, ModelSelectorName, ModelSelectorTrigger
-} from 'zjkm-ui-ai-elements/model-selector'
+import { type AIModel, AIModelPicker } from '@/components/ai-model-picker'
 import { provider } from '../../shared/ai'
 import { listModels, type ModelRef } from './models'
 
+type Lists = Awaited<ReturnType<typeof listModels>>
+
+const idOf = (m: ModelRef) => `${m.provider}/${m.id}`
+const row = (m: ModelRef): AIModel => ({ id: idOf(m), name: m.id, provider: provider(m.provider).name })
+const note = (id: string, name: string, more?: Partial<AIModel>): AIModel => ({ id: `note:${id}`, name, disabled: true, ...more })
+
 export function ModelPicker(props: { label: string; value: ModelRef | null; onPick: (m: ModelRef) => void }) {
   const { label, value, onPick } = props
-  const [open, setOpen] = useState(false)
-  const [lists, setLists] = useState<Awaited<ReturnType<typeof listModels>>>()
+  const [opened, setOpened] = useState(0)
+  const [lists, setLists] = useState<Lists>()
 
   useEffect(() => {
-    if (!open) return
+    if (opened === 0) return
     let stale = false
     void listModels().then((l) => !stale && setLists(l))
     return () => void (stale = true)
-  }, [open])
+  }, [opened])
+
+  const found = lists?.flatMap((l) => l.models) ?? []
+  const models = [
+    // The chosen one shows before the lists are read, and when its provider cannot be reached.
+    ...(value && !found.some((m) => idOf(m) === idOf(value)) ? [row(value)] : []),
+    ...found.map(row),
+    ...(lists ?? []).flatMap((l) => (l.error ? [note(l.provider, l.error, { provider: provider(l.provider).name })] : []))
+  ]
+  if (!lists) models.push(note('loading', 'Loading…'))
+  else if (models.length === 0) models.push(note('none', 'No models. Add a key in the AI settings.'))
 
   return (
-    <ModelSelector open={open} onOpenChange={setOpen}>
-      <ModelSelectorTrigger asChild>
-        <button type="button" className="model-button" aria-label={label} title={value ? `${label}: ${value.id}` : label}>
-          {value?.id ?? 'Pick a model'}
-        </button>
-      </ModelSelectorTrigger>
-      <ModelSelectorContent title={label} aria-describedby={undefined}>
-        <ModelSelectorInput placeholder="Search models" />
-        <ModelSelectorList>
-          <ModelSelectorEmpty>{lists ? 'No models. Add a key in the AI settings.' : 'Loading…'}</ModelSelectorEmpty>
-          {lists?.map(({ provider: id, models, error }) => (
-            <ModelSelectorGroup key={id} heading={provider(id).name}>
-              {error && <p className="empty">{error}</p>}
-              {models.map((m) => (
-                <ModelSelectorItem
-                  key={m.id}
-                  value={`${id}/${m.id}`}
-                  onSelect={() => {
-                    onPick(m)
-                    setOpen(false)
-                  }}
-                >
-                  <ModelSelectorName>{m.id}</ModelSelectorName>
-                </ModelSelectorItem>
-              ))}
-            </ModelSelectorGroup>
-          ))}
-        </ModelSelectorList>
-      </ModelSelectorContent>
-    </ModelSelector>
+    // The picker does not say when it opens, and the providers are asked only then.
+    <div className="min-w-0" onClickCapture={(e) => e.currentTarget.contains(e.target as Node) && setOpened((n) => n + 1)}>
+      <AIModelPicker
+        variant="gooey"
+        label={label}
+        models={models}
+        value={value ? idOf(value) : ''}
+        onValueChange={(id) => {
+          const picked = found.find((m) => idOf(m) === id)
+          if (picked) onPick(picked)
+        }}
+      />
+    </div>
   )
 }

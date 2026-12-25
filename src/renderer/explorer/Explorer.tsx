@@ -1,16 +1,19 @@
-import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
-import { AlertDialog } from 'zjkm-ui/alert-dialog'
-import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
-import { toast } from 'zjkm-ui/toaster'
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Button } from '@/components/button'
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ContextMenu, type ContextMenuItem } from '@/components/context-menu'
+import { FileTree, type FileTreeNode } from '@/components/file-tree'
+import { Scrollbar } from '@/components/scrollbar'
+import { Tooltip } from '@/components/tooltip'
+import { toast } from '../ui/toast'
 import type { DirEntry } from '../../shared/api'
 import { baseName, makeRoomFor, open, openText, pathRemoved, pathRenamed } from '../editor/actions'
 import { activeTab } from '../editor/tabs'
 import { errorText } from '../errors'
+import { useExtensions } from '../extensions/state'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
-import { ContextMenu } from '../ui/ContextMenu'
 import { NameInput } from '../ui/NameInput'
-import { Tree, type TreeNode } from '../ui/tree'
 import { fileIcon, folderIcon, iconUrl } from './icons'
 import { dirsToRefresh, parentDir, sortEntries } from './tree'
 
@@ -18,12 +21,19 @@ type Editing = { kind: 'rename'; path: string } | { kind: 'file' | 'folder'; par
 /** Row id of the input for a new entry; ':' cannot appear in a real path. */
 const NEW_ID = ':new'
 
+const icon = (name: string) => <img src={iconUrl(name)} alt="" draggable={false} className="size-4 in-[[aria-selected=true]]:brightness-0" />
 const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name)
 
 /** Shows the active file in the tree. */
 export function revealActive(): void {
   useStore.getState().showSideView('explorer')
   window.dispatchEvent(new Event('meicode:reveal-active'))
+}
+
+/** Asks for a name in the tree, and opens the new file. */
+export function newFile(): void {
+  useStore.getState().showSideView('explorer')
+  window.dispatchEvent(new Event('meicode:new-file'))
 }
 
 export function Explorer() {
@@ -33,9 +43,10 @@ export function Explorer() {
   const [dirs, setDirs] = useState<Record<string, DirEntry[]>>({})
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [picked, setPicked] = useState<string>()
-  const [menu, setMenu] = useState<{ x: number; y: number; node: TreeNode | null }>()
+  const [menu, setMenu] = useState<FileTreeNode | null>(null) // what was right-clicked; null is the folder itself
   const [editing, setEditing] = useState<Editing>()
   const [deleting, setDeleting] = useState<string>()
+  const icons = useExtensions((s) => s.icons)
   const loaded = useRef(new Set<string>())
 
   const load = useCallback(async (dir: string) => {
@@ -51,7 +62,7 @@ export function Explorer() {
 
   const expand = useCallback(
     (dir: string) => {
-      setExpanded((s) => new Set(s).add(dir))
+      setExpanded((s) => (s.has(dir) ? s : new Set(s).add(dir)))
       if (!loaded.current.has(dir)) void load(dir)
     },
     [load]
@@ -90,6 +101,12 @@ export function Explorer() {
     if (parent) expand(parent)
     setEditing({ kind, parent })
   }
+
+  useEffect(() => {
+    const run = () => startNew('file', '')
+    window.addEventListener('meicode:new-file', run)
+    return () => window.removeEventListener('meicode:new-file', run)
+  }, [])
 
   const finish = async (name: string) => {
     const edit = editing
@@ -140,37 +157,43 @@ export function Explorer() {
     }
   }
 
-  const toNodes = (dir: string): TreeNode[] => {
-    const nodes = (dirs[dir] ?? []).map((e) => ({
-      id: e.path,
-      name: e.name,
-      children: e.isDir ? (expanded.has(e.path) ? toNodes(e.path) : []) : undefined
-    }))
-    return editing && editing.kind !== 'rename' && editing.parent === dir ? [{ id: NEW_ID, name: '' }, ...nodes] : nodes
+  const input = (name: string) => <NameInput initial={name} onDone={(typed) => void finish(typed)} />
+  const toNodes = (dir: string): FileTreeNode[] => {
+    const nodes = (dirs[dir] ?? []).map(({ path, name, isDir }): FileTreeNode => {
+      const isOpen = expanded.has(path)
+      return {
+        id: path,
+        name,
+        children: isDir ? (isOpen ? toNodes(path) : []) : undefined,
+        icon: icon(isDir ? folderIcon(name, isOpen) : fileIcon(name)),
+        content: editing?.kind === 'rename' && editing.path === path ? input(name) : undefined
+      }
+    })
+    if (!editing || editing.kind === 'rename' || editing.parent !== dir) return nodes
+    return [{ id: NEW_ID, name: `New ${editing.kind}`, icon: icon(editing.kind === 'file' ? fileIcon('') : folderIcon('', false)), content: input('') }, ...nodes]
   }
 
-  const onKey = (node: TreeNode, e: KeyboardEvent) => {
+  const nodes = useMemo(() => toNodes(''), [dirs, expanded, editing, icons])
+
+  const onKey = (node: FileTreeNode, e: KeyboardEvent) => {
     if (e.key === 'F2') setEditing({ kind: 'rename', path: node.id })
     else if (e.key === 'Delete') setDeleting(node.id)
     else return
     e.preventDefault()
   }
 
-  const targetDir = menu?.node ? (menu.node.children ? menu.node.id : parentDir(menu.node.id)) : ''
-  const menuItems = () => {
-    const node = menu?.node
-    return [
-      { label: 'New File', run: () => startNew('file', targetDir) },
-      { label: 'New Folder', run: () => startNew('folder', targetDir) },
-      ...(node
-        ? [
-            { label: 'Rename', keys: 'F2', run: () => setEditing({ kind: 'rename', path: node.id }) },
-            { label: 'Delete', keys: 'Del', run: () => setDeleting(node.id) }
-          ]
-        : []),
-      { label: 'Reveal in File Explorer', run: () => void window.meicode.workspace.reveal(node?.id ?? '') }
-    ]
-  }
+  const targetDir = menu ? (menu.children ? menu.id : parentDir(menu.id)) : ''
+  const menuItems: ContextMenuItem[] = [
+    { label: 'New File', onSelect: () => startNew('file', targetDir) },
+    { label: 'New Folder', onSelect: () => startNew('folder', targetDir) },
+    ...(menu
+      ? [
+          { label: 'Rename', shortcut: 'F2', onSelect: () => setEditing({ kind: 'rename', path: menu.id }) },
+          { label: 'Delete', shortcut: 'Del', danger: true, onSelect: () => setDeleting(menu.id) }
+        ]
+      : []),
+    { label: 'Reveal in File Explorer', onSelect: () => void window.meicode.workspace.reveal(menu?.id ?? '') }
+  ]
 
   const hasUnsaved =
     deleting !== undefined && useStore.getState().dirty.some((d) => d === deleting || d.startsWith(deleting + '/'))
@@ -178,55 +201,55 @@ export function Explorer() {
   return (
     <div
       className="column explorer"
-      onContextMenu={(e) => setMenu({ x: e.clientX, y: e.clientY, node: null })}
+      // Runs before the row's own handler.
+      onContextMenuCapture={() => setMenu(null)}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => dropInto(e.dataTransfer.getData('text/x-tree-id'), '')}
     >
       <header className="view-actions">
         <strong>{root.slice(root.lastIndexOf('\\') + 1)}</strong>
-        <button className="push" title="New File" aria-label="New file" onClick={() => startNew('file', '')}>
-          <Icon name="newFile" />
-        </button>
-        <button title="New Folder" aria-label="New folder" onClick={() => startNew('folder', '')}>
-          <Icon name="newFolder" />
-        </button>
+        <Tooltip variant="gooey" label="New file">
+          <Button variant="ghost" size="sm" className="push w-8 px-0" aria-label="New file" onClick={() => startNew('file', '')}>
+            <Icon name="newFile" />
+          </Button>
+        </Tooltip>
+        <Tooltip variant="gooey" label="New folder">
+          <Button variant="ghost" size="sm" className="w-8 px-0" aria-label="New folder" onClick={() => startNew('folder', '')}>
+            <Icon name="newFolder" />
+          </Button>
+        </Tooltip>
       </header>
-      <ThinScrollbar label="Files" className="fill">
-        <Tree
-          label="Files"
-          nodes={toNodes('')}
-          selected={picked}
-          expanded={expanded}
-          onToggle={(id, on) =>
-            on ? expand(id) : setExpanded((s) => new Set([...s].filter((x) => x !== id)))
-          }
-          onSelect={(node) => {
-            if (node.id === NEW_ID) return
-            setPicked(node.id)
-            if (!node.children) open({ kind: 'file', path: node.id })
-          }}
-          onKey={onKey}
-          iconFor={(node, open) => iconUrl(node.children ? folderIcon(node.name, open) : fileIcon(node.name))}
-          onContextMenu={(node, e) => setMenu({ x: e.clientX, y: e.clientY, node })}
-          onDropInto={(dragged, node) => dropInto(dragged, node.children ? node.id : parentDir(node.id))}
-          renderName={(node) =>
-            node.id === NEW_ID || (editing?.kind === 'rename' && editing.path === node.id) ? (
-              <NameInput initial={node.name} onDone={(name) => void finish(name)} />
-            ) : null
-          }
-        />
-      </ThinScrollbar>
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems()} onClose={() => setMenu(undefined)} />}
-      <AlertDialog
+      <ContextMenu variant="gooey" items={menuItems} className="flex min-h-0 flex-1 flex-col">
+        <Scrollbar variant="gooey" autoHide label="Files" className="fill">
+          <FileTree
+            variant="gooey"
+            className="mx-1 w-auto pb-1"
+            nodes={nodes}
+            value={picked}
+            open={expanded}
+            onOpenChange={(id, on) => (on ? expand(id) : setExpanded((s) => new Set([...s].filter((x) => x !== id))))}
+            onValueChange={(id, node) => {
+              if (id === NEW_ID) return
+              setPicked(id)
+              if (!node.children) open({ kind: 'file', path: id })
+            }}
+            onKey={onKey}
+            onContextMenu={setMenu}
+            onDropInto={(dragged, node) => dropInto(dragged, node.children ? node.id : parentDir(node.id))}
+          />
+        </Scrollbar>
+      </ContextMenu>
+      <ConfirmDialog
+        variant="gooey"
         open={deleting !== undefined}
         title={`Move "${baseName(deleting ?? '')}" to the Recycle Bin?`}
         description={
           hasUnsaved ? 'It has unsaved changes, which will be lost.' : 'You can restore it from the Recycle Bin.'
         }
         confirmLabel="Delete"
-        tone="danger"
+        danger
         onConfirm={() => void remove(deleting!)}
-        onCancel={() => setDeleting(undefined)}
+        onOpenChange={() => setDeleting(undefined)}
       />
     </div>
   )

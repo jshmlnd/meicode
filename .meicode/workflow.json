@@ -1,0 +1,50 @@
+{
+  "branches": [
+    {
+      "name": "feature/*",
+      "protected": false,
+      "x": 2,
+      "y": -67
+    },
+    {
+      "name": "bugfix/*",
+      "protected": false,
+      "x": 0,
+      "y": 120
+    },
+    {
+      "name": "master",
+      "protected": true,
+      "x": 535,
+      "y": 9
+    },
+    {
+      "name": "dev/*",
+      "protected": false,
+      "x": 275,
+      "y": 7
+    }
+  ],
+  "edges": [
+    {
+      "from": "bugfix/*",
+      "to": "dev/*"
+    },
+    {
+      "from": "feature/*",
+      "to": "dev/*"
+    },
+    {
+      "from": "dev/*",
+      "to": "master"
+    }
+  ],
+  "steps": [
+    {
+      "on": "merge",
+      "into": "master",
+      "run": "npm test",
+      "required": true
+    }
+  ]
+}

@@ -16,17 +16,17 @@ const hidden = !!process.env['MEICODE_E2E']
 const contexts = new Map<WebContents, WindowContext>()
 /** Folders waiting for their window's reload; the old page keeps its root until it is really gone. */
 const pendingRoots = new Map<WindowContext, string>()
-let recentChanged = () => {}
-export const onRecentChanged = (cb: () => void) => void (recentChanged = cb)
 
 const stateFile = () => join(app.getPath('userData'), 'state.json')
 
-export function createWindow(folder: string | null): WindowContext {
+/** `terminal`: a window with nothing but terminals. */
+export function createWindow(folder: string | null, terminal = false): WindowContext {
   const win = new BrowserWindow({
     title: 'meicode',
-    width: 1280,
-    height: 800,
-    backgroundColor: '#1e1c1e',
+    width: terminal ? 900 : 1280,
+    height: terminal ? 560 : 800,
+    backgroundColor: '#111111',
+    titleBarStyle: 'hidden', // the page draws the bar and its buttons
     show: !hidden,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
@@ -58,7 +58,7 @@ export function createWindow(folder: string | null): WindowContext {
       ctx.root = root
       pendingRoots.delete(ctx)
     }
-    if (ctx.root) ctx.disposers.push(watchFolder(ctx.root, (events) => send(ctx, 'fs:event', events)))
+    if (ctx.root && !terminal) ctx.disposers.push(watchFolder(ctx.root, (events) => send(ctx, 'fs:event', events)))
     win.setTitle(ctx.root ? `${basename(ctx.root)} - meicode` : 'meicode')
   })
   // The page is an app, not a browser: a dropped file or stray link must not replace it.
@@ -67,6 +67,8 @@ export function createWindow(folder: string | null): WindowContext {
     if (/^https?:/i.test(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
+  win.on('maximize', () => send(ctx, 'window:maximized', true))
+  win.on('unmaximize', () => send(ctx, 'window:maximized', false))
   win.on('page-title-updated', (e) => e.preventDefault())
   win.on('closed', () => {
     dispose(ctx)
@@ -75,16 +77,16 @@ export function createWindow(folder: string | null): WindowContext {
 
   if (folder) {
     pendingRoots.set(ctx, folder)
-    rememberFolder(folder)
+    if (!terminal) rememberFolder(folder)
   }
-  load(win)
+  load(win, terminal ? 'terminal' : '')
   return ctx
 }
 
-function load(win: BrowserWindow): void {
+function load(win: BrowserWindow, hash: string): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL']
-  if (devUrl) void win.loadURL(devUrl)
-  else void win.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+  if (devUrl) void win.loadURL(`${devUrl}#${hash}`)
+  else void win.loadFile(join(import.meta.dirname, '../renderer/index.html'), { hash })
 }
 
 function dispose(ctx: WindowContext): void {
@@ -125,7 +127,6 @@ export function recentFolders(): string[] {
 
 function rememberFolder(folder: string): void {
   writeFileSync(stateFile(), JSON.stringify({ recent: addRecent(recentFolders(), folder) }))
-  recentChanged()
 }
 
 export async function openFolderDialog(ctx: WindowContext): Promise<void> {

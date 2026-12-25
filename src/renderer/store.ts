@@ -3,8 +3,9 @@ import type { GitStatus, NotesList, Settings } from '../shared/api'
 import type { PaletteState } from './palette/Palette'
 import type { EditorState } from './editor/tabs'
 
-export type SideView = 'explorer' | 'search' | 'scm'
+export type SideView = 'explorer' | 'search' | 'scm' | 'debug'
 export type RightTab = 'agent' | 'notes' | 'todo'
+export type SettingsSection = 'preferences' | 'layout' | 'shortcuts' | 'snippets' | 'ai' | 'permissions' | 'updates' | 'extensions'
 export type PanelTab = 'problems' | 'output' | 'debug' | 'terminal'
 
 export interface State {
@@ -21,6 +22,8 @@ export interface State {
   /** Where to put the cursor once this document is showing. */
   reveal: { doc: string; line: number; column: number } | null
   settings: Settings | null
+  /** What the Settings page shows. */
+  settingsSection: SettingsSection
   palette: PaletteState | null
   git: GitStatus | null
   gitError: string | null
@@ -59,6 +62,7 @@ export const useStore = create<State>()((set, get) => ({
   cursor: null,
   reveal: null,
   settings: null,
+  settingsSection: 'preferences',
   palette: null,
   git: null,
   gitError: null,

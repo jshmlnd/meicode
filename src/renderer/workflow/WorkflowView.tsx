@@ -1,8 +1,10 @@
 import type { editor } from 'monaco-editor/editor/editor.api'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatedCheckbox } from 'zjkm-ui/animated-checkbox'
-import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
-import { toast } from 'zjkm-ui/toaster'
+import { Button } from '@/components/button'
+import { Scrollbar } from '@/components/scrollbar'
+import { Switch } from '@/components/switch'
+import { TextInput } from '@/components/text-input'
+import { toast } from '../ui/toast'
 import { type Flow, formatFlow, nameProblem, parseFlow, removeBranch, renameBranch, setEdge, starterFlow } from '../../shared/workflow'
 import { open } from '../editor/actions'
 import { getModel } from '../editor/models'
@@ -72,9 +74,9 @@ export function WorkflowView({ path }: { path: string }) {
     return (
       <div className="empty">
         <p>This repository has no workflow yet.</p>
-        <button className="primary" onClick={() => void create()}>
+        <Button className="mt-3" onClick={() => void create()}>
           Create Workflow
-        </button>
+        </Button>
       </div>
     )
   }
@@ -106,9 +108,9 @@ function Editor({ path, model }: { path: string; model: Model }) {
     return (
       <div className="empty">
         <p>The workflow file cannot be read. {problem}</p>
-        <button className="primary" onClick={() => open({ kind: 'file', path })}>
+        <Button className="mt-3" onClick={() => open({ kind: 'file', path })}>
           Open as Text
-        </button>
+        </Button>
       </div>
     )
   }
@@ -136,8 +138,7 @@ function Editor({ path, model }: { path: string; model: Model }) {
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
-    const inInput = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox'
-    if (!e.ctrlKey || e.altKey || inInput) return
+    if (!e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return
     const key = e.key.toLowerCase()
     if (key === 'z' && !e.shiftKey) model.undo()
     else if (key === 'y' || key === 'z') model.redo()
@@ -150,18 +151,20 @@ function Editor({ path, model }: { path: string; model: Model }) {
   return (
     <div className="column workflow" onKeyDown={onKeyDown}>
       <header className="view-actions">
-        <button onClick={add}>Add Branch</button>
-        <button className="push" disabled={dirty || !!busy} title={saveFirst} onClick={() => void startBranch()}>
+        <Button variant="outline" size="sm" onClick={add}>
+          Add Branch
+        </Button>
+        <Button variant="outline" size="sm" className="push" disabled={dirty || !!busy} title={saveFirst} onClick={() => void startBranch()}>
           Start…
-        </button>
-        <button disabled={dirty || !!busy} title={saveFirst} onClick={() => void finishBranch()}>
+        </Button>
+        <Button variant="outline" size="sm" disabled={dirty || !!busy} title={saveFirst} onClick={() => void finishBranch()}>
           Finish
-        </button>
+        </Button>
       </header>
       <div className="flow-row">
         <Canvas flow={flow} selected={branch?.name ?? null} onSelect={select} edit={edit} />
         <aside className="flow-side column" aria-label="Workflow details">
-          <ThinScrollbar label="Workflow details" className="fill">
+          <Scrollbar variant="gooey" autoHide label="Workflow details" className="fill">
             {branch && selected && (
               <section className="flow-branch" aria-label="Branch">
                 <BranchName
@@ -174,38 +177,34 @@ function Editor({ path, model }: { path: string; model: Model }) {
                     edit((f) => renameBranch(f, branch.name, to))
                   }}
                 />
-                <AnimatedCheckbox
-                  color="var(--accent)"
+                <Switch
+                  variant="gooey"
+                  size="sm"
+                  label="Protected"
                   checked={branch.protected}
-                  onChange={(e) => {
-                    const on = e.target.checked
+                  onCheckedChange={(on) =>
                     edit((f) => ({ ...f, branches: f.branches.map((b) => (b.name === branch.name ? { ...b, protected: on } : b)) }))
-                  }}
-                >
-                  Protected
-                </AnimatedCheckbox>
+                  }
+                />
                 {flow.branches
                   .filter((b) => b !== branch)
                   .map(({ name }) => (
-                    <AnimatedCheckbox
+                    <Switch
                       key={name}
-                      color="var(--accent)"
+                      variant="gooey"
+                      size="sm"
+                      label={`Merges into ${name}`}
                       checked={flow.edges.some((e) => e.from === branch.name && e.to === name)}
-                      onChange={(e) => {
-                        const on = e.target.checked
-                        edit((f) => setEdge(f, { from: branch.name, to: name }, on))
-                      }}
-                    >
-                      Merges into {name}
-                    </AnimatedCheckbox>
+                      onCheckedChange={(on) => edit((f) => setEdge(f, { from: branch.name, to: name }, on))}
+                    />
                   ))}
-                <button className="link" onClick={() => edit((f) => removeBranch(f, branch.name))}>
+                <Button variant="outline" size="sm" onClick={() => edit((f) => removeBranch(f, branch.name))}>
                   Remove Branch
-                </button>
+                </Button>
               </section>
             )}
             <Steps flow={flow} edit={edit} />
-          </ThinScrollbar>
+          </Scrollbar>
         </aside>
       </div>
     </div>
@@ -217,21 +216,17 @@ function BranchName(props: { flow: Flow; name: string; fresh: boolean; onRename:
   const [text, setText] = useState(name)
   const problem = text === name ? null : nameProblem(flow, text, name)
   return (
-    <>
-      <input
-        aria-label="Branch name"
-        aria-invalid={!!problem}
-        autoFocus={fresh}
-        onFocus={(e) => fresh && e.target.select()}
-        value={text}
-        onChange={(e) => {
-          const to = e.target.value
-          setText(to)
-          // Applied while typing, so Ctrl+S saves what is in the box.
-          if (to !== name && !nameProblem(flow, to, name)) onRename(to)
-        }}
-      />
-      {problem && <p role="alert">{`"${text}" ${problem}`}</p>}
-    </>
+    <TextInput
+      label="Branch name"
+      error={problem ? `"${text}" ${problem}` : undefined}
+      autoFocus={fresh}
+      onFocus={(e) => fresh && e.target.select()}
+      value={text}
+      onValueChange={(to) => {
+        setText(to)
+        // Applied while typing, so Ctrl+S saves what is in the box.
+        if (to !== name && !nameProblem(flow, to, name)) onRename(to)
+      }}
+    />
   )
 }

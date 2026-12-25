@@ -1,22 +1,20 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { getToolName, isToolUIPart, type ToolUIPart } from 'ai'
 import { Attachment, AttachmentInfo, AttachmentPreview, AttachmentRemove, Attachments } from 'zjkm-ui-ai-elements/attachments'
-import { Checkpoint, CheckpointIcon, CheckpointTrigger } from 'zjkm-ui-ai-elements/checkpoint'
-import { Confirmation, ConfirmationAction, ConfirmationActions, ConfirmationTitle } from 'zjkm-ui-ai-elements/confirmation'
 import { Context, ContextContent, ContextContentHeader, ContextTrigger } from 'zjkm-ui-ai-elements/context'
-import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from 'zjkm-ui-ai-elements/conversation'
-import { Message, MessageContent, MessageResponse } from 'zjkm-ui-ai-elements/message'
 import {
   PromptInput, PromptInputActionAddAttachments, PromptInputActionMenu, PromptInputActionMenuContent, PromptInputActionMenuTrigger,
   PromptInputBody, PromptInputFooter, PromptInputHeader, PromptInputProvider, PromptInputSubmit, PromptInputTextarea, PromptInputTools,
   usePromptInputAttachments
 } from 'zjkm-ui-ai-elements/prompt-input'
 import { Question, QuestionActions, QuestionInput, QuestionOption, QuestionOptions, QuestionPrompt, QuestionSubmit } from 'zjkm-ui-ai-elements/question'
-import {
-  Queue, QueueItem, QueueItemContent, QueueItemIndicator, QueueList, QueueSection, QueueSectionContent, QueueSectionLabel, QueueSectionTrigger
-} from 'zjkm-ui-ai-elements/queue'
-import { Tool, ToolContent, ToolHeader } from 'zjkm-ui-ai-elements/tool'
-import { toast } from 'zjkm-ui/toaster'
+import { Button } from '@/components/button'
+import { List } from '@/components/list'
+import { Markdown } from '@/components/markdown'
+import { Message, MessageList } from '@/components/message-prompt-box'
+import { ToolCallCard } from '@/components/tool-call-card'
+import { Tooltip } from '@/components/tooltip'
+import { toast } from '../ui/toast'
 import { useStore } from '../store'
 import { useChoice } from './models'
 import { type AgentMessage, useAgent } from './state'
@@ -34,34 +32,33 @@ export function Chat() {
   if (!root) return <p className="empty">Open a folder to work with the AI.</p>
   return (
     <>
-      <Conversation className="agent-chat">
-        <ConversationContent className="gap-4 p-3">
-          {messages.length === 0 && <ConversationEmptyState title="What should change?" description="Edits apply at once and can be taken back. Commands ask first." />}
-          {messages.map((m) => (
-            <Fragment key={m.id}>
-              <Message from={m.role}>
-                <MessageContent>{m.role === 'user' ? <Sent message={m} /> : <Answer message={m} />}</MessageContent>
-              </Message>
-              {checkpoints[m.id] && (
-                <Checkpoint>
-                  <CheckpointIcon />
-                  <CheckpointTrigger tooltip="Put every file back to how it was before this run" onClick={() => void restore(checkpoints[m.id]!)}>
-                    Restore
-                  </CheckpointTrigger>
-                </Checkpoint>
-              )}
-            </Fragment>
-          ))}
-          {status && <p className="agent-status">{status}</p>}
-          {error && (
-            <p className="agent-error" role="alert">
-              {error}
-            </p>
-          )}
-          <Changes />
-        </ConversationContent>
-        <ConversationScrollButton />
-      </Conversation>
+      <MessageList className="agent-chat">
+        {messages.length === 0 && (
+          <div className="empty text-center">
+            <strong className="text-foreground">What should change?</strong>
+            <p>Edits apply at once and can be taken back. Commands ask first.</p>
+          </div>
+        )}
+        {messages.map((m) => (
+          <Fragment key={m.id}>
+            {m.role === 'user' ? <Sent message={m} /> : <Answer message={m} />}
+            {checkpoints[m.id] && (
+              <Tooltip variant="gooey" label="Put every file back to how it was before this run">
+                <Button variant="ghost" size="sm" className="self-end" onClick={() => void restore(checkpoints[m.id]!)}>
+                  Restore
+                </Button>
+              </Tooltip>
+            )}
+          </Fragment>
+        ))}
+        {status && <p className="agent-status">{status}</p>}
+        {error && (
+          <p className="agent-error" role="alert">
+            {error}
+          </p>
+        )}
+        <Changes />
+      </MessageList>
       <Tasks />
       <PromptInputProvider>
         <Input />
@@ -79,7 +76,7 @@ function Sent({ message }: { message: AgentMessage }) {
     return p.type === 'file' ? [{ ...p, id: String(i) }] : []
   })
   return (
-    <>
+    <Message variant="gooey" from="user">
       {message.parts.map((p, i) => p.type === 'text' && !(i > 0 && FILE.test(p.text)) && <p key={i} className="agent-text">{p.text}</p>)}
       {files.length > 0 && (
         <Attachments variant="inline">
@@ -91,14 +88,21 @@ function Sent({ message }: { message: AgentMessage }) {
           ))}
         </Attachments>
       )}
-    </>
+    </Message>
   )
 }
 
 function Answer({ message }: { message: AgentMessage }) {
   return message.parts.map((p, i) => {
-    // Pictures in an answer would be loaded from wherever it says.
-    if (p.type === 'text') return <MessageResponse key={i} components={{ img: () => null }}>{p.text}</MessageResponse>
+    if (p.type === 'text') {
+      return (
+        p.text.trim() && (
+          <Message key={i} variant="gooey" from="assistant" className="max-w-full">
+            <Markdown text={p.text} />
+          </Message>
+        )
+      )
+    }
     if (!isToolUIPart(p)) return null
     return getToolName(p) === 'todo' ? null : <Call key={p.toolCallId} part={p as ToolUIPart} />
   })
@@ -109,8 +113,11 @@ const VERBS: Record<string, string> = {
   run_command: 'Run', read_problems: 'Read problems', ask_user: 'Question', load_skill: 'Skill', read_skill_file: 'Skill file'
 }
 
+const STATUS: Partial<Record<ToolUIPart['state'], 'done' | 'error'>> = { 'output-available': 'done', 'output-error': 'error' }
+
 function Call({ part }: { part: ToolUIPart }) {
   const asked = useAgent((s) => s.asked[part.toolCallId])
+  const [open, setOpen] = useState(false)
   const name = getToolName(part)
   // While it streams in, any part of it may be missing.
   const input = (part.input ?? {}) as Record<string, unknown>
@@ -123,59 +130,55 @@ function Call({ part }: { part: ToolUIPart }) {
     : name === 'run_command' ? text('command')
     : ''
   const result = part.state === 'output-error' ? part.errorText : part.state === 'output-available' ? String(part.output) : ''
+  const id = part.toolCallId
+  const command = asked?.kind === 'command' ? asked.command : undefined
   return (
-    <>
-      <Tool>
-        <ToolHeader
-          type={part.type}
-          state={part.state}
-          className="agent-tool"
-          title={`${VERBS[name] ?? name} ${subject}`.trim()}
-          aria-label={`${VERBS[name] ?? name} ${subject}`.trim()}
-        />
-        <ToolContent>
-          {detail && <pre>{detail}</pre>}
-          {result && <pre>{result}</pre>}
-        </ToolContent>
-      </Tool>
-      {asked && <Asking id={part.toolCallId} asked={asked} />}
-    </>
+    <div role={command === undefined ? undefined : 'alert'}>
+      <ToolCallCard
+        variant="gooey"
+        name={VERBS[name] ?? name}
+        status={command === undefined ? (STATUS[part.state] ?? 'running') : 'approval'}
+        summary={subject}
+        // What is approved must be seen whole.
+        input={command === undefined ? detail || undefined : <pre className="agent-command">{command}</pre>}
+        output={result || undefined}
+        open={command !== undefined || open}
+        onOpenChange={setOpen}
+        onApprove={() => answer(id, 'run')}
+        onDeny={() => answer(id, 'no')}
+      />
+      {command !== undefined && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-2"
+          title="Never ask again for exactly this command in this repository"
+          onClick={() => answer(id, 'always')}
+        >
+          Always allow
+        </Button>
+      )}
+      {asked?.kind === 'question' && <Asking id={id} asked={asked} />}
+    </div>
   )
 }
 
-function Asking({ id, asked }: { id: string; asked: Asked }) {
-  if (asked.kind === 'question') {
-    return (
-      <Question onSubmit={(r) => answer(id, [...r.selectedValues, ...(r.text ? [r.text] : [])].join('\n'))}>
-        <QuestionPrompt>{asked.question}</QuestionPrompt>
-        {asked.options.length > 0 && (
-          <QuestionOptions>
-            {[...new Set(asked.options)].map((o) => (
-              <QuestionOption key={o} value={o} />
-            ))}
-          </QuestionOptions>
-        )}
-        <QuestionInput aria-label="Your answer" placeholder={asked.options.length > 0 ? 'Or something else' : 'Your answer'} />
-        <QuestionActions>
-          <QuestionSubmit>Answer</QuestionSubmit>
-        </QuestionActions>
-      </Question>
-    )
-  }
+function Asking({ id, asked }: { id: string; asked: Extract<Asked, { kind: 'question' }> }) {
   return (
-    <Confirmation approval={{ id }} state="approval-requested">
-      <ConfirmationTitle>The agent wants to run this in PowerShell:</ConfirmationTitle>
-      <pre className="agent-command">{asked.command}</pre>
-      <ConfirmationActions>
-        <ConfirmationAction variant="outline" onClick={() => answer(id, 'no')}>
-          Don't run
-        </ConfirmationAction>
-        <ConfirmationAction variant="outline" title="Never ask again for exactly this command in this repository" onClick={() => answer(id, 'always')}>
-          Always allow
-        </ConfirmationAction>
-        <ConfirmationAction onClick={() => answer(id, 'run')}>Run</ConfirmationAction>
-      </ConfirmationActions>
-    </Confirmation>
+    <Question className="mt-2" onSubmit={(r) => answer(id, [...r.selectedValues, ...(r.text ? [r.text] : [])].join('\n'))}>
+      <QuestionPrompt>{asked.question}</QuestionPrompt>
+      {asked.options.length > 0 && (
+        <QuestionOptions>
+          {[...new Set(asked.options)].map((o) => (
+            <QuestionOption key={o} value={o} />
+          ))}
+        </QuestionOptions>
+      )}
+      <QuestionInput aria-label="Your answer" placeholder={asked.options.length > 0 ? 'Or something else' : 'Your answer'} />
+      <QuestionActions>
+        <QuestionSubmit>Answer</QuestionSubmit>
+      </QuestionActions>
+    </Question>
   )
 }
 
@@ -191,28 +194,26 @@ function Tasks() {
   const left = items.filter((i) => i?.status !== 'done').length
   if (items.length === 0 || (left === 0 && !running)) return null
   return (
-    <section aria-label="Tasks">
-      <Queue className="agent-tasks">
-        <QueueSection>
-          <QueueSectionTrigger>
-            <QueueSectionLabel count={left} label={left === 1 ? 'task left' : 'tasks left'} />
-          </QueueSectionTrigger>
-          <QueueSectionContent>
-            <QueueList>
-              {items.map((item, i) => (
-                <QueueItem key={i}>
-                  <div className="flex gap-2">
-                    <QueueItemIndicator completed={item?.status === 'done'} className={item?.status === 'in_progress' ? 'bg-primary' : undefined} />
-                    <QueueItemContent completed={item?.status === 'done'} title={String(item?.text)}>
-                      {String(item?.text)}
-                    </QueueItemContent>
-                  </div>
-                </QueueItem>
-              ))}
-            </QueueList>
-          </QueueSectionContent>
-        </QueueSection>
-      </Queue>
+    <section aria-label="Tasks" className="agent-tasks">
+      <List
+        variant="gooey"
+        defaultValue={['tasks']}
+        sections={[
+          {
+            id: 'tasks',
+            title: left === 1 ? '1 task left' : `${left} tasks left`,
+            content: (
+              <ul>
+                {items.map((item, i) => (
+                  <li key={i} className={item?.status === 'done' ? 'done' : item?.status === 'in_progress' ? 'now' : undefined}>
+                    {String(item?.text)}
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        ]}
+      />
     </section>
   )
 }

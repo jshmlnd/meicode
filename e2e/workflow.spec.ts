@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test'
 import type { Flow } from '../src/shared/workflow'
-import { launch, tempRepo } from './fixtures'
+import { command, launch, tempRepo } from './fixtures'
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim()
 
 const showScm = async (page: Page) => {
   // Keys pressed before the page has started are lost.
-  await expect(page.getByRole('button', { name: /^Branch / })).toBeVisible()
+  await expect(page.getByRole('button', { name: /, Switch branch$/ })).toBeVisible()
   await page.keyboard.press('Control+Shift+G')
 }
 
@@ -38,22 +38,22 @@ const BASIC = {
 test('start a feature, finish it', async () => {
   const dir = flowRepo(BASIC, { 'a.txt': 'x\n' })
   const { app, page } = await launch(dir)
-  await expect(page.getByRole('button', { name: 'Branch main' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^main\b.*, Switch branch$/ })).toBeVisible()
   await showScm(page)
-  await page.getByRole('button', { name: 'Start…' }).click()
+  await command(page, 'Workflow: Start Branch…')
   await page.getByRole('option', { name: 'feature/*' }).click()
   await page.getByRole('combobox').fill('login page')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('button', { name: 'Branch feature/login-page' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^feature\/login-page\b.*, Switch branch$/ })).toBeVisible()
   writeFileSync(join(dir, 'a.txt'), 'work\n')
   git(dir, 'commit', '-am', 'work')
 
   await answers(app, 1, 0) // Cancel, then Merge
-  await page.getByRole('button', { name: 'Finish', exact: true }).click()
+  await command(page, 'Workflow: Finish Branch')
   await expect.poll(async () => (await asked(app)).length).toBe(1)
   expect(git(dir, 'branch', '--show-current')).toBe('feature/login-page')
-  await page.getByRole('button', { name: 'Finish', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Branch main' })).toBeVisible()
+  await command(page, 'Workflow: Finish Branch')
+  await expect(page.getByRole('button', { name: /^main\b.*, Switch branch$/ })).toBeVisible()
   expect((await asked(app))[1]!.message).toContain('feature/login-page into main')
   expect(git(dir, 'show', 'main:a.txt')).toBe('work')
   await app.close()
@@ -89,7 +89,7 @@ test('without a workflow, commits are never asked about and Start says what is m
   await page.getByRole('textbox', { name: 'Commit message' }).fill('plain')
   await page.getByRole('button', { name: 'Commit', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Commit message' })).toHaveValue('')
-  await page.getByRole('button', { name: 'Start…' }).first().click()
+  await command(page, 'Workflow: Start Branch…')
   // In a notice, and in the tab it opens.
   await expect(page.getByText('This repository has no workflow yet.').first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Create Workflow' })).toBeVisible()
@@ -218,11 +218,11 @@ test('push and merge steps', async () => {
   const { app, page } = await launch(dir)
   await answers(app, 0, 0, 0) // Run (push); Merge; Run (merge)
   await showScm(page)
-  await page.getByRole('button', { name: 'Push', exact: true }).click()
+  await command(page, 'Git: Push')
   await expect(page.getByText(/Required step failed/)).toBeVisible()
   git(dir, 'switch', '-c', 'feature/x')
-  await expect(page.getByRole('button', { name: 'Branch feature/x' })).toBeVisible()
-  await page.getByRole('button', { name: 'Finish', exact: true }).click()
+  await expect(page.getByRole('button', { name: /^feature\/x\b.*, Switch branch$/ })).toBeVisible()
+  await command(page, 'Workflow: Finish Branch')
   await expect(page.getByText(/steps changed files/)).toBeVisible()
   expect(git(dir, 'branch', '--show-current')).toBe('feature/x')
   await app.close()
@@ -270,6 +270,8 @@ const openWorkflow = (page: Page) => page.getByRole('navigation', { name: 'Views
 test('create a workflow, draw on it, save it', async () => {
   const dir = tempRepo({ 'a.txt': 'x\n' })
   const { app, page } = await launch(dir)
+  // A connection dragged close to the edge scrolls the canvas away from the pointer, so make room.
+  await page.getByRole('button', { name: 'AI, Notes and TODO' }).click()
   await openWorkflow(page)
   await expect(page.getByText('This repository has no workflow yet.')).toBeVisible()
   expect(existsSync(join(dir, '.meicode'))).toBe(false)
@@ -283,10 +285,10 @@ test('create a workflow, draw on it, save it', async () => {
   await name.fill('main') // taken: shown, not applied
   await expect(page.getByText(/already/)).toBeVisible()
   await name.fill('dev')
-  await page.getByRole('checkbox', { name: 'Protected' }).check()
-  await page.getByRole('checkbox', { name: 'Merges into main' }).check()
+  await page.getByRole('switch', { name: 'Protected' }).check()
+  await page.getByRole('switch', { name: 'Merges into main' }).check()
   await page.keyboard.press('Control+s')
-  await expect(page.getByRole('button', { name: 'Close Workflow', exact: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Workflow', exact: true })).toBeVisible()
   expect(read(dir).branches).toContainEqual(expect.objectContaining({ name: 'dev', protected: true }))
   expect(read(dir).edges).toContainEqual({ from: 'dev', to: 'main' })
 
@@ -333,7 +335,7 @@ test('steps are edited beside the canvas', async () => {
   await page.getByRole('button', { name: 'Add step: Before commit' }).click()
   await expect(page.getByRole('textbox', { name: 'Command' })).toBeFocused()
   await page.keyboard.type('npm run lint')
-  await page.getByRole('checkbox', { name: 'Required' }).check()
+  await page.getByRole('switch', { name: 'Required' }).check()
   await page.getByRole('button', { name: 'Add step: Before merging into main' }).click()
   await page.keyboard.type('npm test')
   await page.keyboard.press('Control+s')
@@ -378,14 +380,14 @@ test('switching branch while steps run stops a Finish and a Commit', async () =>
   git(dir, 'branch', 'bugfix/other')
   git(dir, 'switch', '-c', 'feature/x')
   const { app, page } = await launch(dir)
-  await expect(page.getByRole('button', { name: 'Branch feature/x' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^feature\/x\b.*, Switch branch$/ })).toBeVisible()
   await answers(app, 0, 0, 0)
   const main = git(dir, 'rev-parse', 'main')
   await showScm(page)
-  await page.getByRole('button', { name: 'Finish', exact: true }).click()
+  await command(page, 'Workflow: Finish Branch')
   await untilRunning(page)
   // Nothing else may start meanwhile.
-  await page.getByRole('button', { name: 'Branch feature/x' }).click()
+  await page.getByRole('button', { name: /^feature\/x\b.*, Switch branch$/ }).click()
   await page.getByRole('option', { name: 'bugfix/other' }).click()
   await expect(page.getByText('Finish is still running.')).toBeVisible()
   expect(git(dir, 'branch', '--show-current')).toBe('feature/x')

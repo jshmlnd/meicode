@@ -4,9 +4,15 @@ export type Tab =
   | { kind: 'file'; path: string }
   /** With a checkpoint: what changed since then. */
   | { kind: 'diff'; path: string; staged: boolean; checkpoint?: string }
+  /** settings.json as text; 'preferences' is the page for it. */
   | { kind: 'settings' }
+  | { kind: 'preferences' }
+  | { kind: 'help'; page: HelpPage }
+  /** Text that has no file yet. */
+  | { kind: 'untitled'; id: number }
   | { kind: 'note'; id: number }
   | { kind: 'workflow'; path: string }
+export type HelpPage = 'documentation' | 'release-notes' | 'license' | 'privacy' | 'about'
 export interface Group {
   id: string
   tabs: Tab[]
@@ -24,16 +30,23 @@ export const SETTINGS_DOC = ':settings'
 export const noteDoc = (id: number): string => `:note/${id}`
 export const noteId = (doc: string): number | null => (doc.startsWith(':note/') ? Number(doc.slice(6)) : null)
 
+export const untitledDoc = (id: number): string => `:untitled/${id}`
+export const isUntitled = (doc: string): boolean => doc.startsWith(':untitled/')
+
 export function tabKey(t: Tab): string {
-  if (t.kind === 'settings' || t.kind === 'workflow') return t.kind
+  if (t.kind === 'settings' || t.kind === 'workflow' || t.kind === 'preferences') return t.kind
+  if (t.kind === 'help') return `help:${t.page}`
+  if (t.kind === 'untitled') return `untitled:${t.id}`
   if (t.kind === 'note') return `note:${t.id}`
   return t.kind === 'file' ? `file:${t.path}` : `diff:${t.checkpoint ?? t.staged}:${t.path}`
 }
 
-/** The document a tab can edit; a staged diff is read-only. */
+/** The document a tab can edit; pages have none, and a staged diff is read-only. */
 export function docKey(t: Tab): string | null {
   if (t.kind === 'settings') return SETTINGS_DOC
   if (t.kind === 'note') return noteDoc(t.id)
+  if (t.kind === 'untitled') return untitledDoc(t.id)
+  if (t.kind === 'preferences' || t.kind === 'help') return null
   return t.kind === 'diff' && t.staged ? null : t.path
 }
 
@@ -76,6 +89,23 @@ export function closeTab(s: EditorState, groupId: string, key: string): EditorSt
   const active = group.active === key ? (next ? tabKey(next) : null) : group.active
   return updateGroup(s, groupId, (g) => ({ ...g, tabs, active }))
 }
+
+/** Puts `next` where a tab was, or shows it if it is open there already. */
+export function replaceTab(s: EditorState, groupId: string, key: string, next: Tab): EditorState {
+  const to = tabKey(next)
+  const group = s.groups.find((g) => g.id === groupId)
+  if (!group || key === to) return s
+  if (group.tabs.some((t) => tabKey(t) === to)) return openTab(closeTab(s, groupId, key), groupId, next)
+  return updateGroup(s, groupId, (g) => ({
+    ...g,
+    tabs: g.tabs.map((t) => (tabKey(t) === key ? next : t)),
+    active: g.active === key ? to : g.active
+  }))
+}
+
+/** `keys` are the group's tabs in their new order. */
+export const orderTabs = (s: EditorState, groupId: string, keys: string[]): EditorState =>
+  updateGroup(s, groupId, (g) => ({ ...g, tabs: g.tabs.toSorted((a, b) => keys.indexOf(tabKey(a)) - keys.indexOf(tabKey(b))) }))
 
 export function splitRight(s: EditorState, groupId: string): EditorState {
   const at = s.groups.findIndex((g) => g.id === groupId)

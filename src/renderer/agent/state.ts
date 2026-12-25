@@ -1,5 +1,5 @@
 import type { LanguageModelUsage, UIMessage } from 'ai'
-import { toast } from 'zjkm-ui/toaster'
+import { toast } from '../ui/toast'
 import { create } from 'zustand'
 import type { Change } from '../../shared/api'
 import { errorText } from '../errors'

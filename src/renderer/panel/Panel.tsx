@@ -1,3 +1,6 @@
+import { Button } from '@/components/button'
+import { Tabs } from '@/components/tabs'
+import { Tooltip } from '@/components/tooltip'
 import { type PanelTab, useStore } from '../store'
 import { Icon } from '../ui/Icon'
 import { DebugConsoleView } from './DebugConsoleView'
@@ -5,11 +8,12 @@ import { OutputView } from './OutputView'
 import { ProblemsView } from './ProblemsView'
 import { TerminalView } from './TerminalView'
 
-const TABS: [PanelTab, string][] = [
-  ['problems', 'Problems'],
-  ['output', 'Output'],
-  ['debug', 'Debug Console'],
-  ['terminal', 'Terminal']
+// The views are below the tabs, not in them, so terminals live on while another tab is open.
+const TABS = [
+  { value: 'problems', label: 'Problems', content: null },
+  { value: 'output', label: 'Output', content: null },
+  { value: 'debug', label: 'Debug Console', content: null },
+  { value: 'terminal', label: 'Terminal', content: null }
 ]
 
 export function BottomPanel() {
@@ -19,15 +23,13 @@ export function BottomPanel() {
   const togglePanel = useStore((s) => s.togglePanel)
   return (
     <section className="panel column" aria-label="Panel">
-      <header className="panel-tabs" role="tablist">
-        {TABS.map(([id, title]) => (
-          <button key={id} role="tab" aria-selected={tab === id} onClick={() => showPanel(id)}>
-            {title}
-          </button>
-        ))}
-        <button className="push" aria-label="Close panel" onClick={togglePanel}>
-          <Icon name="close" />
-        </button>
+      <header className="panel-tabs">
+        <Tabs variant="gooey" label="Panel" items={TABS} value={tab} onValueChange={(v) => showPanel(v as PanelTab)} className="min-w-0 flex-1" panelClassName="hidden" />
+        <Tooltip variant="gooey" label="Close panel">
+          <Button variant="ghost" size="sm" className="w-8 px-0" aria-label="Close panel" onClick={togglePanel}>
+            <Icon name="close" />
+          </Button>
+        </Tooltip>
       </header>
       <div className="panel-body">
         {tab === 'problems' && <ProblemsView />}

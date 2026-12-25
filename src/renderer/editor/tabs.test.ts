@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { canPreview, closeTab, cycleTab, docKey, type EditorState, isDocOpen, noteId, openTab, renamePath, SETTINGS_DOC, splitRight, type Tab, tabKey, togglePreview } from './tabs'
+import { canPreview, closeTab, cycleTab, docKey, type EditorState, isDocOpen, noteId, openTab, orderTabs, renamePath, replaceTab, SETTINGS_DOC, splitRight, type Tab, tabKey, togglePreview } from './tabs'
 
 const file = (path: string): Tab => ({ kind: 'file', path })
 const k = (path: string) => tabKey(file(path))
@@ -31,6 +31,13 @@ test('closing an inactive tab keeps the active one', () => {
 
 test('closing the only tab keeps the only group, empty', () => {
   expect(closeTab(open('a'), 'g1', k('a'))).toEqual(start)
+})
+
+test('a moved tab keeps its new place, and the open tab stays open', () => {
+  const s = orderTabs(open('a', 'b', 'c'), 'g1', [k('c'), k('a'), k('b')])
+  expect(paths(s)).toEqual(['c', 'a', 'b'])
+  expect(g1(s).active).toBe(k('c'))
+  expect(g1(cycleTab(s, 1)).active).toBe(k('a'))
 })
 
 test('splitting opens the active tab in a new group to the right', () => {
@@ -118,4 +125,15 @@ test('the workflow tab and a text tab share one document', () => {
   const moved = renamePath(openTab(start, 'g1', tab), '.meicode', 'old')
   expect(g1(moved).tabs[0]).toMatchObject({ path: 'old/workflow.json' })
   expect(g1(moved).active).toBe('workflow')
+})
+
+test('a new text file has a document, pages have none', () => {
+  expect([tabKey({ kind: 'untitled', id: 2 }), docKey({ kind: 'untitled', id: 2 })]).toEqual(['untitled:2', ':untitled/2'])
+  expect([docKey({ kind: 'preferences' }), docKey({ kind: 'help', page: 'about' })]).toEqual([null, null])
+})
+
+test('saving as puts the new file where the tab was', () => {
+  const s: EditorState = { groups: [{ id: 'g1', tabs: [file('a'), { kind: 'untitled', id: 1 }, file('b')], active: 'untitled:1' }], activeGroup: 'g1' }
+  expect(replaceTab(s, 'g1', 'untitled:1', file('c')).groups[0]).toMatchObject({ tabs: [file('a'), file('c'), file('b')], active: 'file:c' })
+  expect(replaceTab(s, 'g1', 'untitled:1', file('b')).groups[0]).toMatchObject({ tabs: [file('a'), file('b')], active: 'file:b' })
 })

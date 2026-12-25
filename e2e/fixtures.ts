@@ -44,3 +44,10 @@ export function tempRepo(files: Record<string, string>): string {
   git('commit', '-m', 'init', '--allow-empty')
   return dir
 }
+
+/** Runs a command from the palette. */
+export async function command(page: Page, title: string): Promise<void> {
+  await page.keyboard.press('Control+Shift+P')
+  await page.getByRole('combobox').fill(`>${title}`)
+  await page.getByRole('option', { name: title }).click()
+}

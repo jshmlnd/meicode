@@ -1,5 +1,6 @@
 import drawings from '@iconify-json/catppuccin/icons.json'
 import { languageForPath } from '../../shared/languages'
+import type { IconTheme } from '../extensions/parse'
 // From catppuccin/vscode-icons v1.26.0, MIT, © 2023 Catppuccin, © 2023 thang-nm.
 import theme from './catppuccin.json'
 
@@ -11,7 +12,18 @@ const folders = map(theme.folderNames)
 const bodies = new Map(Object.entries(drawings.icons as Record<string, { body: string; width?: number; height?: number }>))
 const aliases = new Map(Object.entries(drawings.aliases as Record<string, { parent: string }>))
 
+/** From an extension, instead of the icons above. `urls` has the drawings by name. */
+let custom: (IconTheme & { urls: Record<string, string | null> }) | null = null
+export function setIconTheme(theme: typeof custom): void {
+  custom = theme
+}
+const drawn = (name: string | undefined): string | undefined => (name && custom?.urls[name] ? name : undefined)
+
 export function fileIcon(fileName: string): string {
+  return (custom && drawn(find(fileName, custom) ?? custom.file)) ?? find(fileName, { fileNames, fileExtensions, languages }) ?? 'file'
+}
+
+function find(fileName: string, { fileNames, fileExtensions, languages }: Pick<IconTheme, 'fileNames' | 'fileExtensions' | 'languages'>): string | undefined {
   const name = fileName.toLowerCase()
   const exact = fileNames.get(name)
   if (exact) return exact
@@ -21,11 +33,14 @@ export function fileIcon(fileName: string): string {
     if (icon) return icon
   }
   const language = languageForPath(name)
-  return (language !== 'plaintext' && languages.get(language)) || 'file'
+  return language === 'plaintext' ? undefined : languages.get(language)
 }
 
 export function folderIcon(folderName: string, open: boolean): string {
-  const kind = folders.get(folderName.toLowerCase())
+  const name = folderName.toLowerCase()
+  const own = custom && drawn(open ? (custom.foldersOpen.get(name) ?? custom.folderOpen) : (custom.folders.get(name) ?? custom.folder))
+  if (own) return own
+  const kind = folders.get(name)
   return `folder${kind ? `-${kind}` : ''}${open ? '-open' : ''}`
 }
 
@@ -39,6 +54,8 @@ export const allIcons = (): string[] => [
 
 const urls = new Map<string, string>()
 export function iconUrl(name: string): string {
+  const own = custom?.urls[name]
+  if (own) return own
   let url = urls.get(name)
   if (url === undefined) {
     const icon = bodies.get(aliases.get(name)?.parent ?? name)

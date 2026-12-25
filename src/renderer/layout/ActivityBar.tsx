@@ -1,36 +1,33 @@
+import { ActivityBar as Bar } from '@/components/activity-bar'
 import { type SideView, useStore } from '../store'
 import { openWorkflow } from '../workflow/actions'
-import { Icon, type IconName } from '../ui/Icon'
+import { Icon } from '../ui/Icon'
 
-const VIEWS: [SideView, string, IconName][] = [
-  ['explorer', 'Explorer', 'files'],
-  ['search', 'Search', 'search'],
-  ['scm', 'Source Control', 'branch']
+const ITEMS = [
+  { id: 'explorer', label: 'Explorer', icon: <Icon name="files" /> },
+  { id: 'search', label: 'Search', icon: <Icon name="search" /> },
+  { id: 'scm', label: 'Source Control', icon: <Icon name="branch" /> },
+  { id: 'debug', label: 'Run and Debug', icon: <Icon name="debug" /> },
+  { id: 'workflow', label: 'Workflow', icon: <Icon name="workflow" />, end: true },
+  { id: 'right', label: 'AI, Notes and TODO (Ctrl+Alt+B)', icon: <Icon name="todo" /> }
 ]
 
 export function ActivityBar() {
   const active = useStore((s) => s.sideView)
   const toggle = useStore((s) => s.toggleSideView)
-  const rightOpen = useStore((s) => s.rightOpen)
   const toggleRight = useStore((s) => s.toggleRight)
   return (
-    <nav className="activity-bar" aria-label="Views">
-      {VIEWS.map(([id, title, icon]) => (
-        <button key={id} title={title} aria-label={title} aria-pressed={active === id} onClick={() => toggle(id)}>
-          <Icon name={icon} />
-        </button>
-      ))}
-      <button className="last" title="Workflow" aria-label="Workflow" onClick={openWorkflow}>
-        <Icon name="workflow" />
-      </button>
-      <button
-        title="AI, Notes and TODO (Ctrl+Alt+B)"
-        aria-label="AI, Notes and TODO"
-        aria-pressed={rightOpen}
-        onClick={toggleRight}
-      >
-        <Icon name="todo" />
-      </button>
-    </nav>
+    <Bar
+      variant="gooey"
+      items={ITEMS}
+      value={active}
+      onValueChange={(id) => {
+        // The last two are actions: the marked view stays.
+        if (id === 'workflow') openWorkflow()
+        else if (id === 'right') toggleRight()
+        else toggle((id ?? active) as SideView)
+      }}
+      className="shrink-0"
+    />
   )
 }

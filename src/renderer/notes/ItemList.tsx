@@ -1,8 +1,12 @@
 import { type FormEvent, useState } from 'react'
-import { AlertDialog } from 'zjkm-ui/alert-dialog'
-import { AnimatedCheckbox } from 'zjkm-ui/animated-checkbox'
-import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
-import { toast } from 'zjkm-ui/toaster'
+import { AnimatedCheckbox } from '@/components/animated-checkbox'
+import { Button } from '@/components/button'
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ContextMenu, type ContextMenuItem } from '@/components/context-menu'
+import { List } from '@/components/list'
+import { Scrollbar } from '@/components/scrollbar'
+import { TextInput } from '@/components/text-input'
+import { toast } from '../ui/toast'
 import type { Item } from '../../shared/api'
 import { closeTabs, open, openText } from '../editor/actions'
 import { isDirty } from '../editor/models'
@@ -10,7 +14,6 @@ import { noteDoc } from '../editor/tabs'
 import { errorText } from '../errors'
 import { pick } from '../palette/Palette'
 import { useStore } from '../store'
-import { ContextMenu } from '../ui/ContextMenu'
 import { NameInput } from '../ui/NameInput'
 import { sections } from './notes'
 
@@ -22,7 +25,7 @@ export function ItemList({ kind }: { kind: Item['kind'] }) {
   const list = useStore((s) => s.notes)
   const error = useStore((s) => s.notesError)
   const [typed, setTyped] = useState('')
-  const [menu, setMenu] = useState<{ x: number; y: number; item: Item }>()
+  const [closed, setClosed] = useState<string[]>([])
   const [editing, setEditing] = useState<number>()
   const [deleting, setDeleting] = useState<Item>()
   const label = kind === 'todo' ? 'TODO' : 'note'
@@ -66,76 +69,75 @@ export function ItemList({ kind }: { kind: Item['kind'] }) {
     pick(`Move "${item.text}" to`, [to('General', null), ...repos.map((r) => to(`${r.name} (${r.path})`, r.id))])
   }
 
-  const menuItems = ({ item }: { item: Item }) => {
+  const menuItems = (item: Item): ContextMenuItem[] => {
     const { repoId } = item
     return [
-      { label: 'Rename', run: () => setEditing(item.id) },
-      { label: 'Move to repository…', run: () => move(item) },
+      { label: 'Rename', onSelect: () => setEditing(item.id) },
+      { label: 'Move to repository…', onSelect: () => move(item) },
       ...(repoId === null
         ? []
-        : [{ label: 'Open repository', run: () => void attempt('open the repository', api.openRepo(repoId)) }]),
-      { label: 'Delete', run: () => (kind === 'note' ? setDeleting(item) : void remove(item)) }
+        : [{ label: 'Open repository', onSelect: () => void attempt('open the repository', api.openRepo(repoId)) }]),
+      { label: 'Delete', danger: true, onSelect: () => (kind === 'note' ? setDeleting(item) : void remove(item)) }
     ]
   }
 
+  const ids = shown.map((s) => String(s.repoId))
   return (
     <>
-      <form className="search-form" onSubmit={(e) => void add(e)}>
-        <input
-          aria-label={`New ${label}`}
-          placeholder={`Add to ${target}`}
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-        />
+      <form className="px-3 pt-1 pb-3" onSubmit={(e) => void add(e)}>
+        <TextInput label={`New ${label}`} hideLabel placeholder={`Add to ${target}`} value={typed} onValueChange={setTyped} />
       </form>
-      <ThinScrollbar label={kind === 'todo' ? 'TODO' : 'Notes'} className="fill">
+      <Scrollbar variant="gooey" autoHide label={kind === 'todo' ? 'TODO' : 'Notes'} className="fill">
         {error && <p className="empty">{error}</p>}
         {list && !error && shown.length === 0 && <p className="empty">No {label}s yet.</p>}
-        {shown.map((s) => (
-          <details key={s.repoId} className="item-section" open>
-            <summary title={s.path ?? undefined}>
-              {s.name} <kbd>{s.items.length}</kbd>
-            </summary>
-            {s.items.map((item) => (
-              <div
-                key={item.id}
-                className="item-row"
-                onContextMenu={(e) => setMenu({ x: e.clientX, y: e.clientY, item })}
-              >
-                {editing === item.id ? (
-                  <NameInput initial={item.text} wholeName onDone={(text) => rename(item, text)} />
-                ) : kind === 'note' ? (
-                  <button className="note-link" onClick={() => open({ kind, id: item.id })}>
-                    {item.text}
-                  </button>
-                ) : (
-                  <AnimatedCheckbox
-                    color="var(--accent)"
-                    checked={item.done}
-                    onChange={(e) => void attempt('tick it', api.setDone(item.id, e.target.checked))}
-                  >
-                    <span className={item.done ? 'done' : undefined}>{item.text}</span>
-                  </AnimatedCheckbox>
+        <List
+          variant="gooey"
+          className="px-3 pb-3"
+          value={ids.filter((id) => !closed.includes(id))}
+          onValueChange={(open) => setClosed(ids.filter((id) => !open.includes(id)))}
+          sections={shown.map((s) => ({
+            id: String(s.repoId),
+            title: s.name,
+            count: s.items.length,
+            content: (
+              <div title={s.path ?? undefined}>
+                {s.items.map((item) => (
+                  <ContextMenu key={item.id} variant="gooey" items={menuItems(item)} className="flex py-1">
+                    {editing === item.id ? (
+                      <NameInput initial={item.text} wholeName onDone={(text) => rename(item, text)} />
+                    ) : kind === 'note' ? (
+                      <button className="note-link" onClick={() => open({ kind, id: item.id })}>
+                        {item.text}
+                      </button>
+                    ) : (
+                      <AnimatedCheckbox
+                        className="text-sm wrap-anywhere"
+                        checked={item.done}
+                        onCheckedChange={(on) => void attempt('tick it', api.setDone(item.id, on === true))}
+                        label={<span className={item.done ? 'done' : undefined}>{item.text}</span>}
+                      />
+                    )}
+                  </ContextMenu>
+                ))}
+                {kind === 'todo' && s.items.some((i) => i.done) && (
+                  <Button variant="outline" size="sm" className="mt-2" onClick={() => void attempt('clear them', api.clearDone(s.repoId))}>
+                    Clear done
+                  </Button>
                 )}
               </div>
-            ))}
-            {kind === 'todo' && s.items.some((i) => i.done) && (
-              <button className="link" onClick={() => void attempt('clear them', api.clearDone(s.repoId))}>
-                Clear done
-              </button>
-            )}
-          </details>
-        ))}
-      </ThinScrollbar>
-      {menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu)} onClose={() => setMenu(undefined)} />}
-      <AlertDialog
+            )
+          }))}
+        />
+      </Scrollbar>
+      <ConfirmDialog
+        variant="gooey"
         open={deleting !== undefined}
         title={`Delete "${deleting?.text ?? ''}"?`}
         description={`It cannot be restored.${deleting && isDirty(noteDoc(deleting.id)) ? ' It has unsaved changes, which will be lost.' : ''}`}
         confirmLabel="Delete"
-        tone="danger"
+        danger
         onConfirm={() => void remove(deleting!)}
-        onCancel={() => setDeleting(undefined)}
+        onOpenChange={() => setDeleting(undefined)}
       />
     </>
   )

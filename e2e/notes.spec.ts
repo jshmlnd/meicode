@@ -6,6 +6,8 @@ import { expect, type Page, test } from '@playwright/test'
 import { launch, tempRepo } from './fixtures'
 
 const bar = (page: Page) => page.getByRole('complementary', { name: 'AI, Notes and TODO' })
+/** The headings of the repositories, with how many items each has. */
+const heads = (page: Page) => bar(page).getByRole('heading').getByRole('button')
 const menu = async (page: Page, row: string, item: string) => {
   await bar(page).getByText(row, { exact: true }).click({ button: 'right' })
   await page.getByRole('menuitem', { name: item }).click()
@@ -54,8 +56,8 @@ test('TODO: add, tick, rename, clear done, delete', async () => {
   const { app, page } = await launch(dir)
   await addTodo(page, 'write tests')
   await addTodo(page, 'ship v1.2 today')
-  const head = bar(page).locator('summary')
-  await expect(head).toContainText(`${basename(dir)} 2`)
+  const head = heads(page)
+  await expect(head).toHaveText(`${basename(dir)}2`)
   await bar(page).getByRole('checkbox', { name: 'write tests' }).check()
   await expect(bar(page).getByText('write tests')).toHaveCSS('text-decoration-line', 'line-through')
 
@@ -67,6 +69,7 @@ test('TODO: add, tick, rename, clear done, delete', async () => {
   await expect(bar(page).getByText('ship it', { exact: true })).toBeVisible()
 
   await menu(page, 'ship it', 'Rename')
+  await expect(input).toBeFocused()
   await page.keyboard.type('no')
   await page.keyboard.press('Escape')
   await expect(bar(page).getByText('ship it', { exact: true })).toBeVisible()
@@ -89,10 +92,10 @@ test('TODO: move to General and back, open another repository', async () => {
   await addTodo(page, 'roaming')
   await menu(page, 'roaming', 'Move to repository…')
   await page.getByRole('option', { name: 'General' }).click()
-  await expect(bar(page).locator('summary').last()).toContainText('General 1')
+  await expect(heads(page).last()).toHaveText('General1')
   await menu(page, 'roaming', 'Move to repository…')
   await page.getByRole('option', { name: basename(one) }).click()
-  await expect(bar(page).locator('summary')).toContainText([`${basename(one)} 2`])
+  await expect(heads(page)).toHaveText([`${basename(one)}2`])
   const opened = app.waitForEvent('window')
   await menu(page, 'mine', 'Open repository')
   await expect((await opened).getByRole('treeitem', { name: 'a.txt' })).toBeVisible()
@@ -129,10 +132,11 @@ test('a note: create, write, rename, reopen', async () => {
   await addNote(first.page, 'Ideas')
   await first.page.locator('.monaco-editor').first().click()
   await first.page.keyboard.type('remember the milk')
-  await expect(first.page.getByRole('button', { name: 'Close Ideas (unsaved)' })).toBeVisible()
+  await expect(first.page.getByRole('tab', { name: 'Ideas, unsaved' })).toBeVisible()
   await first.page.keyboard.press('Control+s')
-  await expect(first.page.getByRole('button', { name: 'Close Ideas', exact: true })).toBeVisible()
+  await expect(first.page.getByRole('tab', { name: 'Ideas', exact: true })).toBeVisible()
   await menu(first.page, 'Ideas', 'Rename')
+  await expect(bar(first.page).getByRole('textbox', { name: 'Name' })).toBeFocused()
   await first.page.keyboard.type('Plans')
   await first.page.keyboard.press('Enter')
   await expect(first.page.getByRole('tab', { name: 'Plans' })).toBeVisible()
@@ -180,7 +184,7 @@ test('a note previews as Markdown; its links open in the browser', async () => {
   await preview.getByRole('link', { name: 'site' }).click()
   const opened = () => app.evaluate(() => (globalThis as { opened?: string }).opened)
   await expect.poll(opened).toBe('https://example.com/x')
-  // The sanitizer drops file links, and the main process refuses them too.
+  // The preview drops file links, and the main process refuses them too.
   await expect(preview.getByRole('link', { name: 'local' })).toHaveCount(0)
   await page.evaluate(() => void window.open('file:///C:/x'))
   expect(await opened()).toBe('https://example.com/x')

@@ -38,3 +38,33 @@ test('side bar and panel toggle', async () => {
   await page.screenshot({ path: 'test-results/layout.png' })
   await app.close()
 })
+
+test('the title bar moves its window, and closing asks about unsaved edits', async () => {
+  const { app, page } = await launch(tempRepo({ 'a.txt': 'x' }))
+  // Stand-ins, because the real ones would show the hidden window.
+  await app.evaluate(({ BrowserWindow, dialog }) => {
+    const win = BrowserWindow.getAllWindows()[0]!
+    const calls: string[] = []
+    Object.assign(globalThis, { calls })
+    win.minimize = () => void calls.push('minimize')
+    win.maximize = () => (calls.push('maximize'), void win.emit('maximize'))
+    dialog.showMessageBoxSync = () => (calls.push('asked'), 1)
+  })
+  const calls = () => app.evaluate(() => (globalThis as unknown as { calls: string[] }).calls)
+  const bar = page.getByRole('banner')
+  await bar.getByRole('button', { name: 'Minimize' }).click()
+  await bar.getByRole('button', { name: 'Maximize' }).click()
+  await expect(bar.getByRole('button', { name: 'Restore' })).toBeVisible()
+  expect(await calls()).toEqual(['minimize', 'maximize'])
+
+  await page.getByRole('treeitem', { name: 'a.txt' }).dblclick()
+  await expect(page.locator('.view-lines')).toContainText('x')
+  await page.locator('.view-lines').click()
+  await page.keyboard.type('typed')
+  await expect(page.getByRole('tab', { name: 'a.txt, unsaved' })).toBeVisible()
+  await bar.getByRole('button', { name: 'Close' }).click()
+  await expect.poll(calls).toContain('asked')
+  expect(page.isClosed()).toBe(false)
+  await app.evaluate(({ dialog }) => void (dialog.showMessageBoxSync = () => 0))
+  await Promise.all([page.waitForEvent('close'), bar.getByRole('button', { name: 'Close' }).click()])
+})

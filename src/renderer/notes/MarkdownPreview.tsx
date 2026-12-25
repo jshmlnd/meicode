@@ -1,11 +1,12 @@
 import { type MouseEvent, useEffect, useState } from 'react'
-import { ThinScrollbar } from 'zjkm-ui/thin-scrollbar'
-import { toast } from 'zjkm-ui/toaster'
+import { Markdown } from '@/components/markdown'
+import { Scrollbar } from '@/components/scrollbar'
+import { toast } from '../ui/toast'
 import { open } from '../editor/actions'
 import { getModel } from '../editor/models'
 import { noteId } from '../editor/tabs'
 import { errorText } from '../errors'
-import { linkedPath, renderMarkdown } from './markdown'
+import { linkedPath } from './markdown'
 
 async function openLinked(path: string): Promise<void> {
   // By the disk's own spelling, so one file never gets two documents.
@@ -16,7 +17,7 @@ async function openLinked(path: string): Promise<void> {
 }
 
 export function MarkdownPreview({ doc }: { doc: string }) {
-  const [html, setHtml] = useState('')
+  const [text, setText] = useState('')
   const [error, setError] = useState<string>()
 
   useEffect(() => {
@@ -28,7 +29,7 @@ export function MarkdownPreview({ doc }: { doc: string }) {
         if (stale) return
         if (typeof model === 'string') return setError('It is not text, or it is too large.')
         // shortcut: the whole text is drawn again after each pause, move it to a worker if a huge file stutters
-        const draw = () => !model.isDisposed() && setHtml(renderMarkdown(model.getValue()))
+        const draw = () => !model.isDisposed() && setText(model.getValue())
         draw()
         const typing = model.onDidChangeContent(() => {
           clearTimeout(timer)
@@ -56,9 +57,10 @@ export function MarkdownPreview({ doc }: { doc: string }) {
 
   if (error) return <p className="empty">Could not preview this. {error}</p>
   return (
-    <ThinScrollbar label="Preview" className="fill">
-      {/* Sanitized by renderMarkdown. */}
-      <div className="markdown-preview" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
-    </ThinScrollbar>
+    <Scrollbar variant="gooey" autoHide label="Preview" className="fill">
+      <div className="markdown-preview" onClick={onClick}>
+        <Markdown text={text} topLevel={1} />
+      </div>
+    </Scrollbar>
   )
 }

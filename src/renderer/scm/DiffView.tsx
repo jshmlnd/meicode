@@ -1,7 +1,8 @@
 import type { editor } from 'monaco-editor/editor/editor.api'
 import { useEffect, useRef, useState } from 'react'
-import { toast } from 'zjkm-ui/toaster'
+import { toast } from '../ui/toast'
 import { languageForPath } from '../../shared/languages'
+import { watchFocus } from '../editor/focus'
 import { editorOptions } from '../editor/CodeView'
 import { getModel } from '../editor/models'
 import { errorText } from '../errors'
@@ -34,6 +35,7 @@ export function DiffView({ path, staged, checkpoint }: { path: string; staged: b
   useEffect(() => {
     let gone = false
     let cleanup = () => {}
+    const watch = watchFocus()
     const build = async () => {
       await setupMonaco()
       const { git } = window.meicode
@@ -76,7 +78,8 @@ export function DiffView({ path, staged, checkpoint }: { path: string; staged: b
       }
       if (!diff) return cleanup()
       diff.setModel({ original: base, modified: current })
-      diff.getModifiedEditor().focus()
+      if (!watch.movedOn()) diff.getModifiedEditor().focus()
+      watch.stop()
 
       const atCursor = (run: (h: Hunk, baseText: string, text: string) => Promise<unknown>) => () => {
         const [baseText, text] = [base.getValue(LF), current.getValue(LF)]

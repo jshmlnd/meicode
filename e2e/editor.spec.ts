@@ -42,9 +42,9 @@ test('open, highlight, edit and save', async () => {
     expect(new Set(colors).size).toBeGreaterThan(3)
   }).toPass()
   await typeAtStart(page, 'hello ')
-  await expect(page.getByRole('button', { name: 'Close a.ts (unsaved)' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'a.ts, unsaved' })).toBeVisible()
   await page.keyboard.press('Control+s')
-  await expect(page.getByRole('button', { name: 'Close a.ts', exact: true })).toBeAttached()
+  await expect(page.getByRole('tab', { name: 'a.ts', exact: true })).toBeVisible()
   expect(read(dir, 'a.ts')).toBe('hello const greeting: string = "hi" // note\r\n')
   await page.screenshot({ path: 'test-results/editor.png' })
   await app.close()
@@ -64,6 +64,50 @@ test('closing an edited tab asks; cancel keeps it, save writes it', async () => 
   await page.keyboard.press('Control+w')
   await expect(page.getByRole('tab', { name: 'a.txt' })).toBeHidden()
   expect(read(dir, 'a.txt')).toBe('Zx\n')
+  await app.close()
+})
+
+test('tabs are moved by dragging and with the keyboard, and closed with a button', async () => {
+  const { app, page } = await launch(tempRepo({ 'a x.md': 'A\n', 'b.txt': 'B\n', 'c.txt': 'C\n' }))
+  for (const name of ['a x.md', 'b.txt', 'c.txt']) await openFile(page, name)
+  const strip = page.getByRole('tablist', { name: 'Open files' })
+  const tab = (name: string) => strip.getByRole('tab', { name, exact: true })
+  // In a narrower group, the open tab moves into sight.
+  await page.getByRole('button', { name: 'Split editor right' }).click()
+  await expect(strip).toHaveCount(2)
+  await expect(tab('c.txt').first()).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Control+w')
+  await expect(strip).toHaveCount(1)
+
+  await tab('a x.md').click()
+  await expect(page.locator('.view-lines')).toContainText('A')
+  await expect(page.locator('.monaco-editor.focused')).toBeVisible()
+  // Anything but none would move the editor's own menus, which are placed on the window.
+  await expect(page.getByRole('tabpanel').locator('> div').first()).toHaveCSS('transform', 'none')
+
+  const from = (await tab('a x.md').boundingBox())!
+  const to = (await tab('c.txt').boundingBox())!
+  await page.mouse.move(from.x + 20, from.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width, from.y + 10, { steps: 20 })
+  await page.mouse.up()
+  await expect(strip.getByRole('tab')).toHaveText(['b.txt', 'c.txt', 'a x.md'])
+
+  // The arrow keys walk along the tabs without falling into the editor.
+  await tab('a x.md').press('Home')
+  await expect(page.locator('.view-lines')).toContainText('B')
+  await page.waitForTimeout(300)
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.view-lines')).toContainText('C')
+  await page.waitForTimeout(300)
+  await page.keyboard.press('Alt+ArrowLeft')
+  await expect(strip.getByRole('tab')).toHaveText(['c.txt', 'b.txt', 'a x.md'])
+  // Ctrl+Tab follows the new order.
+  await page.keyboard.press('Control+Tab')
+  await expect(tab('b.txt')).toHaveAttribute('aria-selected', 'true')
+  await strip.getByRole('button', { name: 'Close b.txt' }).click()
+  await expect(strip.getByRole('tab')).toHaveText(['c.txt', 'a x.md'])
+  await expect(tab('a x.md')).toHaveAttribute('aria-selected', 'true')
   await app.close()
 })
 
@@ -142,7 +186,7 @@ test('explorer creates, renames an open file, moves to the recycle bin, and foll
   writeFileSync(join(dir, 'outside.md'), '#')
   await expect(row('outside.md')).toBeVisible()
 
-  await page.locator('[role=treeitem]', { hasText: 'b.txt' }).locator('.zjkm-tree__row').dragTo(row('src').locator('.zjkm-tree__row').first(), { steps: 10 })
+  await row('b.txt').dragTo(row('src'), { steps: 10 })
   await expect.poll(() => existsSync(join(dir, 'src', 'b.txt'))).toBe(true)
 
   await row('newer.py').click()
@@ -152,6 +196,114 @@ test('explorer creates, renames an open file, moves to the recycle bin, and foll
   expect(await app.evaluate(() => (globalThis as unknown as { trashed: string }).trashed)).toBe(join(dir, 'newer.py'))
   await app.close()
 })
+
+test('a file that loads slowly takes the focus only if it is still wanted there', async () => {
+  const dir = tempRepo({ 'a.txt': 'one\n', 'b.txt': 'two\n', 'c.txt': 'needle\n' })
+  const { app, page } = await launch(dir)
+  await openFile(page, 'a.txt') // the editor itself is loaded
+  // Between hold and load, files are not read.
+  await app.evaluate(({ ipcMain }) => {
+    const g = globalThis as unknown as { gate?: Promise<void> }
+    const { _invokeHandlers: handlers } = ipcMain as unknown as { _invokeHandlers: Map<string, (...args: unknown[]) => unknown> }
+    for (const channel of ['fs:read', 'git:show']) {
+      const real = handlers.get(channel)!
+      handlers.set(channel, async (...args) => {
+        await g.gate
+        return real(...args)
+      })
+    }
+  })
+  const hold = () => app.evaluate(() => {
+    const g = globalThis as unknown as { gate?: Promise<void>; load: () => void }
+    g.gate = new Promise((load) => (g.load = load))
+  })
+  const load = () => app.evaluate(() => (globalThis as unknown as { load: () => void }).load())
+  const shown = (text: string) => expect(page.getByRole('main').locator('.view-lines')).toContainText(text)
+
+  // Moved on to the TODO box: what is typed stays there.
+  await hold()
+  await page.getByRole('treeitem', { name: 'b.txt', exact: true }).click()
+  const box = page.getByRole('textbox', { name: 'New TODO' })
+  await box.click()
+  await page.keyboard.type('ship')
+  await load()
+  await shown('two')
+  await page.keyboard.type(' it')
+  await expect(box).toHaveValue('ship it')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('checkbox', { name: 'ship it' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'b.txt', exact: true })).toBeVisible()
+
+  // Opened from a search and left alone: ready to type in.
+  await page.keyboard.press('Control+Shift+F')
+  await page.getByRole('searchbox').fill('needle')
+  await page.keyboard.press('Enter')
+  await hold()
+  await page.getByRole('button', { name: 'needle' }).click()
+  await load()
+  await shown('needle')
+  await expect(page.locator('.monaco-editor.focused')).toBeVisible()
+
+  // The same for the changes of a file.
+  writeFileSync(join(dir, 'c.txt'), 'changed\n')
+  await page.keyboard.press('Control+Shift+G')
+  await hold()
+  await page.getByRole('complementary', { name: 'Source Control' }).getByRole('button', { name: 'c.txt', exact: true }).click()
+  await box.click()
+  await page.keyboard.type('and')
+  await load()
+  await expect(page.locator('.monaco-diff-editor .modified .view-lines').last()).toContainText('changed')
+  await page.keyboard.type(' more')
+  await expect(box).toHaveValue('and more')
+  await app.close()
+})
+
+for (const [size, many] of [['short', 0], ['long', 300]] as const) {
+  test(`a ${size} tree is walked and changed with the keyboard`, async () => {
+    const more = Object.fromEntries(Array.from({ length: many }, (_, i) => [`src/m${i}.txt`, 'm\n']))
+    const dir = tempRepo({ 'src/deep/a.ts': 'a\n', 'src/b.txt': 'b\n', 'z.txt': 'z\n', ...more })
+    const { app, page } = await launch(dir)
+    const row = (name: string) => page.getByRole('treeitem', { name, exact: true })
+    await row('z.txt').click()
+    await page.keyboard.press('s') // jumps to a name
+    await expect(row('src')).toBeFocused()
+    await page.keyboard.press('ArrowRight')
+    await expect(row('b.txt')).toBeVisible()
+    await expect(row('src')).toHaveAttribute('aria-expanded', 'true')
+    await expect(row('b.txt')).toHaveAttribute('aria-level', '2')
+    await page.keyboard.press('ArrowRight')
+    await expect(row('deep')).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(row('b.txt')).toBeFocused()
+    await expect(row('z.txt')).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('tab', { name: 'b.txt' })).toHaveAttribute('aria-selected', 'true')
+    await expect(row('b.txt')).toHaveAttribute('aria-selected', 'true')
+
+    await page.keyboard.press('F2')
+    const input = row('b.txt').getByRole('textbox', { name: 'Name' })
+    await expect(input).toBeFocused()
+    await page.keyboard.type('new name') // spaces and letters go to the input, not the tree
+    await expect(input).toHaveValue('new name.txt')
+    await page.keyboard.press('Enter')
+    await expect(row('new name.txt')).toHaveAttribute('aria-selected', 'true')
+    expect(existsSync(join(dir, 'src/new name.txt'))).toBe(true)
+
+    await row('deep').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'New File' }).click()
+    await expect(row('New file').getByRole('textbox', { name: 'Name' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(row('New file')).toHaveCount(0)
+
+    await row('deep').press('ArrowLeft') // closes it
+    await expect(row('a.ts')).toHaveCount(0)
+    await page.keyboard.press('ArrowLeft')
+    await expect(row('src')).toBeFocused()
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.getByRole('treeitem')).toHaveCount(2)
+    await app.close()
+  })
+}
 
 test('a Markdown file previews; its links open files here and web pages in the browser', async () => {
   const { app, page } = await launch(
@@ -183,7 +335,7 @@ test('a Markdown file previews; its links open files here and web pages in the b
 
   // A search result must show its line, not the preview.
   await page.keyboard.press('Control+Shift+F')
-  await page.getByRole('textbox', { name: 'Search' }).fill('Title')
+  await page.getByRole('searchbox', { name: 'Search' }).fill('Title')
   await page.keyboard.press('Enter')
   await page.locator('.search-match').first().click()
   await expect(preview).toBeHidden()
