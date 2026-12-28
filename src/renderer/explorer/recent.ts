@@ -14,7 +14,10 @@ export const openRecent = (folder: string, newWindow = false): void =>
   void window.meicode.workspace.open(folder, newWindow).catch(() => toast('Could not open folder', { description: folder }))
 
 const forget = (folder: string) =>
-  window.meicode.workspace.forget(folder).then(refreshRecent, (e: unknown) => void toast(`Could not remove ${folderName(folder)}`, { description: errorText(e) }))
+  window.meicode.workspace.forget(folder).then((todos) => {
+    if (todos > 0) toast(`Removed ${folderName(folder)}`, { description: `${todos === 1 ? 'Its open TODO is' : `Its ${todos} open TODOs are`} hidden until you open the folder again.` })
+    return refreshRecent()
+  }, (e: unknown) => void toast(`Could not remove ${folderName(folder)}`, { description: errorText(e) }))
 
 /** What a right-click on a recent folder offers. */
 export function folderMenu(folder: string): ContextMenuItem[] {

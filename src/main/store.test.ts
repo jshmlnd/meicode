@@ -16,7 +16,7 @@ test('items survive reopening, oldest first', () => {
   s.close()
   s = new Store(f)
   expect(s.list()).toEqual({
-    repos: [{ id: repo, name: 'app', path: 'E:\\code\\app' }],
+    repos: [{ id: repo, name: 'app', path: 'E:\\code\\app', hidden: false }],
     items: [
       { id: a, kind: 'todo', repoId: repo, text: 'first', done: true },
       { id: b, kind: 'note', repoId: null, text: 'Ideas', done: false }
@@ -252,4 +252,16 @@ test('a transaction is all or nothing', () => {
   expect(s.list().items.map((i) => i.text)).toEqual(['kept'])
   s.transaction(() => s.add('todo', null, 'works again'))
   expect(new Store(f).list().items).toHaveLength(2)
+})
+
+test('hiding a repo keeps all it has', () => {
+  const s = new Store(file())
+  const repo = s.repoId('E:\\code\\app', null)
+  s.add('todo', repo, 'first')
+  s.setHidden(repo, true)
+  s.setHidden(repo, true)
+  expect(s.list()).toMatchObject({ repos: [{ hidden: true }], items: [{ text: 'first' }] })
+  s.setHidden(repo, false)
+  expect(s.list().repos[0]!.hidden).toBe(false)
+  s.close()
 })

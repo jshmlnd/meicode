@@ -1,3 +1,4 @@
+// Changed for meicode: an option that shows only its icon says its name when pointed at.
 "use client";
 
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
@@ -167,6 +168,7 @@ export function ToggleGroup(props: ToggleGroupProps) {
             data-value={item.value}
             disabled={item.disabled}
             aria-label={item.label}
+            title={bare || (variant === "expand" && item.icon && !active) ? item.label : undefined}
             className={cn(
               "relative flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] px-3.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors duration-200 select-none",
               "hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none [&_svg]:size-4",

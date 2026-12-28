@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Atom, Database, FileText, FlaskConical, PenTool } from 'lucide-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Badge } from '@/components/badge'
 import { Button } from '@/components/button'
@@ -21,7 +21,13 @@ const PACKS = [
   { id: 'ponytail', title: 'Ponytail', has: (s: Skill) => s.name.startsWith('ponytail:') && s.source === 'bundled' },
   { id: 'superpowers', title: 'Superpowers', has: (s: Skill) => s.name.startsWith('superpowers:') && s.source === 'bundled' }
 ]
-const TOPICS = ['Design', 'React', 'Testing', 'Docs', 'Data'].map((label) => ({ value: label.toLowerCase(), label }))
+const TOPICS = [
+  { value: 'design', label: 'Design', icon: <PenTool /> },
+  { value: 'react', label: 'React', icon: <Atom /> },
+  { value: 'testing', label: 'Testing', icon: <FlaskConical /> },
+  { value: 'docs', label: 'Docs', icon: <FileText /> },
+  { value: 'data', label: 'Data', icon: <Database /> }
+]
 const RISK = { safe: '#22C55E', low: '#22C55E', medium: '#F59E0B', high: '#EF4444', critical: '#EF4444' }
 
 const about = (tokens: number) => `about ${tokens.toLocaleString('en-US')} tokens`
@@ -164,7 +170,9 @@ function Store({ skills, load }: { skills: Skill[]; load: () => Promise<void> })
       </form>
       <ToggleGroup
         label="Topic"
-        className="[&_button]:px-1.5 [&_button]:text-xs"
+        variant="expand"
+        // So that all five fit at the side.
+        className="[&_button]:px-2"
         items={TOPICS}
         value={topic}
         onValueChange={(v) => {

@@ -35,7 +35,7 @@ const LOG_FORMAT = '%H%x00%an%x00%at%x00%s%x00%b'
 
 const editorText = (raw: string) => raw.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n')
 
-const isWithin = (outer: string, inner: string) => {
+export const isWithin = (outer: string, inner: string) => {
   const path = relative(outer, inner)
   return path !== '..' && !path.startsWith('..' + sep) && !isAbsolute(path)
 }

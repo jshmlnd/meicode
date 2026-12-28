@@ -1,3 +1,4 @@
+import { CaseSensitive, Regex, Replace } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/button'
 import { List } from '@/components/list'
@@ -14,6 +15,11 @@ import { toast } from '../ui/toast'
 
 const INPUT_ID = 'search-input'
 const MAX = 2000
+const OPTIONS = [
+  { value: 'case', label: 'Match case', icon: <CaseSensitive /> },
+  { value: 'regex', label: 'Regex', icon: <Regex /> },
+  { value: 'replace', label: 'Replace', icon: <Replace /> }
+]
 
 export function showSearch(): void {
   useStore.getState().showSideView('search')
@@ -117,7 +123,10 @@ export function SearchView() {
         <ToggleGroup
           type="multiple"
           label="Search options"
-          items={[{ value: 'case', label: 'Match case' }, { value: 'regex', label: 'Regex' }, { value: 'replace', label: 'Replace' }]}
+          variant="expand"
+          // All can be on at once, and their names do not fit then.
+          hideLabels
+          items={OPTIONS}
           value={options}
           onValueChange={setOptions}
         />

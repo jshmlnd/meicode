@@ -31,6 +31,10 @@ CREATE TABLE IF NOT EXISTS allowed (
   command TEXT NOT NULL,
   PRIMARY KEY (repo_id, command)
 );
+-- Repos that were removed from the recent folders. Their TODOs wait until the folder is opened again.
+CREATE TABLE IF NOT EXISTS hidden (
+  repo_id INTEGER PRIMARY KEY REFERENCES repos (id)
+);
 -- Encrypted before they get here.
 CREATE TABLE IF NOT EXISTS keys (
   provider TEXT PRIMARY KEY,
@@ -128,10 +132,14 @@ export class Store {
     this.rows('DELETE FROM trusted WHERE repo_id = ?', repoId)
   }
 
+  setHidden(repoId: number, hidden: boolean): void {
+    this.rows(hidden ? 'INSERT OR IGNORE INTO hidden VALUES (?)' : 'DELETE FROM hidden WHERE repo_id = ?', repoId)
+  }
+
   list(): { repos: Repo[]; items: Item[] } {
     return {
-      repos: this.rows<{ id: number; path: string }>('SELECT id, path FROM repos').map(({ id, path }) => ({
-        id, name: basename(path) || path, path
+      repos: this.rows<{ id: number; path: string; hidden: number }>('SELECT id, path, id IN (SELECT repo_id FROM hidden) AS hidden FROM repos').map(({ id, path, hidden }) => ({
+        id, name: basename(path) || path, path, hidden: hidden === 1
       })),
       items: this.rows<Omit<Item, 'done'> & { done: number }>(
         'SELECT id, kind, repo_id AS repoId, text, done FROM items ORDER BY id'

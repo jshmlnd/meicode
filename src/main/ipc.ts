@@ -26,7 +26,7 @@ import { listFiles, replaceText, searchText } from './search'
 import { cancelSteps } from './steps'
 import { DEFAULT_SETTINGS, loadSettings, setSetting, watchSettings } from './settings'
 import {
-  allWindows, contextFor, createWindow, forgetFolder, openFolderDialog, recentFolders, requireFolder, send, setRoot, type WindowContext
+  allWindows, contextFor, createWindow, openFolderDialog, recentFolders, requireFolder, send, setRoot, type WindowContext
 } from './windows'
 import { ask, checkout, commit, noteSave, push, registerWorkflowIpc } from './workflow'
 
@@ -63,23 +63,23 @@ export function gitOf(ctx: WindowContext): Git {
   return entry.git
 }
 
+/** A page may only name folders that the user has opened. */
+export function known(folder: string): string {
+  if (!recentFolders().includes(folder)) throw new Error('not a recent folder')
+  return folder
+}
+
 export function registerIpc(): void {
   handle('workspace:root', (ctx) => ctx.root)
   handle('workspace:openFolder', (ctx) => openFolderDialog(ctx))
   handle('workspace:newWindow', () => void createWindow(null))
   handle('workspace:newTerminalWindow', (ctx) => void (createWindow(ctx.root, true).container = ctx.container))
   handle('workspace:recent', () => recentFolders())
-  /** A page may only name folders that the user has opened. */
-  const known = (folder: string) => {
-    if (!recentFolders().includes(folder)) throw new Error('not a recent folder')
-    return folder
-  }
   handle('workspace:open', (ctx, folder: string, newWindow?: boolean) => {
     if (!newWindow) return setRoot(ctx, known(folder))
     requireFolder(known(folder))
     createWindow(folder)
   })
-  handle('workspace:forget', (_ctx, folder: string) => forgetFolder(known(folder)))
 
   handle('workspace:reveal', (ctx, rel: string) => shell.showItemInFolder(inside(ctx, rel)))
   handle('workspace:ask', (ctx, message: string, buttons: string[]) => ask(ctx, message, buttons))

@@ -13,9 +13,9 @@ export interface Section {
 }
 
 /** Where an item can be: the open repo first, then by name, General last. */
-export function places(list: NotesList): Omit<Section, 'items'>[] {
+export function places(list: NotesList, kind: Item['kind']): Omit<Section, 'items'>[] {
   const first = (id: number) => (id === list.current ? 0 : 1)
-  const repos = list.repos.toSorted((a, b) => first(a.id) - first(b.id) || a.name.localeCompare(b.name))
+  const repos = list.repos.filter((r) => kind === 'note' || !r.hidden).toSorted((a, b) => first(a.id) - first(b.id) || a.name.localeCompare(b.name))
   return [
     ...repos.map(({ id, name, path }) => ({ repoId: id, name, path })),
     { repoId: null, name: 'General', path: null }
@@ -24,7 +24,7 @@ export function places(list: NotesList): Omit<Section, 'items'>[] {
 
 /** The places that have such items. */
 export const sections = (list: NotesList, kind: Item['kind']): Section[] =>
-  places(list)
+  places(list, kind)
     .map((s) => ({ ...s, items: list.items.filter((i) => i.kind === kind && i.repoId === s.repoId) }))
     .filter((s) => s.items.length > 0)
 

@@ -1,3 +1,4 @@
+import { Braces, CodeXml, LayoutGrid, Palette } from 'lucide-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Avatar } from '@/components/avatar'
 import { Button } from '@/components/button'
@@ -11,7 +12,12 @@ import { toast } from '../ui/toast'
 import { setSetting } from './open'
 
 const OWN = 'meicode'
-const KINDS = ['All', 'Themes', 'Snippets', 'Programming Languages'].map((value) => ({ value, label: value === 'Programming Languages' ? 'Languages' : value }))
+const KINDS = [
+  { value: 'All', label: 'All', icon: <LayoutGrid /> },
+  { value: 'Themes', label: 'Themes', icon: <Palette /> },
+  { value: 'Snippets', label: 'Snippets', icon: <Braces /> },
+  { value: 'Programming Languages', label: 'Languages', icon: <CodeXml /> }
+]
 
 const contents = (e: Extension): string =>
   [
@@ -113,8 +119,7 @@ export function Extensions({ settings }: { settings: Settings }) {
       </form>
       <ToggleGroup
         label="Kind"
-        // So that all four fit at the side.
-        className="[&_button]:px-2 [&_button]:text-xs"
+        variant="expand"
         required
         items={KINDS}
         value={kind}

@@ -189,6 +189,38 @@ test('a recent folder has a menu to open, copy or remove it', async () => {
   await app.close()
 })
 
+test("removing a recent folder takes its column off the TODO board, and opening it brings the TODOs back", async () => {
+  const [one, open] = [tempRepo({ 'one.txt': 'x' }), tempRepo({ 'c.txt': 'x' })]
+  const profile = profileWith(one)
+  const first = await launch(one, profile)
+  await ready(first.page)
+  await first.page.evaluate(async () => {
+    await window.meicode.notes.add('todo', 'ship it')
+    await window.meicode.notes.add('note', 'Ideas')
+  })
+  await first.app.close()
+
+  const { app, page } = await launch(open, profile)
+  await ready(page)
+  await run(page, 'View: TODO Board')
+  const board = page.getByTestId('editors')
+  await expect(board.getByText('ship it')).toBeVisible()
+  await expect(board.getByText(basename(one))).toBeVisible()
+  await page.getByRole('button', { name: /^Folder/ }).click()
+  await page.getByRole('menuitemradio', { name: basename(one) }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Remove from Recent Folders' }).click()
+  await expect(page.getByText('Its open TODO is hidden until you open the folder again.')).toBeVisible()
+  await expect(page.getByText('ship it')).toHaveCount(0)
+  await expect(board.getByText(basename(one))).toHaveCount(0)
+  // Nothing is deleted.
+  expect((await page.evaluate(() => window.meicode.notes.list())).items.map((i) => i.text)).toEqual(['ship it', 'Ideas'])
+  await app.close()
+
+  const again = await launch(one, profile)
+  await ready(again.page)
+  await expect.poll(async () => (await again.page.evaluate(() => window.meicode.notes.list())).repos.filter((r) => !r.hidden).map((r) => r.name)).toContain(basename(one))
+})
+
 test('the welcome page has the same menu, and opens a folder in a new window', async () => {
   const one = tempRepo({ 'one.txt': 'x' })
   const profile = profileWith(tempRepo({ 'two.txt': 'x' }), one)

@@ -9,7 +9,7 @@ import type { Item } from '../../shared/api'
 import { errorText } from '../errors'
 import { pick } from '../palette/Palette'
 import { useStore } from '../store'
-import { places } from './notes'
+import { places, sections } from './notes'
 
 const attempt = (what: string, done: Promise<unknown>) =>
   done.catch((e: unknown) => void toast(`Could not ${what}`, { description: errorText(e) }))
@@ -26,9 +26,9 @@ export function Board() {
   if (error) return <p className="empty">{error}</p>
   if (!list) return null
 
-  const todos = list.items.filter((i) => i.kind === 'todo').toSorted((a, b) => Number(a.done) - Number(b.done))
+  const all = places(list, 'todo')
+  const todos = sections(list, 'todo').flatMap((s) => s.items).toSorted((a, b) => Number(a.done) - Number(b.done))
   const chosen = todos.filter((i) => picked.includes(i.id))
-  const all = places(list)
   const each = (what: string, run: (item: Item) => Promise<void>) =>
     attempt(what, Promise.all(chosen.map(run))).then(() => setPicked([]))
   const toggle = (id: number) => setPicked((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]))

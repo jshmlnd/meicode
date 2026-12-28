@@ -44,7 +44,7 @@ export type GitResult =
   | { ok: true; output: string; warnings?: string[]; url?: string } // url: the pull request that was opened
   | { ok: false; code: 'noUpstream' | 'failed' | 'cancelled'; output: string }
 /** Where an item was written. `name` is the folder's name. */
-export interface Repo { id: number; name: string; path: string }
+export interface Repo { id: number; name: string; path: string; hidden: boolean } // hidden: not among the TODOs
 export interface Item { id: number; kind: 'todo' | 'note'; repoId: number | null; text: string; done: boolean } // text: a note's title
 export interface NotesList { repos: Repo[]; current: number | null; items: Item[] } // current: the window's repo
 
@@ -122,7 +122,7 @@ export interface MeicodeApi {
     quit(): Promise<void> } // every window
   workspace: { root(): Promise<string | null>; openFolder(): Promise<void>; newWindow(): Promise<void>; newTerminalWindow(): Promise<void>; recent(): Promise<string[]>; open(path: string, newWindow?: boolean): Promise<void>
     /** Takes a folder off the recent list. */
-    forget(path: string): Promise<void>
+    forget(path: string): Promise<number> // also hides its TODOs; how many of them were open
     reveal(rel: string): Promise<void>
     ask(message: string, buttons: string[]): Promise<number> } // index of the button; the last one is Cancel
   settings: { get(): Promise<Settings>; readRaw(): Promise<string>; writeRaw(text: string): Promise<void>
