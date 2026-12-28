@@ -1,18 +1,19 @@
 import { TooltipProvider } from 'zjkm-ui-ai-elements/ui/tooltip'
-import { ChartNoAxesColumn, GraduationCap, History as HistoryIcon, SlidersHorizontal, SquarePen } from 'lucide-react'
+import { ChartNoAxesColumn, History as HistoryIcon, SlidersHorizontal, SquarePen } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/button'
 import { Scrollbar } from '@/components/scrollbar'
 import { Tooltip } from '@/components/tooltip'
 import { asked, Chat } from './Chat'
 import { History } from './History'
+import { useStore } from '../store'
+import { Icon } from '../ui/Icon'
 import { newChat } from './run'
 import { Settings } from './Settings'
-import { Skills } from './Skills'
 import { useAgent } from './state'
 import { Usage } from './Usage'
 
-const show = (page: 'settings' | 'history' | 'usage' | 'skills') => useAgent.setState((s) => ({ page: s.page === page ? null : page }))
+const show = (page: 'settings' | 'history' | 'usage') => useAgent.setState((s) => ({ page: s.page === page ? null : page }))
 
 function Tool({ label, icon, pressed, className, onClick }: { label: string; icon: ReactNode; pressed?: boolean; className?: string; onClick: () => void }) {
   return (
@@ -24,7 +25,7 @@ function Tool({ label, icon, pressed, className, onClick }: { label: string; ico
   )
 }
 
-const PAGES = { settings: 'AI settings', history: 'Checkpoints', usage: 'Usage', skills: 'Skills' }
+const PAGES = { settings: 'AI settings', history: 'Checkpoints', usage: 'Usage' }
 
 /** The page, or what the chat began with. */
 function Title() {
@@ -41,7 +42,7 @@ export default function AgentPanel() {
           <Title />
           <Tool label="New chat" icon={<SquarePen />} onClick={newChat} />
           <Tool label="Checkpoints" icon={<HistoryIcon />} pressed={page === 'history'} onClick={() => show('history')} />
-          <Tool label="Skills" icon={<GraduationCap />} pressed={page === 'skills'} onClick={() => show('skills')} />
+          <Tool label="Skills" icon={<Icon name="skills" />} onClick={() => useStore.getState().showSideView('skills')} />
           <Tool label="Usage" icon={<ChartNoAxesColumn />} pressed={page === 'usage'} onClick={() => show('usage')} />
           <Tool label="AI settings" icon={<SlidersHorizontal />} pressed={page === 'settings'} onClick={() => show('settings')} />
         </header>
@@ -53,11 +54,6 @@ export default function AgentPanel() {
         {page === 'usage' && (
           <Scrollbar autoHide label="Usage" className="fill">
             <Usage />
-          </Scrollbar>
-        )}
-        {page === 'skills' && (
-          <Scrollbar autoHide label="Skills" className="fill">
-            <Skills />
           </Scrollbar>
         )}
         {page === 'history' && (

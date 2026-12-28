@@ -33,6 +33,7 @@ export function Skills() {
   return (
     <Tabs
       variant="underline"
+      defaultValue="store"
       label="Skills"
       className="skills"
       items={[
@@ -163,7 +164,7 @@ function Store({ skills, load }: { skills: Skill[]; load: () => Promise<void> })
       </form>
       <ToggleGroup
         label="Topic"
-        className="[&_button]:px-2 [&_button]:text-xs"
+        className="[&_button]:px-1.5 [&_button]:text-xs"
         items={TOPICS}
         value={topic}
         onValueChange={(v) => {

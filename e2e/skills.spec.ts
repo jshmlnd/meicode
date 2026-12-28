@@ -4,25 +4,25 @@ import { expect, type Page, test } from '@playwright/test'
 import { launch, quietProfile, tempRepo } from './fixtures'
 
 const TEXT = '---\nname: pdf\ndescription: Reads and writes PDF files.\n---\n# PDF\n<!-- a comment that formatting would hide -->\nDo it.'
-const bar = (page: Page) => page.getByRole('complementary', { name: 'AI, Notes and TODO' })
-const openSkills = async (page: Page) => {
-  await bar(page).getByRole('tab', { name: 'AI', exact: true }).click()
-  await bar(page).getByRole('button', { name: 'Skills', exact: true }).click()
-}
+const bar = (page: Page) => page.getByRole('complementary', { name: 'Skills' })
 
 test('a skill is found in the store, read, installed, switched on and removed', async () => {
   const profile = quietProfile()
   const { app, page } = await launch(tempRepo({}), profile)
   await app.evaluate(({ net }, text) => {
+    const asked = ((globalThis as unknown as { asked: string[] }).asked = [] as string[])
     net.fetch = (async (url: string) => {
+      asked.push(url)
       if (url.includes('/api/search')) return Response.json({ skills: url.includes('q=design') ? [] : [{ id: 'good/skills/pdf', installs: 1234 }, { id: 'example.com/other', installs: 9 }] })
       if (url.endsWith('/api/download/good/skills/pdf')) return Response.json({ files: [{ path: 'SKILL.md', contents: text }, { path: 'scripts/go.py', contents: 'print(1)' }] })
       if (url.includes('/audit?')) return Response.json({ pdf: { snyk: { risk: 'high' }, socket: { risk: 'safe' } } })
       return new Response('', { status: 404 })
     }) as never
   }, TEXT)
-  await openSkills(page)
-  await bar(page).getByRole('tab', { name: 'Store' }).click()
+  await expect(page.getByRole('tree')).toBeVisible()
+  // Nothing is asked before the tab is opened.
+  expect(await app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked)).toEqual([])
+  await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Skills' }).click()
   await expect(bar(page).getByText('Nothing found.')).toBeVisible()
   const box = bar(page).getByPlaceholder(/^Search skills/)
   await box.fill('pdf')

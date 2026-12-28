@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Group, Panel, type PanelImperativeHandle, Separator, useDefaultLayout } from 'react-resizable-panels'
 import { Scrollbar } from '@/components/scrollbar'
+import { Skills } from '../agent/Skills'
 import { DebugView } from '../debug/DebugView'
 import { EditorArea } from '../editor/EditorArea'
 import { Explorer } from '../explorer/Explorer'
@@ -16,12 +17,15 @@ import { TitleBar } from './TitleBar'
 import { StatusBar } from './StatusBar'
 import { Welcome } from './Welcome'
 
-const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', debug: 'Run and Debug', github: 'GitHub', extensions: 'Extensions' }
+const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', debug: 'Run and Debug', github: 'GitHub', skills: 'Skills', extensions: 'Extensions' }
 
 export function Workbench() {
   const root = useStore((s) => s.root)
   const settings = useStore((s) => s.settings)
   const sideView = useStore((s) => s.sideView)
+  // Its store asks skills.sh as soon as it is there, so not before someone opens it.
+  const [skillsSeen, setSkillsSeen] = useState(false)
+  if (sideView === 'skills' && !skillsSeen) setSkillsSeen(true)
   const panelOpen = useStore((s) => s.panelOpen)
   const side = useCollapse(sideView !== null)
   const rightOpen = useStore((s) => s.rightOpen)
@@ -68,10 +72,15 @@ export function Workbench() {
                   </div>
                 </>
               ) : (
-                sideView !== 'github' && sideView !== 'extensions' && <Welcome />
+                sideView !== 'github' && sideView !== 'skills' && sideView !== 'extensions' && <Welcome />
               )}
               <div className="column" hidden={sideView !== 'github'}>
                 <GitHubView />
+              </div>
+              <div className="column" hidden={sideView !== 'skills'}>
+                <Scrollbar autoHide label="Skills" className="fill">
+                  {skillsSeen && <Skills />}
+                </Scrollbar>
               </div>
               <div className="column" hidden={sideView !== 'extensions'}>
                 <Scrollbar autoHide label="Extensions" className="fill">

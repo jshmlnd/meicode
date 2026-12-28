@@ -63,6 +63,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'view.scm', title: 'View: Show Source Control', keybinding: 'Ctrl+Shift+G', run: () => state().showSideView('scm') },
     { id: 'view.debug', title: 'View: Show Run and Debug', keybinding: 'Ctrl+Shift+D', run: () => state().showSideView('debug') },
     { id: 'view.github', title: 'View: Show GitHub', run: () => state().showSideView('github') },
+    { id: 'view.skills', title: 'View: Show Skills', run: () => state().showSideView('skills') },
     { id: 'view.extensions', title: 'View: Show Extensions', keybinding: 'Ctrl+Shift+X', run: () => state().showSideView('extensions') },
     { id: 'view.right', title: 'View: Toggle Secondary Side Bar', keybinding: 'Ctrl+Alt+B', run: () => morph(state().toggleRight) },
     { id: 'view.agent', title: 'View: Show AI', keybinding: 'Ctrl+Alt+I', run: () => state().showRight('agent') },

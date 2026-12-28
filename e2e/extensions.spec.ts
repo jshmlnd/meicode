@@ -131,7 +131,7 @@ test('the Extensions tab finds, installs and removes, with logos', async () => {
   const views = page.getByRole('navigation', { name: 'Views' })
   await expect(views.getByRole('button', { name: 'Extensions' })).toBeVisible()
   const names = await views.getByRole('button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))
-  expect(names[names.indexOf('GitHub') + 1]).toBe('Extensions')
+  expect(names.slice(names.indexOf('GitHub'))).toEqual(expect.arrayContaining(['Skills', 'Extensions']))
   await expect(page.getByRole('tree')).toBeVisible()
   await page.keyboard.press('Control+Shift+X')
   const tab = page.getByRole('complementary', { name: 'Extensions' })

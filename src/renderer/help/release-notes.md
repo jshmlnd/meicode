@@ -12,7 +12,7 @@
 - GitHub Copilot is built in: sign in with your account in the AI settings, for completions while you type and for chat, agent work and reviews in the AI panel.
 - Usage in the AI panel: what is left of your Copilot plan, and the tokens used by day and by model.
 - A calmer chat: answers say which model wrote them, tool calls take one line each and reads in a row share one, the model is picked in the message box, and a ring shows how full the model's context is and how much of it skills take.
-- Skills have a page of their own in the AI panel. It shows what each one costs and sorts them by pack, and its store finds more on skills.sh: read a skill and its safety checks, then install it.
+- Skills have a tab of their own in the activity bar. It shows what each one costs and sorts them by pack, and its store finds more on skills.sh: read a skill and its safety checks, then install it.
 - Dev containers: a folder with a `devcontainer.json` can be reopened in its container. Terminals, tasks, language tools, formatters, the agent's commands and Python debugging then run in there. You need Docker and the Dev Containers CLI for it.
 - A push stops when one of its steps switched the branch, so nothing else is published by mistake.
 - The agent asks before it changes a file that can make your tools run something, such as `package.json`.
