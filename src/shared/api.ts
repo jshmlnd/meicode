@@ -32,8 +32,6 @@ export interface Settings {
   keybindings: Record<string, string | null>  // by command id; null = no shortcut
   snippets: Record<string, Snippet>           // by name
   'github.clientId': string | null // of the owner's OAuth App; not a secret
-  'liveshare.server': string | null // the owner's signaling Worker: wss://…
-  'liveshare.name': string | null // shown to others; null = the Windows user name
 }
 export interface Snippet { prefix: string; body: string; language?: string } // language: missing = all
 export interface SearchOptions { regex: boolean; caseSensitive: boolean }
@@ -260,16 +258,6 @@ export interface MeicodeApi {
     choices(): Promise<{ branch: string | null; base: string | null; branches: string[] }>
     diff(scope: ReviewScope): Promise<ReviewDiff>
     show(commit: string, path: string): Promise<string | null>
-  }
-  liveshare: {
-    state(): Promise<{ server: string | null; name: string; join: string | null }> // join: the code this window was opened to join
-    share(): Promise<string>                      // the code; rejects with the reason
-    open(code: string): Promise<void>             // this window as a guest
-    join(code: string): Promise<void>             // a new window for it
-    send(message: unknown): void                  // to the signaling room
-    stop(): Promise<void>
-    check(path: string): Promise<void>            // rejects when the path leads out of the folder or into .git
-    onMessage(cb: (message: unknown) => void): Unsubscribe // from the room, plus {type:'closed'} when the connection was lost
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

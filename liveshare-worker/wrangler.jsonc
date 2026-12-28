@@ -1,8 +1,0 @@
-{
-  "name": "meicode-liveshare",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-11-01",
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomDO" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDO"] }]
-  // Secrets, set with `wrangler secret put`: TURN_KEY_ID, TURN_API_TOKEN (a Cloudflare Realtime TURN key).
-}

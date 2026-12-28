@@ -29,23 +29,22 @@
 | 2 | Local history: every save keeps a version | `main/history.ts`, `renderer/history/` | | Version History (it has the checkpoints now), Timeline |
 | 3 | GitHub: sign in, clone, pull requests, issues, Actions | `main/github.ts`, `main/clone.ts`, `renderer/github/` | | A view in the activity bar, Finish |
 | 4 | AI review of changes, with comments on lines and Fix | `main/review.ts`, `renderer/review/`, `shared/diff.ts` | 3 for pull requests | Source Control, the editor |
-| 5 | LiveShare | `main/liveshare.ts`, `renderer/liveshare/`, `shared/room.ts`, `liveshare-worker/` | | The right bar, the editor |
+| 5 | ~~LiveShare~~ Dropped by the owner on 2026-12-28. It was built in `16f361f`, and taken out again | | | |
 | 6 | Dev containers | `main/container.ts`, `renderer/container/`, `spawn.ts` | 1 | Title bar, status bar |
-| 7 | `master` becomes this version, and a beta is published | | 1 to 6 | |
+| 7 | `master` becomes this version, and a beta is published | | 1 to 4, and 6 | |
 
 Notes for single steps:
 
 - **1** also brings `ada4b1b`: the agent asks before it changes files that language tools run, such as `package.json` or `eslint.config.js`. Without it, step 1 would open a new gap, so both go in one commit.
 - **2** changes the database (`store.ts`). A database made by this version must open in it, and the notes and TODOs in it must stay.
 - **6** debugs Python in the container through `master`'s debugger. This has to be written for the debugger here.
-- **7** is a merge that keeps this version's files (`git merge -s ours origin/master`), so nothing is lost from the history and no push has to be forced. It is shown to the owner before it is pushed.
+- **7** is a merge that keeps this version's files (`git merge -s ours origin/master`), so LiveShare stays out, nothing is lost from the history and no push has to be forced. It is shown to the owner before it is pushed.
 
 ## What only the owner can do
 
 - **3:** make a GitHub OAuth App and give its Client ID. Until then signing in says what is missing.
-- **5:** put `liveshare-worker/` on a Cloudflare account, and set its address. Until then LiveShare says so.
 
-Neither holds up the work: the tests use stand-ins.
+This does not hold up the work: the tests use a stand-in.
 
 ## Done means, for every step
 
@@ -60,5 +59,4 @@ What `master`'s tests do not cover, because it was built for another interface:
 - A language server that is not installed: the app says how to get it, once, and does not nag.
 - A window opened on a database from before step 2: notes, TODOs and allowed commands are all there.
 - Signing out of GitHub, or an expired sign-in, while a list is open.
-- A LiveShare guest who has an extension theme or a preview open when the host ends it.
 - Autosave (new here) together with local history: it must not make a version for every pause in typing.

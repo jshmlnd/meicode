@@ -11,7 +11,6 @@ import { useFindings } from '../review/useFindings'
 import { minimalEdits } from '../editor/minimalEdits'
 import { getModel } from '../editor/models'
 import { errorText } from '../errors'
-import { useShareCursors } from '../liveshare/share'
 import { monaco, setupMonaco } from '../monaco/setup'
 import { useStore } from '../store'
 import { attempt } from './git'
@@ -161,8 +160,6 @@ export function DiffView(props: { path: string; staged: boolean; checkpoint?: st
       cleanup()
     }
   }, [path, staged, checkpoint, version?.id])
-
-  useShareCursors(modified, staged || range ? undefined : path)
 
   useEffect(() => void refresh?.(), [refresh, gitVersion])
 

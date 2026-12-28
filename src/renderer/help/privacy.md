@@ -17,7 +17,6 @@ AI chats are not saved. They are gone when the window closes.
 - **Extensions:** what you search for goes to open-vsx.org, which also sees your IP address and what you install. Nothing is sent until you search.
 - **Debuggers:** installing one downloads it from GitHub (JavaScript and TypeScript) or PyPI (Python), after you agree.
 - **GitHub**, once you sign in: Meicode asks GitHub for the pull requests, issues and Actions runs of the open repository, and sends the pull requests you create.
-- **LiveShare**, while you share or have joined: the server in your settings gets everyone's name and the network addresses of the computers, but not your files. Those go to the people you let in, encrypted. If a TURN server is set up, it may pass the encrypted data on. To find a way between the computers, Meicode may also ask Cloudflare's STUN server, which sees your IP address.
 - **Git:** pull, push and clone talk to your repository's server.
 - **Terminals, tasks, workflow steps and debugging** run programs, which may use the network themselves.
 

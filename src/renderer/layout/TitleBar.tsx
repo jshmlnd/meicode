@@ -8,7 +8,6 @@ import { allCommands, keyOf, runCommand } from '../commands'
 import { useDebug } from '../debug/state'
 import { activeTab, docKey } from '../editor/tabs'
 import { openRecent, useRecent } from '../explorer/recent'
-import { useShare } from '../liveshare/state'
 import { useStore } from '../store'
 import { Icon, type IconName } from '../ui/Icon'
 import { fromMenu } from './menuFocus'
@@ -27,7 +26,6 @@ function item(id: string, label: string, disabled = false): MenuButtonsItem {
 
 export function TitleBar() {
   const root = useStore((s) => s.root)
-  const shared = useShare((s) => s.folder)
   const unsaved = useStore((s) => s.dirty.length > 0)
   const settings = useStore((s) => s.settings)
   const hasText = useStore((s) => {
@@ -164,7 +162,7 @@ export function TitleBar() {
       shortcut={shortcut('palette.files')}
       color="var(--title-bar)"
       icon={<img src={symbol} alt="" draggable={false} className="size-6" />}
-      title={root ? root.split(/[\\/]/).pop()! : (shared ?? 'No folder open')}
+      title={root ? root.split(/[\\/]/).pop()! : 'No folder open'}
       subtitle="meicode"
       unsaved={unsaved}
       maximized={maximized}

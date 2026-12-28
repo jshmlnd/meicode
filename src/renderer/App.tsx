@@ -8,7 +8,6 @@ import { dirtyKeys, hasDirty, onDirtyChange } from './editor/models'
 import { refreshExtensions } from './extensions/state'
 import { refreshRecent } from './explorer/recent'
 import { connectGitHub } from './github/github'
-import { connectShare } from './liveshare/share'
 import { trackFocus } from './layout/menuFocus'
 import { Tour } from './layout/Tour'
 import { connectLsp } from './lsp/connect'
@@ -81,7 +80,6 @@ function connect(): () => void {
     trackOrigin(),
     connectLsp(),
     connectGitHub(),
-    connectShare(),
     api.output.onAppend((channel, text) => useStore.getState().appendOutput(channel, text)),
     api.settings.onChange((settings) => {
       applySettings(settings)

@@ -9,8 +9,6 @@ export interface WindowContext {
   win: BrowserWindow
   root: string | null
   disposers: (() => void)[]
-  /** The LiveShare code this window was opened to join. */
-  join?: { code: string }
 }
 
 /** Test runs stay off the screen, at full speed. */
@@ -22,8 +20,8 @@ const pendingRoots = new Map<WindowContext, string>()
 
 const stateFile = () => join(app.getPath('userData'), 'state.json')
 
-/** `terminal`: a window with nothing but terminals. `joining`: one for another person's LiveShare session. */
-export function createWindow(folder: string | null, terminal = false, joining?: { code: string }): WindowContext {
+/** `terminal`: a window with nothing but terminals. */
+export function createWindow(folder: string | null, terminal = false): WindowContext {
   const win = new BrowserWindow({
     title: 'meicode',
     // Once installed, a window has the icon of the program.
@@ -41,7 +39,7 @@ export function createWindow(folder: string | null, terminal = false, joining?: 
       offscreen: hidden
     }
   })
-  const ctx: WindowContext = { win, root: null, disposers: [], join: joining }
+  const ctx: WindowContext = { win, root: null, disposers: [] }
   contexts.set(win.webContents, ctx)
   const contents = win.webContents
 
@@ -61,8 +59,6 @@ export function createWindow(folder: string | null, terminal = false, joining?: 
     const root = pendingRoots.get(ctx)
     if (root) {
       ctx.root = root
-      // It is an ordinary window now.
-      ctx.join = undefined
       pendingRoots.delete(ctx)
     }
     if (ctx.root && !terminal) ctx.disposers.push(watchFolder(ctx.root, (events) => send(ctx, 'fs:event', events)))

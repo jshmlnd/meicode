@@ -3,7 +3,6 @@ import { ImageViewer } from '@/components/image-viewer'
 import { VideoPlayer } from '@/components/video-player'
 import { mediaType } from '../../shared/media'
 import { errorText } from '../errors'
-import { workspaceFs } from '../workspaceFs'
 import { baseName } from './actions'
 
 /** An image or a video of the folder. It follows the file on disk. */
@@ -16,7 +15,7 @@ export function MediaView({ path }: { path: string }) {
     let turn = 0
     const load = () => {
       const mine = ++turn
-      workspaceFs.mediaUrl(path).then(
+      window.meicode.fs.mediaUrl(path).then(
         (url) => {
           if (mine !== turn) return
           setSrc(url)
@@ -26,7 +25,7 @@ export function MediaView({ path }: { path: string }) {
       )
     }
     load()
-    const stop = workspaceFs.onEvent((events) => {
+    const stop = window.meicode.fs.onEvent((events) => {
       // An empty path means that anything may have changed.
       if (events.some((e) => e.path === path || e.path === '' || path.startsWith(e.path + '/'))) load()
     })

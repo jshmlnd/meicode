@@ -7,7 +7,6 @@ import { useStore } from '../store'
 import { isHere } from '../review/open'
 import { useFindings } from '../review/useFindings'
 import { useReview } from '../review/state'
-import { useShareCursors } from '../liveshare/share'
 import { useScmDecorations } from '../scm/useScmDecorations'
 import { watchFocus } from './focus'
 import { getModel } from './models'
@@ -103,7 +102,6 @@ export function CodeView({ groupId, doc, hidden }: { groupId: string; doc: strin
 
   useScmDecorations(ed, shown === doc ? shown : undefined)
   useDebugDecorations(ed, shown === doc ? shown : undefined)
-  useShareCursors(ed, shown === doc && !hidden ? shown : undefined)
   const branch = useStore((s) => s.git?.branch)
   const reviewed = useReview((s) => isHere(s, branch))
   useFindings(ed, shown === doc && reviewed ? shown : undefined)

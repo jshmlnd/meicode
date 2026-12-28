@@ -128,11 +128,6 @@
 .run-running { color: var(--modified); }
 /* A comment of a review, below its line. */
 .finding-box { position: absolute; padding: 2px 8px 6px 0; white-space: normal; user-select: text; }
-/* LiveShare: one color for each person, of their cursor and what they mark. */
-.ls-c0 { --c: #ec4899 } .ls-c1 { --c: #4cc2ff } .ls-c2 { --c: #7ee787 } .ls-c3 { --c: #ffb454 }
-.ls-c4 { --c: #c792ea } .ls-c5 { --c: #ff7b72 } .ls-c6 { --c: #39d0d8 } .ls-c7 { --c: #e3b341 }
-.ls-sel { background: color-mix(in srgb, var(--c) 30%, transparent) }
-.ls-label { background: var(--c); color: #111 !important; font-size: 10px; line-height: 14px; padding: 0 4px; margin-left: 1px; border-radius: 4px; pointer-events: none }
 .terminals, .terminal-hosts { height: 100%; }
 .terminal-hosts { display: flex; }
 .terminal-host { flex: 1; min-width: 0; margin: 4px 0; padding-left: 12px; overflow: hidden; }

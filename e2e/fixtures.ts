@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
+import { type ChildProcess, execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -18,14 +18,14 @@ export function quietProfile(): string {
 }
 
 /** A given profile is reused; otherwise the run gets its own. */
-export async function launch(folder?: string, profile?: string, env?: Record<string, string>, extra: string[] = []): Promise<{ app: ElectronApplication; page: Page }> {
+export async function launch(folder?: string, profile?: string, env?: Record<string, string>): Promise<{ app: ElectronApplication; page: Page }> {
   // A throwaway profile keeps test runs out of the real settings and recent folders.
   profile ??= mkdtempSync(join(tmpdir(), 'meicode-profile-'))
   const app = await _electron.launch({
     // MEICODE_EXE runs the tests against a packaged build.
     executablePath: process.env['MEICODE_EXE'],
     // Meicode looks for updates when it starts. No test may ask the real GitHub.
-    args: [...(process.env['MEICODE_EXE'] ? [] : ['.']), `--user-data-dir=${profile}`, '--host-resolver-rules=MAP api.github.com ~NOTFOUND', ...extra, ...(folder ? ['--folder', folder] : [])],
+    args: [...(process.env['MEICODE_EXE'] ? [] : ['.']), `--user-data-dir=${profile}`, '--host-resolver-rules=MAP api.github.com ~NOTFOUND', ...(folder ? ['--folder', folder] : [])],
     env: { ...(process.env as Record<string, string>), MEICODE_E2E: '1', ...env }
   })
   running.push(app.process())
@@ -58,15 +58,4 @@ export async function command(page: Page, title: string): Promise<void> {
   await page.keyboard.press('Control+Shift+P')
   await page.getByRole('combobox').fill(`>${title}`)
   await page.getByRole('option', { name: title }).click()
-}
-
-/** The LiveShare signaling room on a local port; returns its address. */
-export async function signalServer(): Promise<string> {
-  const child = spawn(process.execPath, [join(import.meta.dirname, 'signalServer.mjs')], { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true })
-  running.push(child)
-  const port = await new Promise<string>((resolve, reject) => {
-    child.stdout!.once('data', (d: Buffer) => resolve(d.toString().trim()))
-    child.once('exit', () => reject(new Error('The signaling server did not start.')))
-  })
-  return `ws://127.0.0.1:${port}`
 }

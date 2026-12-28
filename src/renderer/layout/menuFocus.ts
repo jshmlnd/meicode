@@ -1,6 +1,4 @@
 import { activeEditor } from '../editor/CodeView'
-import { docFor } from '../editor/models'
-import { undoShared } from '../liveshare/share'
 
 const IN_MENU = '[role=menubar], [role=menubar] *, [role=menu], [role=menu] *, .palette, .palette *'
 let last: HTMLElement | null = null
@@ -44,10 +42,8 @@ export function edit(action: 'undo' | 'redo' | 'cut' | 'copy' | 'paste'): void {
   if (action === 'copy' && !isText(last) && String(window.getSelection())) return void window.meicode.window.edit('copy')
   void inPlace(() => {
     const ed = activeEditor()
-    // Monaco keeps its own history, and a text shared in LiveShare another one.
-    if (ed?.hasTextFocus() && (action === 'undo' || action === 'redo')) {
-      if (!undoShared(docFor(ed.getModel()!.uri), action === 'redo')) ed.trigger('menu', action, null)
-    }
+    // Monaco keeps its own history.
+    if (ed?.hasTextFocus() && (action === 'undo' || action === 'redo')) ed.trigger('menu', action, null)
     else void window.meicode.window.edit(action)
   })
 }

@@ -56,17 +56,6 @@ The button beside the branch asks the model of the AI panel to look for problems
 - **Create Pull Request** pushes your branch, with the push steps of the workflow, and opens a pull request of it. **Workflow: Finish** offers that too.
 - **Clone Repository**, shown while no folder is open, or **Git: Clone** in the command palette, takes one of your repositories, `owner/name`, or an https or ssh address.
 
-## LiveShare
-
-**LiveShare** in the activity bar lets others edit the open folder with you, at the same time.
-
-- **Share This Folder** gives you a code. Others choose **Join a Session** and type it, and a new window opens for them. You are asked about each person first.
-- Everyone you let in can read and edit every file of the folder except `.git`, also those that git ignores, such as `.env`. They cannot create, rename or delete files, and have no terminal, search, git or AI in your folder. Pictures and videos are not shown to them.
-- **Follow** takes you to where that person is. Choosing a tab yourself stops it. Undo takes back only what you typed.
-- When a guest saves, the file is saved on the host's computer. The session ends when the host stops sharing or closes the window.
-- It needs a small server that introduces the computers to each other, and everyone has to use the same one. It is in the folder `liveshare-worker` of Meicode's source, and runs on Cloudflare: run `npm install`, `npx wrangler login` and `npx wrangler deploy` there, and put its address, starting with `wss://`, in **Settings > Preferences > LiveShare server**.
-- The files then go straight from one computer to the other, encrypted. Some networks do not allow that. For those, give the server the secrets `TURN_KEY_ID` and `TURN_API_TOKEN` of a Cloudflare TURN key, which passes the encrypted data on.
-
 ## Notes and TODO
 
 **Open the board**, beside the TODO box, shows the TODOs of every repository, a column for each. Drag one to another column to move it. Click cards to pick them, then tick, move or delete all of them at once. With the keyboard, Space picks a card up and the arrow keys move it.

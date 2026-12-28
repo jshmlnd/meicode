@@ -17,8 +17,6 @@ import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
 import { NameInput } from '../ui/NameInput'
 import { showHistory } from '../history/history'
-import { useGuest, useShare } from '../liveshare/state'
-import { workspaceFs } from '../workspaceFs'
 import { FolderSwitcher } from './FolderSwitcher'
 import { fileIcon, folderIcon, iconUrl } from './icons'
 import { MediaPeek } from './MediaPeek'
@@ -59,15 +57,12 @@ export function Explorer() {
   const [editing, setEditing] = useState<Editing>()
   const [deleting, setDeleting] = useState<string>()
   const icons = useExtensions((s) => s.icons)
-  // A guest of a LiveShare session edits the host's files, and nothing else.
-  const guest = useGuest()
-  const folder = useShare((s) => s.folder)
   const loaded = useRef(new Set<string>())
 
   const load = useCallback(async (dir: string) => {
     loaded.current.add(dir)
     try {
-      const entries = sortEntries(await workspaceFs.readDir(dir))
+      const entries = sortEntries(await window.meicode.fs.readDir(dir))
       setDirs((d) => ({ ...d, [dir]: entries }))
     } catch {
       // The folder is gone; its parent's refresh removes the row.
@@ -94,7 +89,7 @@ export function Explorer() {
   useEffect(() => {
     void load('')
     const refreshAll = () => loaded.current.forEach((dir) => void load(dir))
-    const stop = workspaceFs.onEvent((events) =>
+    const stop = window.meicode.fs.onEvent((events) =>
       dirsToRefresh(events, loaded.current).forEach((dir) => void load(dir))
     )
     window.addEventListener('focus', refreshAll)
@@ -143,7 +138,7 @@ export function Explorer() {
       await move(edit.path, join(parentDir(edit.path), name))
       return
     }
-    const { createFile, createDir } = workspaceFs
+    const { createFile, createDir } = window.meicode.fs
     try {
       const path = await (edit.kind === 'file' ? createFile : createDir)(join(edit.parent, name))
       await Promise.all([...new Set([edit.parent, parentDir(path)])].map(load))
@@ -159,7 +154,7 @@ export function Explorer() {
       return
     }
     try {
-      pathRenamed(from, await workspaceFs.rename(from, to))
+      pathRenamed(from, await window.meicode.fs.rename(from, to))
       await Promise.all([load(parentDir(from)), load(parentDir(to))])
     } catch (e) {
       toast(`Could not move ${baseName(from)}`, { description: errorText(e) })
@@ -167,14 +162,14 @@ export function Explorer() {
   }
 
   const dropInto = (dragged: string, dir: string) => {
-    if (guest || !dragged || parentDir(dragged) === dir || dir === dragged || dir.startsWith(dragged + '/')) return
+    if (!dragged || parentDir(dragged) === dir || dir === dragged || dir.startsWith(dragged + '/')) return
     void move(dragged, join(dir, baseName(dragged)))
   }
 
   const remove = async (path: string) => {
     setDeleting(undefined)
     try {
-      await workspaceFs.trash(path)
+      await window.meicode.fs.trash(path)
       pathRemoved(path)
       await load(parentDir(path))
     } catch (e) {
@@ -200,13 +195,11 @@ export function Explorer() {
 
   const nodes = useMemo(() => toNodes(''), [dirs, expanded, editing, icons])
   const peeks = useMemo(() => {
-    if (guest) return {}
     const media = Object.values(dirs).flat().filter((e) => !e.isDir && mediaType(e.path) && !(editing?.kind === 'rename' && editing.path === e.path))
     return Object.fromEntries(media.map(({ path, name }) => [path, { title: name, media: <MediaPeek path={path} /> }]))
-  }, [dirs, editing, guest])
+  }, [dirs, editing])
 
   const onKey = (node: FileTreeNode, e: KeyboardEvent) => {
-    if (guest) return
     if (e.key === 'F2') setEditing({ kind: 'rename', path: node.id })
     else if (e.key === 'Delete') setDeleting(node.id)
     else return
@@ -214,7 +207,7 @@ export function Explorer() {
   }
 
   const targetDir = menu ? (menu.children ? menu.id : parentDir(menu.id)) : ''
-  const menuItems: ContextMenuItem[] = guest ? [] : [
+  const menuItems: ContextMenuItem[] = [
     ...(menu && !menu.children && canPreview({ kind: 'file', path: menu.id })
       ? [{ label: 'Preview', onSelect: () => openPreview({ kind: 'file', path: menu.id }) }, 'separator' as const]
       : []),
@@ -242,21 +235,17 @@ export function Explorer() {
       onDrop={(e) => dropInto(e.dataTransfer.getData('text/x-tree-id'), '')}
     >
       <header className="view-actions">
-        {guest ? <strong className="min-w-0 flex-1 truncate font-medium">{folder}</strong> : <FolderSwitcher />}
-        {!guest && (
-          <>
-            <Tooltip label="New file">
-              <Button variant="ghost" size="sm" className="w-8 px-0" aria-label="New file" onClick={() => startNew('file', '')}>
-                <Icon name="newFile" />
-              </Button>
-            </Tooltip>
-            <Tooltip label="New folder">
-              <Button variant="ghost" size="sm" className="w-8 px-0" aria-label="New folder" onClick={() => startNew('folder', '')}>
-                <Icon name="newFolder" />
-              </Button>
-            </Tooltip>
-          </>
-        )}
+        <FolderSwitcher />
+        <Tooltip label="New file">
+          <Button variant="ghost" size="sm" className="w-8 px-0" aria-label="New file" onClick={() => startNew('file', '')}>
+            <Icon name="newFile" />
+          </Button>
+        </Tooltip>
+        <Tooltip label="New folder">
+          <Button variant="ghost" size="sm" className="w-8 px-0" aria-label="New folder" onClick={() => startNew('folder', '')}>
+            <Icon name="newFolder" />
+          </Button>
+        </Tooltip>
       </header>
       <ContextMenu items={menuItems} className="flex min-h-0 flex-1 flex-col">
         <Scrollbar autoHide label="Files" className="fill">
