@@ -70,22 +70,29 @@ export async function runInTerminal(
   const run = (command: string) =>
     new Promise<number | 'cancelled'>((done, fail) => {
       if (cancelled) return done('cancelled')
+      if (ctx.container) {
+        terminal.print(`> ${command}\r\n`)
+        const child = spawnPty(ctx, { shell: 'sh', args: ['-c', command], cwd, ...size })
+        return watch(child, done, fail)
+      }
       const shell = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'cmd.exe')
       // Windows clears the screen for a new program, so the program itself must print the command. Delayed
       // expansion (!) keeps the command's quotes and & from being read by the outer cmd.
       const args = `/d /v:on /s /c "echo ^> !MEICODE_STEP!&"${shell}" /d /v:off /s /c "!MEICODE_STEP!""`
       // Without the second one, a node.bat in the repo would run as the approved "node".
       const env = { MEICODE_STEP: command, NoDefaultCurrentDirectoryInExePath: '1' }
-      const child = spawnPty(ctx, { shell, args, cwd, env, ...size })
-      pty = child
-      child.onData((data) => terminal.print(data))
-      child.onExit(({ exitCode }) => {
-        pty = undefined
-        if (cancelled || interrupted) return done('cancelled')
-        terminal.print(`\r\n\x1b[2mexit code ${exitCode}\x1b[0m\r\n`)
-        afterStep().then(() => done(exitCode), fail)
-      })
+      watch(spawnPty(ctx, { shell, args, cwd, env, ...size }), done, fail)
     })
+  const watch = (child: ReturnType<typeof spawnPty>, done: (code: number | 'cancelled') => void, fail: (e: unknown) => void) => {
+    pty = child
+    child.onData((data) => terminal.print(data))
+    child.onExit(({ exitCode }) => {
+      pty = undefined
+      if (cancelled || interrupted) return done('cancelled')
+      terminal.print(`\r\n\x1b[2mexit code ${exitCode}\x1b[0m\r\n`)
+      afterStep().then(() => done(exitCode), fail)
+    })
+  }
   try {
     send(ctx, 'workflow:run', terminal.id)
     return await runSteps(steps, run)

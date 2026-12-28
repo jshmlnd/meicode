@@ -3,8 +3,9 @@ import { existsSync, realpathSync } from 'node:fs'
 import { connect } from 'node:net'
 import { isAbsolute, join, normalize } from 'node:path'
 import type { Breakpoints, DebugEvent, DebuggerId, DebugStep, StackFrame, Variable } from '../shared/api'
+import { dapSource, fromDapSource, type Inside } from '../shared/container'
 import { Dap, isObject, type Json } from './dap'
-import { debuggers, installDebugger, startAdapter } from './debuggers'
+import { adapterInside, debuggers, installDebugger, startAdapter } from './debuggers'
 import { handle, rootOf } from './ipc'
 import { canonicalRel, resolveInWorkspace } from './paths'
 import { killTree } from './spawn'
@@ -38,7 +39,9 @@ export class Debugging {
     private readonly child: ChildProcessWithoutNullStreams,
     private readonly id: DebuggerId,
     private readonly breakpoints: Breakpoints,
-    private readonly report: (e: DebugEvent) => void
+    private readonly report: (e: DebugEvent) => void,
+    /** The debugger and its program are in here, and name files as they are called there. */
+    private readonly inside?: Inside
   ) {
     this.gone = new Promise((_, reject) => (this.fail = reject))
     this.gone.catch(() => {})
@@ -116,7 +119,7 @@ export class Debugging {
 
   private async tell(dap: Dap, path: string, lines: number[]): Promise<void> {
     const file = resolveInWorkspace(this.root, path)
-    await dap.request('setBreakpoints', { source: { path: file, name: path.slice(path.lastIndexOf('/') + 1) }, breakpoints: lines.map((line) => ({ line })), lines })
+    await dap.request('setBreakpoints', { source: { path: this.inside ? dapSource(this.inside.workspace, path) : file, name: path.slice(path.lastIndexOf('/') + 1) }, breakpoints: lines.map((line) => ({ line })), lines })
   }
 
   async setBreakpoints(path: string, lines: number[]): Promise<void> {
@@ -150,6 +153,10 @@ export class Debugging {
   }
 
   private inFolder(path: string): string | null {
+    if (this.inside) {
+      const rel = fromDapSource(this.inside.workspace, path)
+      return rel && existsSync(join(this.root, rel)) ? rel : null
+    }
     if (!isAbsolute(path) || !existsSync(path)) return null
     const rel = canonicalRel(this.root, path)
     return rel.startsWith('..') || isAbsolute(rel) ? null : rel
@@ -204,7 +211,8 @@ const fill = (v: unknown, root: string): unknown =>
 /** What the debugger is told. The console is meicode's, so the program cannot ask for input. */
 export function complete(id: DebuggerId, root: string, raw: Json): Json {
   const config = fill(raw, root) as Json
-  for (const key of ['program', 'cwd']) if (isAbsolute(text(config[key]))) config[key] = normalize(text(config[key]))
+  // A container's root is no Windows path.
+  if (!root.startsWith('/')) for (const key of ['program', 'cwd']) if (isAbsolute(text(config[key]))) config[key] = normalize(text(config[key]))
   const all = { cwd: root, ...config, request: config['request'] === 'attach' ? 'attach' : 'launch', console: 'internalConsole' }
   // shortcut: programs that a Python program starts are not debugged; add their sessions if someone needs it
   if (id === 'python') return { justMyCode: true, ...all, type: 'python', subProcess: false, redirectOutput: true }
@@ -219,10 +227,27 @@ export const pythonOf = (root: string, config: Json): string | null => {
 
 interface Run { debugging: Debugging; launched: boolean }
 const runs = new Map<WindowContext, Run>()
+/** What a window is looking up in its container before it can start there. */
+const lookups = new Map<WindowContext, object>()
 
 async function stop(ctx: WindowContext): Promise<void> {
+  if (lookups.delete(ctx)) send(ctx, 'debug:event', { type: 'ended' })
   const run = runs.get(ctx)
   await run?.debugging.stop(run.launched)
+}
+
+/** The debugger inside, unless the user stops, or the window goes, while it is looked up. */
+async function lookedUp(ctx: WindowContext, inside: Inside, id: DebuggerId, config: Json): Promise<ChildProcessWithoutNullStreams> {
+  const mine = {}
+  const onWindowGone = () => void lookups.delete(ctx)
+  lookups.set(ctx, mine)
+  ctx.disposers.push(onWindowGone)
+  try {
+    return await adapterInside(inside, id, text(config['python']) || text(config['pythonPath']) || null, () => lookups.get(ctx) === mine)
+  } finally {
+    if (lookups.get(ctx) === mine) lookups.delete(ctx)
+    ctx.disposers = ctx.disposers.filter((d) => d !== onWindowGone)
+  }
 }
 
 async function start(ctx: WindowContext, id: DebuggerId, config: Json, breakpoints: Breakpoints): Promise<void> {
@@ -230,8 +255,9 @@ async function start(ctx: WindowContext, id: DebuggerId, config: Json, breakpoin
   // Debuggers do not find a file again by its short name, such as ADMINI~1.
   const root = /~\d/.test(opened) ? realpathSync.native(opened) : opened
   await stop(ctx)
-  const python = id === 'python' ? pythonOf(root, fill(config, root) as Json) : null
-  const child = startAdapter(id, python)
+  const inside = ctx.container
+  const python = id === 'python' && !inside ? pythonOf(root, fill(config, root) as Json) : null
+  const child = inside ? await lookedUp(ctx, inside, id, fill(config, inside.workspace) as Json) : startAdapter(id, python)
   const onWindowGone = () => debugging.finish()
   const debugging: Debugging = new Debugging(root, child, id, { ...breakpoints }, (e) => {
     if (e.type === 'ended') {
@@ -239,8 +265,8 @@ async function start(ctx: WindowContext, id: DebuggerId, config: Json, breakpoin
       if (runs.get(ctx)?.debugging === debugging) runs.delete(ctx)
     }
     send(ctx, 'debug:event', e)
-  })
-  const all = complete(id, root, python ? { ...config, python } : config)
+  }, inside)
+  const all = complete(id, inside?.workspace ?? root, python ? { ...config, python } : config)
   runs.set(ctx, { debugging, launched: all['request'] === 'launch' })
   ctx.disposers.push(onWindowGone)
   try {

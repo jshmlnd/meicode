@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, dialog, session, shell, type WebContents } from 'electron'
+import type { Inside } from '../shared/container'
 import { addRecent, removeRecent } from './recent'
 import { watchFolder } from './watch'
 
@@ -9,6 +10,8 @@ export interface WindowContext {
   win: BrowserWindow
   root: string | null
   disposers: (() => void)[]
+  /** Set when this window runs its tools inside the folder's dev container. */
+  container?: Inside
 }
 
 /** Test runs stay off the screen, at full speed. */
@@ -17,6 +20,8 @@ const hidden = !!process.env['MEICODE_E2E']
 const contexts = new Map<WebContents, WindowContext>()
 /** Folders waiting for their window's reload; the old page keeps its root until it is really gone. */
 const pendingRoots = new Map<WindowContext, string>()
+/** The container a window had before a reload that has not happened yet. */
+const leaving = new WeakMap<WindowContext, Inside | undefined>()
 
 const stateFile = () => join(app.getPath('userData'), 'state.json')
 
@@ -52,7 +57,11 @@ export function createWindow(folder: string | null, terminal = false): WindowCon
       cancelId: 1
     })
     if (choice === 0) e.preventDefault()
-    else pendingRoots.delete(ctx)
+    else {
+      pendingRoots.delete(ctx)
+      if (leaving.has(ctx)) ctx.container = leaving.get(ctx)
+      leaving.delete(ctx)
+    }
   })
   win.webContents.on('did-navigate', () => {
     dispose(ctx)
@@ -61,8 +70,11 @@ export function createWindow(folder: string | null, terminal = false): WindowCon
       ctx.root = root
       pendingRoots.delete(ctx)
     }
+    leaving.delete(ctx)
+    // Another folder is not in that folder's container.
+    if (ctx.container?.root !== ctx.root) ctx.container = undefined
     if (ctx.root && !terminal) ctx.disposers.push(watchFolder(ctx.root, (events) => send(ctx, 'fs:event', events)))
-    win.setTitle(ctx.root ? `${basename(ctx.root)} - meicode` : 'meicode')
+    win.setTitle(ctx.root ? `${basename(ctx.root)}${ctx.container ? ` [Dev Container: ${ctx.container.name}]` : ''} - meicode` : 'meicode')
   })
   // The page is an app, not a browser: a dropped file or stray link must not replace it.
   win.webContents.on('will-navigate', (e) => e.preventDefault())
@@ -131,6 +143,13 @@ export function setRoot(ctx: WindowContext, folder: string): void {
   requireFolder(folder)
   pendingRoots.set(ctx, folder)
   rememberFolder(folder)
+  ctx.win.webContents.reload()
+}
+
+/** Reloads the window with its tools in the container, or on this computer. */
+export function reloadIn(ctx: WindowContext, container: Inside | undefined): void {
+  leaving.set(ctx, ctx.container)
+  ctx.container = container
   ctx.win.webContents.reload()
 }
 

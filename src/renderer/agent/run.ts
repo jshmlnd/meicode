@@ -7,6 +7,7 @@ import { useStore } from '../store'
 import { notify } from '../ui/toast'
 import { type AgentMessage, EMPTY, loadChanges, useAgent } from './state'
 import { languageModel, type ModelRef, useChoice } from './models'
+import { useContainer } from '../container/state'
 import { systemPrompt } from './prompt'
 import { agentTools, type Asked } from './tools'
 
@@ -101,11 +102,12 @@ async function work(run: AbortController, model: ModelRef, checkpoint: string): 
       all.filter((s) => s.alwaysOn).map(async ({ name }) => ({ name, text: (await skills.load(name)).text }))
     )
     const root = (await workspace.root()) ?? ''
+    const container = useContainer.getState().inside ? await window.meicode.lsp.root() : undefined
     const chosen = await languageModel(model)
     run.signal.throwIfAborted()
     const result = streamText({
       model: chosen,
-      system: systemPrompt({ root, skills: all, alwaysOn }),
+      system: systemPrompt({ root, container, skills: all, alwaysOn }),
       messages: await convertToModelMessages(history, { ignoreIncompleteToolCalls: true }),
       tools: agentTools(checkpoint, ask),
       stopWhen: stepCountIs(MAX_STEPS),

@@ -1,6 +1,7 @@
 // Stands in for js-debug: no program runs. It stops at every breakpoint, and says what it was told.
 const { createServer } = require('node:net')
-const server = createServer((socket) => {
+exports.talk = talk
+function talk(socket, out = socket) {
   let rest = Buffer.alloc(0)
   let seq = 1
   let file = ''
@@ -8,8 +9,8 @@ const server = createServer((socket) => {
   let lines = []
   const send = (m) => {
     const body = Buffer.from(JSON.stringify({ seq: seq++, ...m }))
-    socket.write(`Content-Length: ${body.length}\r\n\r\n`)
-    socket.write(body)
+    out.write(`Content-Length: ${body.length}\r\n\r\n`)
+    out.write(body)
   }
   const event = (event, body = {}) => send({ type: 'event', event, body })
   const go = () => {
@@ -25,7 +26,7 @@ const server = createServer((socket) => {
       if (a.source.path === file) lines = a.breakpoints.map((b) => b.line)
       return {}
     },
-    stackTrace: () => ({ stackFrames: [{ id: 1, name: 'work', line, column: 1, source: { name: 'main.js', path: file } }, { id: 2, name: 'outside', line: 9, column: 1, source: { name: 'x', path: 'C:/no/x.js' } }] }),
+    stackTrace: () => ({ stackFrames: [{ id: 1, name: 'work', line, column: 1, source: { name: file.split(/[\\/]/).pop(), path: file } }, { id: 2, name: 'outside', line: 9, column: 1, source: { name: 'x', path: 'C:/no/x.js' } }] }),
     scopes: (a) => ({ scopes: a.frameId === 1 ? [{ name: 'Local', variablesReference: 10 }] : [] }),
     variables: (a) => ({ variables: a.variablesReference === 10 ? [{ name: 'line', value: String(line), variablesReference: 0 }, { name: 'box', value: '{…}', variablesReference: 11 }] : [{ name: 'deep', value: "'yes'", variablesReference: 0 }] })
   }
@@ -62,5 +63,8 @@ const server = createServer((socket) => {
     }
   })
   socket.on('error', () => {})
-})
-server.listen(0, '127.0.0.1', () => console.log(`Debug server listening at 127.0.0.1:${server.address().port}`))
+}
+if (require.main === module) {
+  const server = createServer((socket) => talk(socket))
+  server.listen(0, '127.0.0.1', () => console.log(`Debug server listening at 127.0.0.1:${server.address().port}`))
+}

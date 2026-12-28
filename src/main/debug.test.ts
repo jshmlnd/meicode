@@ -47,6 +47,8 @@ test('what a debugger is told', () => {
     type: 'pwa-node', request: 'launch', program: join(root, 'src/a.js'), args: [root], cwd: root, console: 'internalConsole', env: { A: '1', ELECTRON_RUN_AS_NODE: null }
   })
   expect(complete('python', root, { request: 'attach', cwd: 'sub', subProcess: true })).toMatchObject({ type: 'python', request: 'attach', cwd: 'sub', subProcess: false })
+  // In a container.
+  expect(complete('python', '/workspaces/p', { program: '${workspaceFolder}/src/a.py' })).toMatchObject({ program: '/workspaces/p/src/a.py', cwd: '/workspaces/p' })
   expect(pythonOf(root, {})).toBe(join(root, '.venv/Scripts/python.exe'))
   expect(pythonOf(root, { python: 'C:/p.exe' })).toBe('C:/p.exe')
   expect(pythonOf(tempFolder(), {})).toBeNull()
@@ -84,11 +86,11 @@ const alive = (pid: number) => {
 
 /** The real debuggers, unpacked as meicode does it: MEICODE_DEBUGGERS=<profile>/debuggers npm test */
 const REAL = process.env['MEICODE_DEBUGGERS']
-function begin(id: DebuggerId, file: string, lines: number[], cmd?: string[]) {
+function begin(id: DebuggerId, file: string, lines: number[], cmd?: string[], workspace?: string) {
   const root = realpathSync.native(tempFolder(PROGRAMS))
   const [exe, ...args] = cmd ?? (id === 'js' ? ['node', join(REAL!, 'js-1.151.0/js-debug/src/dapDebugServer.js'), '0', '127.0.0.1'] : ['python', join(REAL!, 'python-1.8.23/debugpy/adapter')])
   const events: DebugEvent[] = []
-  const run = new Debugging(root, spawn(exe!, args), id, { [file]: lines }, (e) => events.push(e))
+  const run = new Debugging(root, spawn(exe!, args), id, { [file]: lines }, (e) => events.push(e), workspace ? { cli: '', root, workspace, name: '' } : undefined)
   const stop = () => vi.waitFor(() => {
     const e = events.findLast((x) => x.type === 'stopped')
     if (e?.type !== 'stopped') throw new Error(`not stopped: ${JSON.stringify(events)}`)
@@ -96,7 +98,7 @@ function begin(id: DebuggerId, file: string, lines: number[], cmd?: string[]) {
     return e
   }, 15_000)
   const end = () => vi.waitFor(() => expect(events.at(-1)?.type).toBe('ended'), 15_000)
-  return { root, events, run, stop, end, started: run.start(complete(id, root, { program: join(root, file) })) }
+  return { root, events, run, stop, end, started: run.start(complete(id, workspace ?? root, { program: workspace ? `${workspace}/${file}` : join(root, file) })) }
 }
 
 test('a debugger that is missing or breaks says why', async () => {
@@ -114,7 +116,7 @@ test('with a debugger that only pretends', async () => {
   await started
   const { session, thread } = await stop()
   expect(await run.stack(session, thread)).toEqual([
-    { id: 1, name: 'work', path: 'a.js', source: 'main.js', line: 2, column: 1, label: false },
+    { id: 1, name: 'work', path: 'a.js', source: 'a.js', line: 2, column: 1, label: false },
     { id: 2, name: 'outside', path: null, source: 'x', line: 9, column: 1, label: false }
   ])
   await expect(run.evaluate(session, 'bad')).rejects.toThrow('bad is not defined')
@@ -127,6 +129,17 @@ test('with a debugger that only pretends', async () => {
   mkdirSync(join(root, 'x'))
   writeFileSync(join(root, 'x/fail.js'), '')
   await expect(begin('js', 'fail.js', [], fake).started).rejects.toThrow('No luck')
+})
+
+test('a debugger in a container is told its own paths, and its frames are found in the folder', async () => {
+  const fake = ['node', join(import.meta.dirname, '../../e2e/fakeDebugger.cjs')]
+  const { run, stop, end, started } = begin('js', 'a.js', [2], fake, '/workspaces/p')
+  await started
+  // It only stops where the breakpoint's path is the one of the program.
+  const { session, thread } = await stop()
+  expect((await run.stack(session, thread)).map((f) => f.path)).toEqual(['a.js', null])
+  await run.stop(true)
+  await end()
 })
 
 test.skipIf(!REAL).concurrent.each([['js', 'a.js'], ['js', 'a.ts'], ['python', 'a.py']] as const)('real: %s %s stops, steps and ends', async (id, file) => {

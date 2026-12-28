@@ -17,7 +17,7 @@ export function launchFile(path: string): Launch | null {
 }
 
 /** What .vscode/launch.json offers, as far as meicode has a debugger for it. `file`: the open one. */
-export function launchConfigs(text: string, file: string | undefined): Launch[] {
+export function launchConfigs(text: string, file: string | undefined, os: 'windows' | 'linux' = 'windows'): Launch[] {
   const json = parseJsonc(text)
   const list = isObject(json) ? json['configurations'] : undefined
   if (!Array.isArray(list)) return []
@@ -32,7 +32,7 @@ export function launchConfigs(text: string, file: string | undefined): Launch[] 
     : isObject(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)]))
     : v
   return list.filter(isObject).flatMap((raw): Launch[] => {
-    const all = isObject(raw['windows']) ? { ...raw, ...raw['windows'] } : raw
+    const all = isObject(raw[os]) ? { ...raw, ...raw[os] } : raw
     const type = typeof all['type'] === 'string' && Object.hasOwn(TYPES, all['type']) ? TYPES[all['type']] : undefined
     if (!type) return []
     const before = all['preLaunchTask']

@@ -21,6 +21,8 @@ test('launch.json, with the open file filled in', () => {
     }),
     expect.objectContaining({ name: 'Unnamed', debugger: 'python', before: 'build' })
   ])
+  const linux = '{ "configurations": [{ "type": "python", "program": "a", "windows": { "program": "w" }, "linux": { "program": "l" } }] }'
+  expect(launchConfigs(linux, undefined, 'linux')[0]?.config).toMatchObject({ program: 'l' })
   expect(launchConfigs('[]', undefined)).toEqual([])
   expect(() => launchConfigs('{', undefined)).toThrow()
 })

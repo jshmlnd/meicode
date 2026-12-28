@@ -74,6 +74,16 @@ The button beside the branch asks the model of the AI panel to look for problems
 - While the program is paused, **Run and Debug** shows its variables and call stack, and the **Debug Console** evaluates what you type.
 - The program cannot ask for input there. Use **Run without Debugging** for that. A `preLaunchTask` is not run.
 
+## Dev containers
+
+A folder with a `.devcontainer/devcontainer.json` can be worked on inside its container: choose **Reopen in Container** in the status bar.
+
+- It needs Docker Desktop, running, Node.js, and the Dev Containers CLI: `npm install -g @devcontainers/cli`. The first start can take minutes, because the container is built. Its progress is in the panel, under **Output**.
+- The first time, Meicode asks whether you trust the folder, because a `devcontainer.json` can also run commands on this computer.
+- Terminals, tasks, workflow steps, language tools, formatters and the agent's commands then run in the container, and have to be installed there. Files, search and git stay on this computer.
+- Python is debugged in the container too, once `debugpy` is installed there: `python3 -m pip install debugpy`. JavaScript and TypeScript cannot be debugged in a container yet.
+- To go back, click **Dev Container** in the status bar and choose **Reopen Locally**. Meicode never stops the container. Do that in Docker Desktop.
+
 ## Extensions
 
 **Settings > Extensions** finds and installs themes, file icons, snippets and languages from Open VSX. Choose the theme and the icons at the top of that page. A theme changes the editor, not the rest of Meicode. An extension's own program is never kept or run, so extensions that are programs cannot be installed. Languages that Meicode already colors keep their colors, and icons that are a font are not shown.

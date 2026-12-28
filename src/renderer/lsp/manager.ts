@@ -1,5 +1,6 @@
 import type { IDisposable } from 'monaco-editor/editor/editor.api'
 import type { WorkspaceEdit } from 'vscode-languageserver-protocol'
+import { useContainer } from '../container/state'
 import { toast } from '../ui/toast'
 import { create } from 'zustand'
 import { languageForPath } from '../../shared/languages'
@@ -57,7 +58,7 @@ async function ensure(doc: string): Promise<void> {
 }
 
 const question = () =>
-  `Run language tools in ${root.slice(root.lastIndexOf('\\') + 1) || root}? They run code from this folder, such as ESLint settings and plugins. Say yes only if you trust whoever wrote it.`
+  `Run language tools in ${root.split(/[\\/]/).pop() || root}? They run code from this folder, such as ESLint settings and plugins. Say yes only if you trust whoever wrote it.`
 
 async function ask(): Promise<void> {
   const { lsp, workspace } = window.meicode
@@ -83,7 +84,7 @@ async function start(info: ServerInfo): Promise<void> {
     const status = await window.meicode.lsp.start(id)
     if (status === 'missing' && !told.has(info.install)) {
       told.add(info.install)
-      toast(`${info.name} language features need a program. Install it with: ${info.install}`)
+      toast(`${info.name} language features need a program. Install it ${useContainer.getState().inside ? 'in the container ' : ''}with: ${info.install}`)
     }
     if (status !== 'running') return
     const client = new Client(info, root, {

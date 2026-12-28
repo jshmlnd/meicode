@@ -6,9 +6,11 @@ import { dirname, join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { app } from 'electron'
 import type { DebuggerId, DebuggerInfo } from '../shared/api'
+import type { Inside } from '../shared/container'
+import { findInside } from './container'
 import { download } from './download'
 import { resolveInWorkspace } from './paths'
-import { startProgram } from './spawn'
+import { execProgram, spawnServer, startProgram } from './spawn'
 import { unzipTo } from './unzip'
 
 const MAX_UNPACKED = 200 * 1024 * 1024
@@ -109,4 +111,16 @@ export function startAdapter(wanted: unknown, python: string | null): ChildProce
   if (id === 'python') return startProgram(python ?? 'python', [dirname(main)], dir)
   // Electron is a Node too, so this needs none on the computer. The program itself does.
   return startProgram(process.execPath, [main, '0', '127.0.0.1'], dir, { ELECTRON_RUN_AS_NODE: '1' })
+}
+
+/** Python's debugger in the dev container, where it has to be installed. `wanted`: false once nobody waits for it. */
+export async function adapterInside(inside: Inside, id: unknown, python: string | null, wanted: () => boolean): Promise<ChildProcessWithoutNullStreams> {
+  // shortcut: js-debug listens on a port, which would be the container's; add a port into it if someone needs this
+  if (known(id) !== 'python') throw new Error('JavaScript debugging is not available in a dev container yet.')
+  const program = python?.startsWith('/') ? python : await findInside(inside, python ? [python] : ['python3', 'python'])
+  if (!program) throw new Error(python ? `There is no ${python} in the container.` : 'Install Python in the container.')
+  const { code } = await execProgram(program, ['-c', 'import debugpy.adapter'], inside.root, { inside })
+  if (!wanted()) throw new Error('Stopped.')
+  if (code !== 0) throw new Error(`Its debugger is missing in the container. Run this in a terminal: ${program} -m pip install debugpy`)
+  return spawnServer(program, ['-m', 'debugpy.adapter'], inside.root, inside) as ChildProcessWithoutNullStreams
 }

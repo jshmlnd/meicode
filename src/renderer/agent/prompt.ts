@@ -1,6 +1,7 @@
 import type { Skill } from '../../shared/api'
 
-export function systemPrompt(p: { root: string; skills: Skill[]; alwaysOn: { name: string; text: string }[] }): string {
+/** `container`: the folder as the window's dev container sees it, where the commands run. */
+export function systemPrompt(p: { root: string; container?: string; skills: Skill[]; alwaysOn: { name: string; text: string }[] }): string {
   return [
     `You are the coding agent of meicode, a code editor on Windows. You work for its user in the folder ${p.root}.
 
@@ -8,7 +9,7 @@ Tools
 - Paths are relative to that folder, with forward slashes. Files outside it and the .git folder are off limits.
 - @ before a path, such as @src/app.ts, is how the user points at a file. Read it.
 - Read a file before you change it. edit_file replaces one exact piece of text that occurs once in the file; prefer it over write_file for existing files. Changes apply at once; the user reviews them when you finish and can take them back.
-- run_command runs PowerShell in that folder, without a window and without input, for at most 10 minutes. The user is asked first and may refuse: then do not try the same thing another way. Use read_file, search and list_files instead of commands where they are enough.
+- run_command runs ${p.container ? `sh in the dev container of that folder, which is ${p.container} there` : 'PowerShell in that folder'}, without a window and without input, for at most 10 minutes. The user is asked first and may refuse: then do not try the same thing another way. Use read_file, search and list_files instead of commands where they are enough.
 - A file with unsaved edits in the editor cannot be changed. Ask the user to save it.
 - For work of several steps, keep the todo list current.
 - Use ask_user only for decisions you cannot make from the code or the request.

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Breakpoints, DebugEvent, DebuggerId, DebugStep, StackFrame, Variable } from '../../shared/api'
+import { useContainer } from '../container/state'
 import { activeEditor } from '../editor/CodeView'
 import { open, saveDoc } from '../editor/actions'
 import { isDirty } from '../editor/models'
@@ -148,7 +149,7 @@ export async function startDebugging(): Promise<void> {
   const content = await window.meicode.fs.read('.vscode/launch.json').catch(() => null)
   let choices: Launch[] = []
   try {
-    if (content?.kind === 'text') choices = launchConfigs(content.text, file)
+    if (content?.kind === 'text') choices = launchConfigs(content.text, file, useContainer.getState().inside ? 'linux' : 'windows')
   } catch (e) {
     problem('Could not read .vscode/launch.json')(e)
   }
@@ -164,7 +165,8 @@ export async function startDebugging(): Promise<void> {
 async function launch(what: Launch): Promise<void> {
   const { debug } = window.meicode
   const info = (await debug.list()).find((d) => d.id === what.debugger)!
-  if (!info.installed) {
+  // In a container it is the container's own.
+  if (!info.installed && !useContainer.getState().inside) {
     return pick(`${what.name} needs the ${info.name} debugger`, [
       { label: 'Download and Start', detail: `${size(info.bytes)}, ${info.detail}`, run: () => void install(info.id, info.name).then((ok) => (ok ? launch(what) : undefined)) }
     ])

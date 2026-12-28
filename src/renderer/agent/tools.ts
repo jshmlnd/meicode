@@ -176,7 +176,7 @@ export function agentTools(checkpoint: string, ask: Ask): ToolSet {
       })
     }),
     run_command: tool({
-      description: 'Run a PowerShell command in the workspace folder. The user may be asked first.',
+      description: 'Run a shell command in the workspace folder. The user may be asked first.',
       inputSchema: z.object({ command: z.string(), timeout_seconds: z.number().int().min(1).max(600).optional() }),
       execute: inOrder(runCommand)
     }),

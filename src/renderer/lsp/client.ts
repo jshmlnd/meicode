@@ -56,7 +56,7 @@ export class Client {
   path = (uri: string): string | null => docAt(this.root, uri)
 
   private get folder() {
-    return { uri: toUri(this.root, ''), name: this.root.slice(this.root.lastIndexOf('\\') + 1) || this.root }
+    return { uri: toUri(this.root, ''), name: this.root.split(/[\\/]/).pop() || this.root }
   }
 
   private async initialize(): Promise<void> {

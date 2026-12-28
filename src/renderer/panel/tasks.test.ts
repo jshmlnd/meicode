@@ -47,6 +47,7 @@ test('tasks of tasks.json', () => {
     { label: 'npm run lint', command: 'npm run lint' },
     { label: 'win', command: 'dir', cwd: 'C:/w/sub' }
   ])
+  expect(vscodeTasks(text, 'posix', { workspaceFolder: '/workspaces/w' }, 'linux')[2]).toEqual({ label: 'win', command: 'ls', cwd: '/workspaces/w/sub' })
   expect(buildTask(tasks)?.label).toBe('all')
   expect(buildTask([{ label: 'a', command: 'a', build: 'yes' }, { label: 'b', command: 'b', build: 'yes' }])).toBeUndefined()
 })

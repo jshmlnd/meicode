@@ -1,6 +1,9 @@
 import type { ChildProcess } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import type { Inside } from '../shared/container'
+import { toInside } from '../shared/container'
+import { findInside } from './container'
 import { handle, rootOf } from './ipc'
 import { findProgram, isTrusted } from './lsp'
 import { resolveInWorkspace } from './paths'
@@ -38,14 +41,16 @@ export async function format(
   path: string,
   text: string,
   searched = process.env['PATH'] ?? '',
-  ms = LIMIT
+  ms = LIMIT,
+  inside?: Inside
 ): Promise<{ text: string } | { missing: string } | null> {
   const abs = resolveInWorkspace(root, path)
   const name = formatterFor(root, path)
   if (!name) return null
-  const program = findProgram(root, [name], searched)
+  const program = inside ? await findInside(inside, [name]) : findProgram(root, [name], searched)
   if (!program) return { missing: INSTALL[name] }
-  const args = name === 'prettier' ? ['--stdin-filepath', abs] : ['format', '--stdin-filename', abs, '-']
+  const file = inside ? (toInside(inside, abs) ?? abs) : abs
+  const args = name === 'prettier' ? ['--stdin-filepath', file] : ['format', '--stdin-filename', file, '-']
   let child: ChildProcess | undefined
   let timer: NodeJS.Timeout | undefined
   // Not by its end: something it started may hold on to its output.
@@ -55,7 +60,7 @@ export async function format(
       reject(new Error(`${name}: It took too long.`))
     }, ms)
   })
-  const running = execProgram(program, args, root, { input: text, onStart: (c) => (child = c) })
+  const running = execProgram(program, args, root, { input: text, onStart: (c) => (child = c), inside })
   const result = await Promise.race([running, late]).finally(() => clearTimeout(timer))
   if (result.code !== 0) {
     // eslint-disable-next-line no-control-regex
@@ -73,6 +78,6 @@ export function registerFormatIpc(): void {
     if (!(await isTrusted(ctx))) return null
     // A server that formats comes before a program the repo did not choose.
     if (serverCan && formatterFor(rootOf(ctx), path) === 'ruff') return null
-    return format(rootOf(ctx), path, text)
+    return format(rootOf(ctx), path, text, undefined, undefined, ctx.container)
   })
 }

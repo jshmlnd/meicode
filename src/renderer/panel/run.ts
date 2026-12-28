@@ -1,3 +1,4 @@
+import { useContainer } from '../container/state'
 import { activeEditor } from '../editor/CodeView'
 import { saveDoc } from '../editor/actions'
 import { isDirty } from '../editor/models'
@@ -9,7 +10,8 @@ import { toast } from '../ui/toast'
 import { buildTask, inFolder, packageTasks, runnerFor, shellKind, type Task, vscodeTasks } from './tasks'
 import { newTerminal, typeInTerminal } from './TerminalView'
 
-const shell = () => shellKind(useStore.getState().settings?.['terminal.shell'])
+const inContainer = () => useContainer.getState().inside !== null
+const shell = () => (inContainer() ? 'posix' : shellKind(useStore.getState().settings?.['terminal.shell']))
 
 function activeFile(): string | undefined {
   const tab = activeTab(useStore.getState().editor)
@@ -22,17 +24,17 @@ async function readText(path: string): Promise<string | null> {
 }
 
 async function listTasks(): Promise<Task[]> {
-  const root = useStore.getState().root!
+  const root = inContainer() ? await window.meicode.lsp.root() : useStore.getState().root!
   const names = (await window.meicode.fs.readDir('')).map((e) => e.name)
   const runner = names.includes('pnpm-lock.yaml') ? 'pnpm' : names.includes('yarn.lock') ? 'yarn' : names.some((n) => /^bun\.lockb?$/.test(n)) ? 'bun' : 'npm'
   const file = activeFile()
   const values = {
     workspaceFolder: root,
-    ...(file && { relativeFile: file, file: `${root}\\${file.replaceAll('/', '\\')}`, fileBasename: file.slice(file.lastIndexOf('/') + 1) })
+    ...(file && { relativeFile: file, file: inContainer() ? `${root}/${file}` : `${root}\\${file.replaceAll('/', '\\')}`, fileBasename: file.slice(file.lastIndexOf('/') + 1) })
   }
   const found: Task[] = []
   for (const [path, parse] of [
-    ['.vscode/tasks.json', (text: string) => vscodeTasks(text, shell(), values)],
+    ['.vscode/tasks.json', (text: string) => vscodeTasks(text, shell(), values, inContainer() ? 'linux' : 'windows')],
     ['package.json', (text: string) => packageTasks(text, runner, shell())]
   ] as const) {
     const text = await readText(path)

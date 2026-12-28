@@ -183,6 +183,11 @@ const api: MeicodeApi = {
     diff: call('review:diff'),
     show: call('review:show')
   },
+  container: {
+    state: call('container:state'),
+    reopen: call('container:reopen'),
+    reopenLocal: call('container:local')
+  },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),

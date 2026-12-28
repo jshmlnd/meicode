@@ -1,6 +1,7 @@
 import type { editor } from 'monaco-editor/editor/editor.api'
 import type { TextEdit } from 'vscode-languageserver-protocol'
 import { toast } from '../ui/toast'
+import { useContainer } from '../container/state'
 import { errorText } from '../errors'
 import { applyEdits } from '../lsp/edits'
 import { clientsFor } from '../lsp/manager'
@@ -21,7 +22,7 @@ async function formatted(doc: string, model: editor.ITextModel): Promise<string 
   const program = await window.meicode.format.with(doc, text, !!server)
   if (program && 'text' in program) return program.text
   // The repo chose it; the server would format differently.
-  if (program) throw new Missing(`It needs a program. Install it with: ${program.missing}`)
+  if (program) throw new Missing(`It needs a program. Install it ${useContainer.getState().inside ? 'in the container ' : ''}with: ${program.missing}`)
   if (server) {
     const { tabSize, insertSpaces } = model.getOptions()
     const late = new Promise<null>((r) => setTimeout(() => r(null), LIMIT))

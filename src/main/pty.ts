@@ -8,7 +8,9 @@ const ptys = new Map<number, { pty: Handle; ctx: WindowContext }>()
 let nextId = 1
 
 export function createPty(ctx: WindowContext, shell: string | null, cols: number, rows: number): number {
-  const pty = spawnPty(ctx, { shell: defaultShell(shell, isOnPath), cols, rows })
+  // In a container: bash if it has one, else sh.
+  const inside = { shell: 'sh', args: ['-c', 'exec "$(command -v bash || echo sh)"'] }
+  const pty = spawnPty(ctx, { ...(ctx.container ? inside : { shell: defaultShell(shell, isOnPath) }), cols, rows })
   const { id, print, end } = openTerminal(ctx, pty)
   pty.onData(print)
   pty.onExit(({ exitCode }) => end(exitCode))

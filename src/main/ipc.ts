@@ -7,6 +7,7 @@ import { registerAiIpc } from './ai'
 import { registerDebugIpc } from './debug'
 import { registerExtensionsIpc } from './extensions'
 import { registerCloneIpc } from './clone'
+import { registerContainerIpc } from './container'
 import * as files from './fs'
 import { registerFormatIpc } from './formatters'
 import { Git } from './git'
@@ -65,7 +66,7 @@ export function registerIpc(): void {
   handle('workspace:root', (ctx) => ctx.root)
   handle('workspace:openFolder', (ctx) => openFolderDialog(ctx))
   handle('workspace:newWindow', () => void createWindow(null))
-  handle('workspace:newTerminalWindow', (ctx) => void createWindow(ctx.root, true))
+  handle('workspace:newTerminalWindow', (ctx) => void (createWindow(ctx.root, true).container = ctx.container))
   handle('workspace:recent', () => recentFolders())
   /** A page may only name folders that the user has opened. */
   const known = (folder: string) => {
@@ -134,6 +135,7 @@ export function registerIpc(): void {
   registerExtensionsIpc()
   registerDebugIpc()
   registerLspIpc()
+  registerContainerIpc()
   registerFormatIpc()
   registerHistoryIpc()
   registerGitHubIpc()

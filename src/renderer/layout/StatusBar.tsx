@@ -3,6 +3,8 @@ import { toggleCompletions } from '../agent/completions'
 import { useChoice } from '../agent/models'
 import { countProblems, useProblems } from '../lsp/problems'
 import { toggleLanguages, useLanguages } from '../lsp/manager'
+import { reopenInContainer, showContainer } from '../container/actions'
+import { useContainer } from '../container/state'
 import { pickBranch } from '../scm/git'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
@@ -15,6 +17,7 @@ export function StatusBar() {
   const { errors, warnings } = countProblems(problems)
   const counted = `${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}`
   const completions = useChoice((s) => s.completionsOn)
+  const dev = useContainer()
   const items: StatusItem[] = []
   if (git) {
     const moved = (git.ahead > 0 ? ` ↑${git.ahead}` : '') + (git.behind > 0 ? ` ↓${git.behind}` : '')
@@ -29,6 +32,9 @@ export function StatusBar() {
       hint: 'Show problems', onSelect: () => useStore.getState().showPanel('problems')
     })
   }
+  if (dev.busy) items.push({ id: 'container', label: 'Starting dev container…', tone: 'busy', hint: 'Show its output', onSelect: () => useStore.getState().showPanel('output') })
+  else if (dev.inside) items.push({ id: 'container', label: `Dev Container: ${dev.inside}`, icon: <Icon name="container" />, hint: 'Reopen locally', onSelect: showContainer })
+  else if (dev.config) items.push({ id: 'container', label: 'Reopen in Container', icon: <Icon name="container" />, hint: `Dev container ${dev.config}`, onSelect: () => void reopenInContainer() })
   if (cursor) items.push({ id: 'cursor', label: `Ln ${cursor.line}, Col ${cursor.column}`, end: true })
   if (languages.seen) {
     items.push({

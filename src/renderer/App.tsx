@@ -5,6 +5,7 @@ import { loadBreakpoints, onDebugEvent } from './debug/state'
 import { registerDefaultCommands } from './defaultCommands'
 import { autosave, reconcile } from './editor/actions'
 import { dirtyKeys, hasDirty, onDirtyChange } from './editor/models'
+import { connectContainer } from './container/actions'
 import { refreshExtensions } from './extensions/state'
 import { refreshRecent } from './explorer/recent'
 import { connectGitHub } from './github/github'
@@ -80,6 +81,7 @@ function connect(): () => void {
     trackOrigin(),
     connectLsp(),
     connectGitHub(),
+    connectContainer(),
     api.output.onAppend((channel, text) => useStore.getState().appendOutput(channel, text)),
     api.settings.onChange((settings) => {
       applySettings(settings)

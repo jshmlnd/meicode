@@ -4,6 +4,7 @@ import { type Command, registerCommand } from './commands'
 import { checkForUpdates } from './settings/updates'
 import { closeActive, cycle, newText, open, saveActive, saveActiveAs, split, togglePreview } from './editor/actions'
 import { formatActive } from './editor/format'
+import { reopenInContainer, reopenLocally } from './container/actions'
 import { type HelpPage } from './editor/tabs'
 import { newFile, revealActive } from './explorer/Explorer'
 import { cancelClone, pickClone } from './github/clone'
@@ -73,6 +74,8 @@ export function registerDefaultCommands(): () => void {
     { id: 'view.history', title: 'View: Show Local History', run: () => state().showRight('history') },
     { id: 'history.deleted', title: 'Local History: Restore Deleted File…', run: () => void pickDeleted() },
     { id: 'history.clear', title: 'Local History: Clear All…', run: () => void clearHistory() },
+    { id: 'container.reopen', title: 'Dev Containers: Reopen in Container', run: () => void reopenInContainer() },
+    { id: 'container.local', title: 'Dev Containers: Reopen Locally', run: () => void reopenLocally() },
     { id: 'git.branch', title: 'Git: Switch or Create Branch…', run: () => void pickBranch() },
     { id: 'git.pull', title: 'Git: Pull', run: () => void pull() },
     { id: 'git.push', title: 'Git: Push', run: () => void push() },

@@ -20,3 +20,9 @@ test('names the workspace, the rules, the skills and the always-on text, in that
   expect(order).toEqual(order.toSorted((a, b) => a - b))
   expect(text.split('ALWAYS THIS').length).toBe(2)
 })
+
+test('in a dev container the commands are sh, and the folder has its name there', () => {
+  const text = systemPrompt({ root: 'E:\\repo', container: '/workspaces/repo', skills: [], alwaysOn: [] })
+  expect(text).toContain('run_command runs sh in the dev container of that folder, which is /workspaces/repo there, without')
+  expect(text).not.toContain('PowerShell')
+})

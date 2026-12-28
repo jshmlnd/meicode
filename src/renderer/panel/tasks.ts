@@ -48,13 +48,13 @@ export function packageTasks(text: string, runner: string, shell: Shell): Task[]
 }
 
 /** `values` fill in ${workspaceFolder}, ${file} and the like. A task meicode cannot run is left out. */
-export function vscodeTasks(text: string, shell: Shell, values: Record<string, string>): Task[] {
+export function vscodeTasks(text: string, shell: Shell, values: Record<string, string>, os: 'windows' | 'linux' = 'windows'): Task[] {
   const json = parseJsonc(text)
   const list = isObject(json) ? json['tasks'] : undefined
   if (!Array.isArray(list)) return []
   // shortcut: no dependsOn, env, inputs or problemMatcher; add them when a real tasks.json needs one
   return list.filter(isObject).flatMap((raw): Task[] => {
-    const task = isObject(raw['windows']) ? { ...raw, ...raw['windows'] } : raw
+    const task = isObject(raw[os]) ? { ...raw, ...raw[os] } : raw
     const fill = (s: string) => s.replace(/\$\{(\w+)\}/g, (all, name: string) => values[name] ?? all)
     const args = (Array.isArray(task['args']) ? task['args'] : []).map((a) => (isObject(a) ? a['value'] : a)).filter((a) => typeof a === 'string')
     const command =

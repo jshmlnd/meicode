@@ -259,6 +259,12 @@ export interface MeicodeApi {
     diff(scope: ReviewScope): Promise<ReviewDiff>
     show(commit: string, path: string): Promise<string | null>
   }
+  container: {
+    /** config: the name, when the folder has a devcontainer.json and the window is not inside; inside: the name, when it is. */
+    state(): Promise<{ config: string | null; inside: string | null; busy: boolean }>
+    reopen(): Promise<'untrusted' | void>         // starts the container, then reloads the window inside it; rejects with the reason
+    reopenLocal(): Promise<void>
+  }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }
   output: { onAppend(cb: (channel: string, text: string) => void): Unsubscribe }

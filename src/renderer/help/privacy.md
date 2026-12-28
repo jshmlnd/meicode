@@ -18,6 +18,7 @@ AI chats are not saved. They are gone when the window closes.
 - **Debuggers:** installing one downloads it from GitHub (JavaScript and TypeScript) or PyPI (Python), after you agree.
 - **GitHub**, once you sign in: Meicode asks GitHub for the pull requests, issues and Actions runs of the open repository, and sends the pull requests you create.
 - **Git:** pull, push and clone talk to your repository's server.
+- **Dev containers**, when you start one: Docker and the Dev Containers CLI download what the folder's `devcontainer.json` asks for.
 - **Terminals, tasks, workflow steps and debugging** run programs, which may use the network themselves.
 
 Links open in your browser.
