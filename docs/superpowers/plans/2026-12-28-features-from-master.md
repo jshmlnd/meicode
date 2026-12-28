@@ -42,7 +42,7 @@ Notes for single steps:
 
 ## What only the owner can do
 
-- **3:** signing in goes through Supabase, as the owner decided on 2026-12-28. It needs a Supabase project, and a GitHub OAuth App whose Client ID and secret are entered there. Until then signing in says that this version cannot do it.
+- **3:** signing in goes through Supabase, as the owner decided on 2026-12-28. It needs a Supabase project, and a GitHub OAuth App whose Client ID and secret are entered there. Both are there since the same day. In Supabase, the redirect URL `http://127.0.0.1:*/callback/*` has to stay allowed.
 
 This does not hold up the work: the tests use a stand-in.
 

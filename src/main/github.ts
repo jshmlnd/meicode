@@ -229,8 +229,8 @@ function forget(why: string | null): void {
   changed(why)
 }
 
-/** Meicode's project on Supabase. Both are public: they are in every copy of the app. Empty means there is none yet. */
-const SUPABASE = own ? { url: own, key: 'test' } : { url: '', key: '' }
+/** Meicode's project on Supabase. Both are public: they are in every copy of the app. No key means it is not set up yet. */
+const SUPABASE = own ? { url: own, key: 'test' } : { url: 'https://lrbczdsrytskdwiqldwm.supabase.co', key: 'sb_publishable_Au2-HZhfNSL2l2V9AH-PFw_jocgE8fQ' }
 
 export const github = new GitHub({
   fetch: (url, init) => net.fetch(url as string, init),
@@ -258,7 +258,7 @@ let signing: { ctx: WindowContext; controller: AbortController } | undefined
 
 function signIn(ctx: WindowContext): void {
   if (!safeStorage.isEncryptionAvailable()) throw new Error('The sign-in cannot be encrypted on this computer.')
-  if (!SUPABASE.url) throw new Error('This version of Meicode cannot sign in to GitHub yet.')
+  if (!SUPABASE.key) throw new Error('This version of Meicode cannot sign in to GitHub yet.')
   signing?.controller.abort()
   if (signing && signing.ctx !== ctx) send(signing.ctx, 'github:change', 'Sign-in was started in another window.')
   const mine = new AbortController()
