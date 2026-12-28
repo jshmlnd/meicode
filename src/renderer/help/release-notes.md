@@ -1,5 +1,10 @@
 # Release Notes
 
+## Unreleased
+
+- Language features for JavaScript, TypeScript, Python, HTML, CSS and JSON: suggestions, go to definition, find references, rename, quick fixes, problems, an outline and formatting.
+- The agent asks before it changes a file that can make your tools run something, such as `package.json`.
+
 ## 0.2.0 Beta 2
 
 Makes the AI agent safer. Please use this instead of Beta 1.

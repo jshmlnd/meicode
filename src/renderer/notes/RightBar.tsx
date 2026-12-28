@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { Tabs } from '@/components/tabs'
+import { Outline } from '../outline/Outline'
 import { type RightTab, useStore } from '../store'
 import { ItemList } from './ItemList'
 
@@ -9,7 +10,8 @@ const AgentPanel = lazy(() => import('../agent/AgentPanel'))
 const TABS = [
   { value: 'agent', label: 'AI', content: null },
   { value: 'notes', label: 'Notes', content: null },
-  { value: 'todo', label: 'TODO', content: null }
+  { value: 'todo', label: 'TODO', content: null },
+  { value: 'outline', label: 'Outline', content: null }
 ]
 
 export function RightBar() {
@@ -36,6 +38,9 @@ export function RightBar() {
         </div>
         <div className="column" hidden={tab !== 'todo'}>
           <ItemList kind="todo" />
+        </div>
+        <div className="column" hidden={tab !== 'outline'}>
+          <Outline />
         </div>
       </div>
     </aside>

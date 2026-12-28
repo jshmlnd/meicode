@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS keys (
   provider TEXT PRIMARY KEY,
   secret BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS trusted (
+  repo_id INTEGER PRIMARY KEY REFERENCES repos (id),
+  value INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS always_on (
   skill TEXT PRIMARY KEY,
   value INTEGER NOT NULL
@@ -88,6 +92,7 @@ export class Store {
   private distrust(repoId: number): void {
     this.rows('DELETE FROM steps WHERE repo_id = ?', repoId)
     this.rows('DELETE FROM allowed WHERE repo_id = ?', repoId)
+    this.rows('DELETE FROM trusted WHERE repo_id = ?', repoId)
   }
 
   list(): { repos: Repo[]; items: Item[] } {
@@ -170,6 +175,16 @@ export class Store {
 
   forget(repoId: number, command: string): void {
     this.rows('DELETE FROM allowed WHERE repo_id = ? AND command = ?', repoId, command)
+  }
+
+  /** Whether language tools may run the repo's code. Null until the owner chose. */
+  trusted(repoId: number): boolean | null {
+    const [row] = this.rows<{ value: number }>('SELECT value FROM trusted WHERE repo_id = ?', repoId)
+    return row ? row.value === 1 : null
+  }
+
+  setTrusted(repoId: number, on: boolean): void {
+    this.rows('INSERT OR REPLACE INTO trusted VALUES (?, ?)', repoId, Number(on))
   }
 
   key(provider: string): Uint8Array | null {

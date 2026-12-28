@@ -208,3 +208,34 @@ test('a note loads as Markdown, saves with its stamp, and keeps unsaved edits wh
   expect(await m.save(':note/3', true)).toBe('saved')
   expect(noteWrite).toHaveBeenLastCalledWith(3, 'mine theirs\n', undefined)
 })
+
+test('tells what happens to documents', async () => {
+  const seen: string[] = []
+  const stop = m.onDocEvent((e) => seen.push(`${e.type} ${e.doc}${e.changes ? ` ${e.changes.length}` : ''}`))
+  const model = await openText()
+  type(model, 'x')
+  await m.save('a.txt')
+  m.renameDocs('a.txt', 'b.ts')
+  type(model, 'y')
+  disk['b.ts'] = { kind: 'text', text: 'other\n', eol: '\n', bom: false, stamp: 'z' }
+  await m.diskChanged('b.ts')
+  expect(m.openDocs().map((d) => d.doc)).toEqual(['b.ts'])
+  m.release('b.ts')
+  expect(seen).toEqual([
+    'open a.txt', 'change a.txt 1', 'save a.txt', 'close a.txt', 'open b.ts', 'change b.ts 1', 'close b.ts'
+  ])
+  stop()
+  await openText()
+  expect(seen.length).toBe(7)
+  m.release('a.txt')
+})
+
+test('a file changed outside counts as saved', async () => {
+  await openText()
+  const seen: string[] = []
+  const stop = m.onDocEvent((e) => seen.push(e.type))
+  disk['a.txt'] = { kind: 'text', text: 'other\n', eol: '\n', bom: false, stamp: 'z' }
+  await m.diskChanged('a.txt')
+  stop()
+  expect(seen).toEqual(['change', 'save'])
+})

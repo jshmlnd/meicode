@@ -1,10 +1,10 @@
 import { create } from 'zustand'
-import type { GitStatus, NotesList, Settings } from '../shared/api'
+import type { GitStatus, NotesList, SearchMatch, Settings } from '../shared/api'
 import type { PaletteState } from './palette/Palette'
 import type { EditorState } from './editor/tabs'
 
 export type SideView = 'explorer' | 'search' | 'scm' | 'debug'
-export type RightTab = 'agent' | 'notes' | 'todo'
+export type RightTab = 'agent' | 'notes' | 'todo' | 'outline'
 export type SettingsSection = 'preferences' | 'layout' | 'shortcuts' | 'snippets' | 'ai' | 'permissions' | 'updates' | 'extensions'
 export type PanelTab = 'problems' | 'output' | 'debug' | 'terminal'
 
@@ -27,6 +27,8 @@ export interface State {
   palette: PaletteState | null
   /** The tour of the window is showing. */
   tour: boolean
+  /** Places to list in the Search view. */
+  found: { title: string; matches: SearchMatch[] } | null
   git: GitStatus | null
   gitError: string | null
   /** The git command running now. */
@@ -67,6 +69,7 @@ export const useStore = create<State>()((set, get) => ({
   settingsSection: 'preferences',
   palette: null,
   tour: false,
+  found: null,
   git: null,
   gitError: null,
   gitBusy: null,

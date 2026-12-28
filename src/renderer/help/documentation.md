@@ -14,6 +14,16 @@ Every command is in **Help > Show All Commands** (Ctrl+Shift+P). Ctrl+P opens a 
 - **Images** (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO) open as pictures. Pull the **Zoom** slider to look closer, up to 8 times. Click a picture to fill the window, and again to zoom in there. Drag to move, `Escape` to go back.
 - **Videos** (MP4, M4V, MOV, WebM, MKV) open in a player. `Space` plays and pauses, the arrows jump 5 seconds, `M` is for sound and `F` for the full screen. Point at the speed (`1×`) for a slider from 0.1× to 3×; click it to go back to 1×. A file with a codec that Chromium does not know, such as some MKV files, cannot be played.
 
+## Languages
+
+Meicode helps with JavaScript, TypeScript, Python, HTML, CSS and JSON, and with ESLint and Tailwind CSS where a folder uses them. It needs a program for each. When one is missing, it says once how to install it.
+
+- The first time in a folder it asks if you trust it, because these programs run code from the folder, such as ESLint plugins. **Languages on/off** at the bottom of the window changes your answer.
+- Suggestions come as you type. F12 goes to a definition, Shift+F12 lists where a name is used, F2 renames it everywhere, and `Ctrl+.` offers fixes.
+- **Problems** in the panel lists errors and warnings, and the bottom of the window counts them. Click one to go there.
+- **Outline** in the right side bar lists what is in the open file.
+- Shift+Alt+F formats the file, with Prettier or Ruff if the folder uses them. **Format on save** in **Settings > Preferences** does it each time you save. Autosave does not format.
+
 ## Search and replace
 
 Find in Files looks through the open folder, except files that git ignores. Turn on **Replace** below the search box to change every match. With **Regex** on, `$1` stands for the first group. Save your edits first: files with unsaved edits are not changed.
@@ -46,7 +56,7 @@ Find in Files looks through the open folder, except files that git ignores. Turn
 
 ## AI
 
-Add a key in **Settings > AI Keys**, then choose a model in the AI panel. The agent asks before it runs a command. Commands you always allow are listed in **Settings > Permissions**.
+Add a key in **Settings > AI Keys**, then choose a model in the AI panel. The agent asks before it runs a command, and before it changes a file that can make your tools run something, such as `package.json`. Commands you always allow are listed in **Settings > Permissions**.
 
 - Type `@` to name a file or folder. The agent then reads it itself.
 - **Ask again** and **Edit** start over from that message. They leave files as they are. To take back what a run did, use **Checkpoints** at the top of the panel.

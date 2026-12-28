@@ -9,6 +9,7 @@ import { refreshExtensions } from './extensions/state'
 import { refreshRecent } from './explorer/recent'
 import { trackFocus } from './layout/menuFocus'
 import { Tour } from './layout/Tour'
+import { connectLsp } from './lsp/connect'
 import { Workbench } from './layout/Workbench'
 import { refreshNotes } from './notes/notes'
 import { Palette } from './palette/Palette'
@@ -76,6 +77,7 @@ function connect(): () => void {
     registerDefaultCommands(),
     trackFocus(),
     trackOrigin(),
+    connectLsp(),
     api.output.onAppend((channel, text) => useStore.getState().appendOutput(channel, text)),
     api.settings.onChange((settings) => {
       applySettings(settings)

@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import { mkdir, stat, unlink } from 'node:fs/promises'
 import { dirname, sep } from 'node:path'
 import { ipcMain } from 'electron'
@@ -7,7 +8,7 @@ import { type Checkpoint, Checkpoints } from './checkpoints'
 import * as files from './fs'
 import { gitOf, handle, rootOf } from './ipc'
 import { repoOf, store } from './notes'
-import { agentPath, canonicalRel } from './paths'
+import { agentPath, canonicalRel, toRel } from './paths'
 import { runShell } from './spawn'
 import { contextFor, type WindowContext } from './windows'
 
@@ -129,6 +130,7 @@ export function registerAgentIpc(): void {
     if (!content) throw new Error(`${path} does not exist.`)
     return content
   })
+  handle('agent:resolve', (ctx, path: string) => toRel(realpathSync.native(rootOf(ctx)), agentPath(rootOf(ctx), path)))
   /** The checkpoint to change `path` under. */
   const changing = async (ctx: WindowContext, id: string, path: string) => {
     requireOpen(agentPath(rootOf(ctx), path), await gitOf(ctx).closed())

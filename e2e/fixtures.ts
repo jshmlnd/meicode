@@ -18,7 +18,7 @@ export function quietProfile(): string {
 }
 
 /** A given profile is reused; otherwise the run gets its own. */
-export async function launch(folder?: string, profile?: string): Promise<{ app: ElectronApplication; page: Page }> {
+export async function launch(folder?: string, profile?: string, env?: Record<string, string>): Promise<{ app: ElectronApplication; page: Page }> {
   // A throwaway profile keeps test runs out of the real settings and recent folders.
   profile ??= mkdtempSync(join(tmpdir(), 'meicode-profile-'))
   const app = await _electron.launch({
@@ -26,7 +26,7 @@ export async function launch(folder?: string, profile?: string): Promise<{ app: 
     executablePath: process.env['MEICODE_EXE'],
     // Meicode looks for updates when it starts. No test may ask the real GitHub.
     args: [...(process.env['MEICODE_EXE'] ? [] : ['.']), `--user-data-dir=${profile}`, '--host-resolver-rules=MAP api.github.com ~NOTFOUND', ...(folder ? ['--folder', folder] : [])],
-    env: { ...(process.env as Record<string, string>), MEICODE_E2E: '1' }
+    env: { ...(process.env as Record<string, string>), MEICODE_E2E: '1', ...env }
   })
   running.push(app.process())
   // No test may put a real question on the screen. Tests that expect one set their own answer.

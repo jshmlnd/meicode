@@ -24,7 +24,8 @@ test('missing file gives the defaults', () => {
     'editor.colorTheme': null,
     'explorer.iconTheme': null,
     keybindings: {},
-    snippets: {}
+    snippets: {},
+    'editor.formatOnSave': false
   })
 })
 
@@ -49,7 +50,8 @@ test.each([
   '{"layout.density": "huge"}',
   '{"keybindings": {"a": 5}}',
   '{"keybindings": []}',
-  '{"snippets": {"a": {"prefix": "x"}}}'
+  '{"snippets": {"a": {"prefix": "x"}}}',
+  '{"editor.formatOnSave": 1}'
 ])('wrongly typed %s falls back to the default', (text) => {
   expect(loadSettings(file(text))).toEqual(DEFAULT_SETTINGS)
 })

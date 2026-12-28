@@ -21,6 +21,22 @@ const opening = new Map<string, Promise<Model | 'binary' | 'tooLarge'>>()
 const listeners = new Set<() => void>()
 const changed = () => listeners.forEach((l) => l())
 
+export interface DocEvent {
+  type: 'open' | 'change' | 'save' | 'close'
+  doc: string
+  model: Model
+  changes?: editor.IModelContentChange[]
+}
+const docListeners = new Set<(e: DocEvent) => void>()
+const tell = (e: DocEvent) => docListeners.forEach((l) => l(e))
+
+/** What happens to documents; a rename is a close and an open. */
+export function onDocEvent(cb: (e: DocEvent) => void): () => void {
+  docListeners.add(cb)
+  return () => void docListeners.delete(cb)
+}
+export const openDocs = (): { doc: string; model: Model }[] => [...docs].map(([doc, { model }]) => ({ doc, model }))
+
 export function onDirtyChange(cb: () => void): () => void {
   listeners.add(cb)
   return () => void listeners.delete(cb)
@@ -58,16 +74,23 @@ async function open(key: string): Promise<Model | 'binary' | 'tooLarge'> {
   if (content.kind !== 'text') return content.kind
   const model = monaco.editor.createModel(content.text, language(key))
   const { eol, bom, stamp } = content
-  docs.set(key, {
+  const doc: Doc = {
     model, eol, bom, stamp,
     savedVersion: model.getAlternativeVersionId(),
     conflicted: false,
     saving: Promise.resolve()
+  }
+  docs.set(key, doc)
+  model.onDidChangeContent(({ changes }) => {
+    changed()
+    const name = nameOf(doc)
+    if (name !== undefined) tell({ type: 'change', doc: name, model, changes })
   })
-  model.onDidChangeContent(changed)
+  tell({ type: 'open', doc: key, model })
   return model
 }
 
+const nameOf = (doc: Doc) => [...docs].find(([, d]) => d === doc)?.[0]
 const dirty = (d: Doc) => d.model.getAlternativeVersionId() !== d.savedVersion
 export const isDirty = (key: string): boolean => {
   const doc = docs.get(key)
@@ -105,7 +128,7 @@ export function save(key: string, overwrite = false): Promise<'saved' | 'conflic
       doc.stamp = text
     } else {
       // The path may have changed while this save waited in line.
-      const path = [...docs].find(([, d]) => d === doc)?.[0] ?? key
+      const path = nameOf(doc) ?? key
       const result =
         note === null
           ? await window.meicode.fs.write(path, text, doc.eol, doc.bom, expected)
@@ -119,6 +142,7 @@ export function save(key: string, overwrite = false): Promise<'saved' | 'conflic
     doc.savedVersion = version
     doc.conflicted = false
     changed()
+    tell({ type: 'save', doc: nameOf(doc) ?? key, model: doc.model })
     return 'saved'
   }
   const result = doc.saving.then(run)
@@ -170,6 +194,7 @@ export async function diskChanged(key: string): Promise<'reload' | 'keep-and-war
   }
   doc.savedVersion = doc.model.getAlternativeVersionId()
   changed()
+  tell({ type: 'save', doc: key, model: doc.model })
   return action
 }
 
@@ -180,6 +205,7 @@ export const docFor = (uri: Model['uri']): string | undefined =>
 export function release(key: string): void {
   const doc = docs.get(key)
   if (!doc) return
+  tell({ type: 'close', doc: key, model: doc.model })
   docs.delete(key)
   doc.model.dispose()
   changed()
@@ -194,8 +220,10 @@ export function renameDocs(from: string, to: string): void {
   for (const [key, doc] of [...docs]) {
     const next = renamed(key, from, to)
     if (next === key) continue
+    tell({ type: 'close', doc: key, model: doc.model })
     docs.delete(key)
     docs.set(next, doc)
     monaco.editor.setModelLanguage(doc.model, language(next))
+    tell({ type: 'open', doc: next, model: doc.model })
   }
 }

@@ -1,4 +1,5 @@
 import type { ProviderId } from './ai'
+import type { ServerId } from './servers'
 import type { Flow } from './workflow'
 
 export type Unsubscribe = () => void
@@ -18,6 +19,7 @@ export interface Settings {
   'editor.wordWrap': 'off' | 'on' // default 'off'
   'git.blame.inline': boolean    // default true
   'terminal.shell': string | null // null = pwsh.exe if on PATH, else powershell.exe
+  'editor.formatOnSave': boolean // default false
   'ai.ollama.url': string        // default 'http://localhost:11434'
   'files.autoSave': boolean      // default false
   'layout.density': 'comfortable' | 'compact' // default 'comfortable'
@@ -174,6 +176,7 @@ export interface MeicodeApi {
     restore(id: string): Promise<string[]> // what could not be restored
     read(path: string): Promise<FileContent>
     // These return the path as the disk spells it.
+    resolve(path: string): Promise<string>
     write(id: string, path: string, text: string): Promise<string>
     edit(id: string, path: string, find: string, replace: string): Promise<string>
     remove(id: string, path: string): Promise<string>
@@ -209,6 +212,19 @@ export interface MeicodeApi {
     variables(session: number, ref: number): Promise<Variable[]>
     evaluate(session: number, expression: string, frame?: number): Promise<Variable>
     onEvent(cb: (e: DebugEvent) => void): Unsubscribe
+  }
+  lsp: {
+    root(): Promise<string> // the folder's real path, as servers spell it
+    /** Whether the repo's code may run. Null: not asked yet. */
+    trusted(): Promise<boolean | null>; trust(on: boolean): Promise<void>; onTrust(cb: (on: boolean) => void): Unsubscribe
+    start(id: ServerId): Promise<'running' | 'missing' | 'untrusted' | 'unneeded'>
+    send(id: ServerId, message: unknown): void; stop(id: ServerId): Promise<void>
+    onMessage(cb: (id: ServerId, message: unknown) => void): Unsubscribe
+    onExit(cb: (id: ServerId, code: number | null) => void): Unsubscribe // not for one that was stopped
+  }
+  format: {
+    /** By a program of the repo or the computer. `serverCan`: a language server formats it. Null: no program is for it here. */
+    with(path: string, text: string, serverCan: boolean): Promise<{ text: string } | { missing: string } | null>
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

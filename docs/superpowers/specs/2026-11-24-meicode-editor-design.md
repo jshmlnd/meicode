@@ -161,7 +161,7 @@ The flow is drawn on the node canvas and saved to `.meicode/workflow.json` (comm
 
 | Language | Server | Formatter (when the server doesn't format) |
 |---|---|---|
-| JS / TS | typescript-language-server | Prettier |
+| JS / TS | TypeScript 7's own (`tsc --lsp --stdio`) | Prettier |
 | HTML, CSS, JSON | vscode-langservers-extracted | Prettier |
 | Markdown | marksman | Prettier |
 | PHP | intelephense | php-cs-fixer |
@@ -231,6 +231,9 @@ These are calls made during design that the owner hasn't explicitly confirmed:
 - Workflow local steps fire only from meicode's own git actions, not from `git commit` typed in a terminal.
 - The command allow-list is per repo and exact-match.
 - The language server and formatter table in M5.
+- M5: language tools run code of the folder, so each repo is trusted once before any server or formatter starts. The agent asks before it changes a file such tools run (`eslint.config.*`, `package.json`, and the like).
+- M5: Prettier formats where the repo has or configures it, then the server, then the CLI formatter. Rename and fixes change open files unsaved and closed files on disk. References are listed in Search.
+- M5: the language client is meicode's own; Monaco's built-in one sends every document to every server.
 - M4: the agent cannot read or write `.git`, and refuses to change a file with unsaved edits in the editor. Commands run in PowerShell without a window. Chats are not saved; checkpoints are (the newest 50 per repo).
 - M4: one completion model, apart from the agent's, picked from the same list. Completions start off and never see notes or `.env` files.
 - M4: the elements' own `styles.css` is not used; their colors are meicode's. `ToolInput` and `ToolOutput` are not used, because the content rules block the WebAssembly they need.

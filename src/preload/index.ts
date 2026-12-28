@@ -105,6 +105,7 @@ const api: MeicodeApi = {
     revert: call('agent:revert'),
     restore: call('agent:restore'),
     read: call('agent:read'),
+    resolve: call('agent:resolve'),
     write: call('agent:write'),
     edit: call('agent:edit'),
     remove: call('agent:remove'),
@@ -143,6 +144,18 @@ const api: MeicodeApi = {
     evaluate: call('debug:evaluate'),
     onEvent: on('debug:event')
   },
+  lsp: {
+    root: call('lsp:root'),
+    trusted: call('lsp:trusted'),
+    trust: call('lsp:trust'),
+    onTrust: on('lsp:trust'),
+    start: call('lsp:start'),
+    send: (id, message) => ipcRenderer.send('lsp:send', id, message),
+    stop: call('lsp:stop'),
+    onMessage: on('lsp:message'),
+    onExit: on('lsp:exit')
+  },
+  format: { with: call('format:with') },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),

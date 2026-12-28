@@ -2,6 +2,7 @@ import { toast } from '../ui/toast'
 import type { FsEvent, SavedAs } from '../../shared/api'
 import { errorText } from '../errors'
 import { useStore } from '../store'
+import { formatForSave } from './format'
 import { affectedBy, dirtyKeys, diskChanged, isConflicted, isDirty, release, renameDocs, save, snapshot } from './models'
 import * as tabs from './tabs'
 
@@ -37,6 +38,7 @@ export function openPreview(tab: tabs.Tab): void {
 
 export async function saveDoc(doc: string): Promise<boolean> {
   try {
+    await formatForSave(doc)
     if ((await save(doc)) === 'saved') return true
     const answer = await window.meicode.workspace.ask(
       `${docName(doc)} changed ${changedWhere(doc)} since you opened it. Overwrite it with your version?`,

@@ -7,8 +7,10 @@ import { registerAiIpc } from './ai'
 import { registerDebugIpc } from './debug'
 import { registerExtensionsIpc } from './extensions'
 import * as files from './fs'
+import { registerFormatIpc } from './formatters'
 import { Git } from './git'
 import { mediaUrl } from './media'
+import { registerLspIpc } from './lsp'
 import { registerNotesIpc } from './notes'
 import { log } from './output'
 import { createPty, registerPtyEvents } from './pty'
@@ -127,6 +129,8 @@ export function registerIpc(): void {
   registerSkillsIpc()
   registerExtensionsIpc()
   registerDebugIpc()
+  registerLspIpc()
+  registerFormatIpc()
 
   handle('search:text', (ctx, query: string, opts: SearchOptions) => searchText(rootOf(ctx), query, opts))
   handle('search:replace', (ctx, query: string, replacement: string, opts: SearchOptions) =>

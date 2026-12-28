@@ -177,6 +177,23 @@ function Call({ part }: { part: ToolUIPart }) {
       </div>
     )
   }
+  if (asked?.kind === 'change') {
+    return (
+      <div role="alert">
+        <PermissionRequest
+          title={`Change ${asked.path}?`}
+          description="Your tools read this file as instructions, so a change to it can make them run something."
+          detail={asked.detail}
+          language="text"
+          onceLabel="Change"
+          alwaysLabel=""
+          denyLabel="Don't change"
+          shortcuts={false}
+          onAnswer={(a) => answer(id, a === 'once' ? 'run' : 'no')}
+        />
+      </div>
+    )
+  }
   return (
     <div>
       <ToolCallCard

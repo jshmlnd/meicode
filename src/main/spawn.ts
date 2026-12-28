@@ -19,14 +19,14 @@ export interface ExecResult {
 export function execHost(
   cmd: string,
   args: string[],
-  opts: { cwd: string; input?: string; env?: Record<string, string>; maxBuffer?: number; encoding?: BufferEncoding; onStart?: (child: ChildProcess) => void }
+  opts: { cwd: string; input?: string; env?: Record<string, string>; maxBuffer?: number; encoding?: BufferEncoding; windowsVerbatimArguments?: boolean; onStart?: (child: ChildProcess) => void }
 ): Promise<ExecResult> {
   return new Promise((resolve) => {
     const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', ...opts.env }
     const child = execFile(
       cmd,
       args,
-      { cwd: opts.cwd, env, windowsHide: true, encoding: opts.encoding ?? 'utf8', maxBuffer: opts.maxBuffer ?? 256 * 1024 * 1024 },
+      { cwd: opts.cwd, env, windowsHide: true, encoding: opts.encoding ?? 'utf8', windowsVerbatimArguments: opts.windowsVerbatimArguments, maxBuffer: opts.maxBuffer ?? 256 * 1024 * 1024 },
       (error, stdout, stderr) => {
         const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0
         resolve({ code, stdout, stderr: stderr || (error && typeof error.code !== 'number' ? error.message : '') })
@@ -43,6 +43,17 @@ export function execHost(
 export function startProgram(cmd: string, args: string[], cwd: string, more: Record<string, string> = {}): ChildProcessWithoutNullStreams {
   const { NoDefaultCurrentDirectoryInExePath: _, ...env } = process.env
   return start(cmd, args, { cwd, env: { ...env, ...more }, windowsHide: true })
+}
+
+/** Like execHost, for a program found on the path or in the repo. */
+export function execProgram(
+  program: string,
+  args: string[],
+  cwd: string,
+  opts: { input?: string; onStart?: (child: ChildProcess) => void } = {}
+): Promise<ExecResult> {
+  const { file, args: all, env, windowsVerbatimArguments } = launcher(program, args)
+  return execHost(file, all, { cwd, env, windowsVerbatimArguments, ...opts })
 }
 
 /** Ends a program and everything it started: git leaves the actual network work to a child of its own. */
@@ -118,6 +129,29 @@ export function runShell(
     signal.addEventListener('abort', end)
     if (signal.aborted) end()
   })
+}
+
+/** A .cmd runs through cmd, which would read a % in a name; so the arguments travel in variables. */
+function launcher(
+  program: string,
+  args: string[]
+): { file: string; args: string[]; env?: Record<string, string>; windowsVerbatimArguments?: boolean } {
+  if (!program.toLowerCase().endsWith('.cmd')) return { file: program, args }
+  const cmd = join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'cmd.exe')
+  const all = ['MEICODE_PROGRAM', ...args.map((_, i) => `MEICODE_ARG${i}`)]
+  const values = [program, ...args]
+  return {
+    file: cmd,
+    args: ['/d', '/v:off', '/s', '/c', `"${all.map((name) => `"%${name}%"`).join(' ')}"`],
+    env: Object.fromEntries(all.map((name, i) => [name, values[i]!])),
+    windowsVerbatimArguments: true
+  }
+}
+
+/** A program that talks over its input and output. */
+export function spawnServer(program: string, args: string[], cwd: string): ChildProcess {
+  const { file, args: all, env, windowsVerbatimArguments } = launcher(program, args)
+  return start(file, all, { cwd, env: { ...process.env, ...env }, windowsVerbatimArguments, windowsHide: true, stdio: 'pipe' })
 }
 
 export function spawnPty(

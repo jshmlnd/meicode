@@ -40,7 +40,7 @@ function ask(callId: string, asked: Asked, signal: AbortSignal): Promise<string>
       resolve(reply)
     })
     set({ asked: { ...get().asked, [callId]: asked } })
-    tell('The AI needs your answer', asked.kind === 'command' ? asked.command : asked.question)
+    tell('The AI needs your answer', asked.kind === 'command' ? asked.command : asked.kind === 'change' ? `It wants to change ${asked.path}` : asked.question)
   })
 }
 

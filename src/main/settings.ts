@@ -14,7 +14,8 @@ export const DEFAULT_SETTINGS: Settings = {
   'editor.colorTheme': null,
   'explorer.iconTheme': null,
   keybindings: {},
-  snippets: {}
+  snippets: {},
+  'editor.formatOnSave': false
 }
 
 const positive = (v: unknown) => typeof v === 'number' && v > 0
@@ -34,7 +35,8 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   'editor.colorTheme': (v) => v === null || typeof v === 'string',
   'explorer.iconTheme': (v) => v === null || typeof v === 'string',
   keybindings: (v) => isObject(v) && Object.values(v).every((k) => k === null || typeof k === 'string'),
-  snippets: (v) => isObject(v) && Object.values(v).every(isSnippet)
+  snippets: (v) => isObject(v) && Object.values(v).every(isSnippet),
+  'editor.formatOnSave': (v) => typeof v === 'boolean'
 }
 
 export function loadSettings(file: string): Settings {

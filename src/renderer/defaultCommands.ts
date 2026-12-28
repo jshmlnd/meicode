@@ -3,10 +3,12 @@ import { forgetCommand, pickCheckpoint } from './agent/restore'
 import { type Command, registerCommand } from './commands'
 import { checkForUpdates } from './settings/updates'
 import { closeActive, cycle, newText, open, saveActive, saveActiveAs, split, togglePreview } from './editor/actions'
+import { formatActive } from './editor/format'
 import { type HelpPage } from './editor/tabs'
 import { newFile, revealActive } from './explorer/Explorer'
 import { edit, find } from './layout/menuFocus'
 import { startTour } from './layout/Tour'
+import { restartServers } from './lsp/manager'
 import { quickOpen, showCommands } from './palette/Palette'
 import { pickBranch, popStash, publish, pull, push, stash } from './scm/git'
 import { showReplace, showSearch } from './search/SearchView'
@@ -43,6 +45,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'edit.find', title: 'Edit: Find', hint: 'Ctrl+F', run: () => find(false) },
     { id: 'edit.replace', title: 'Edit: Replace', hint: 'Ctrl+H', run: () => find(true) },
     { id: 'edit.replaceInFiles', title: 'Edit: Replace in Files', keybinding: 'Ctrl+Shift+H', run: inFolder(showReplace) },
+    { id: 'editor.format', title: 'Edit: Format Document', keybinding: 'Shift+Alt+F', notInTerminal: true, run: () => void formatActive() },
     { id: 'file.close', title: 'View: Close Editor', keybinding: 'Ctrl+W', notInTerminal: true, run: closeActive },
     { id: 'view.split', title: 'View: Split Editor Right', keybinding: 'Ctrl+\\', notInTerminal: true, run: split },
     { id: 'view.nextTab', title: 'View: Next Editor', keybinding: 'Ctrl+Tab', run: () => cycle(1) },
@@ -62,6 +65,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'view.preview', title: 'View: Toggle Preview', run: togglePreview },
     { id: 'todo.board', title: 'View: TODO Board', run: () => open({ kind: 'board' }) },
     { id: 'git.history', title: 'Git: Show Commit History', run: inFolder(() => open({ kind: 'history' })) },
+    { id: 'view.outline', title: 'View: Show Outline', run: () => state().showRight('outline') },
     { id: 'git.branch', title: 'Git: Switch or Create Branch…', run: () => void pickBranch() },
     { id: 'git.pull', title: 'Git: Pull', run: () => void pull() },
     { id: 'git.push', title: 'Git: Push', run: () => void push() },
@@ -74,6 +78,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'agent.restore', title: 'AI: Restore Checkpoint…', run: () => void pickCheckpoint() },
     { id: 'agent.forget', title: 'AI: Forget Allowed Command…', run: () => void forgetCommand() },
     { id: 'agent.completions', title: 'AI: Toggle Inline Completions', run: toggleCompletions },
+    { id: 'languages.restart', title: 'Languages: Restart Servers', run: () => void restartServers() },
     { id: 'explorer.reveal', title: 'File: Reveal Active File in Explorer', run: revealActive },
     { id: 'workspace.open', title: 'File: Open Folder…', keybinding: 'Ctrl+O', run: () => void window.meicode.workspace.openFolder() },
     { id: 'workspace.newWindow', title: 'File: New Window', keybinding: 'Ctrl+Shift+N', run: () => void window.meicode.workspace.newWindow() },

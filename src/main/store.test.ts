@@ -204,3 +204,19 @@ test('always-on is unknown until it is set', () => {
   s.setAlwaysOn('bundled:x', true)
   expect(s.alwaysOn('bundled:x')).toBe(true)
 })
+
+test('trust is unknown until it is given or refused, and does not move', () => {
+  const s = new Store(file())
+  const id = s.repoId('E:\\a', 'mine')
+  expect(s.trusted(id)).toBeNull()
+  s.setTrusted(id, false)
+  expect(s.trusted(id)).toBe(false)
+  s.setTrusted(id, true)
+  expect(s.trusted(s.repoId('E:\\a', 'mine'))).toBe(true)
+  expect(s.trusted(s.repoId('E:\\a', 'theirs'))).toBeNull()
+  const [before, after] = [tempFolder(), tempFolder()]
+  const moved = s.repoId(before, 'o')
+  s.setTrusted(moved, true)
+  rmSync(before, { recursive: true })
+  expect(s.trusted(s.repoId(after, 'o'))).toBeNull()
+})

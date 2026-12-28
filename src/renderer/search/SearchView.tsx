@@ -27,6 +27,12 @@ export function showReplace(): void {
   showSearch()
 }
 
+/** Lists places like the results of a search. */
+export function showMatches(title: string, matches: SearchMatch[]): void {
+  useStore.setState({ found: { title, matches } })
+  useStore.getState().showSideView('search')
+}
+
 export function SearchView() {
   const [query, setQuery] = useState('')
   const [replacement, setReplacement] = useState('')
@@ -42,6 +48,15 @@ export function SearchView() {
     window.addEventListener(REPLACE, show)
     return () => window.removeEventListener(REPLACE, show)
   }, [])
+
+  const found = useStore((s) => s.found)
+  useEffect(() => {
+    if (!found) return
+    latest.current++
+    setMatches(found.matches)
+    setClosed([])
+    setMessage(found.title)
+  }, [found])
 
   const flags = () => ({ regex: options.includes('regex'), caseSensitive: options.includes('case') })
   const run = async () => {

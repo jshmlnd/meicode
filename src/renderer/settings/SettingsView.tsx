@@ -31,6 +31,7 @@ const SECTIONS: { id: SettingsSection; title: string; description?: string; icon
 const FIELDS: Partial<Record<SettingsSection, Setting[]>> = {
   preferences: [
     { type: 'toggle', name: 'files.autoSave', label: 'Autosave', description: 'Saves files and notes a second after you stop typing.' },
+    { type: 'toggle', name: 'editor.formatOnSave', label: 'Format on save', description: 'Tidies a file up when you save it. Autosave does not.' },
     { type: 'toggle', name: 'editor.wordWrap', label: 'Word wrap', description: 'Breaks long lines at the edge of the editor.' },
     { type: 'toggle', name: 'git.blame.inline', label: 'Inline blame', description: 'Shows who last changed the line of the cursor.' },
     { type: 'number', name: 'editor.fontSize', label: 'Font size', min: 1, max: 100, unit: 'px' },
