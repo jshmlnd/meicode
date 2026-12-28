@@ -1,13 +1,15 @@
 # Release Notes
 
-## Unreleased
+## 0.2.0 Beta 3
+
+GitHub, GitHub Copilot and language features are built in.
 
 - Language features for JavaScript, TypeScript, Python, HTML, CSS and JSON: suggestions, go to definition, find references, rename, quick fixes, problems, an outline and formatting. HTML, CSS and JSON work with nothing to install.
 - Local history: every save keeps a version of the file, which you can compare and restore, also after the file was deleted.
 - GitHub: sign in to see pull requests, issues and Actions runs, open pull requests, and clone repositories. You sign in in your browser.
 - A new branch is made on GitHub too. A branch you add to the workflow is made there when you press Enter or save.
 - **Workflow: Start Branch** works when the branches it leads to do not exist yet: it starts where those would.
-- Extensions have their own tab below GitHub, and show their logos.
+- Extensions have their own tab in the activity bar, and show their logos.
 - AI review of your changes or a branch, with comments under the lines and a Fix button that hands them to the agent.
 - GitHub Copilot is built in: sign in with your account in the AI settings, for completions while you type and for chat, agent work and reviews in the AI panel.
 - Usage in the AI panel: what is left of your Copilot plan, and the tokens used by day and by model.
