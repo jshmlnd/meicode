@@ -1,9 +1,12 @@
 import type { languages } from 'monaco-editor/editor/editor.api'
 import { errorText } from '../errors'
 import { useStore } from '../store'
+import { completable } from './completable'
+import type { CopilotItem } from './copilot'
 import { languageModel, useChoice } from './models'
 import { useAgent } from './state'
 
+const ACCEPTED = 0 // monaco InlineCompletionEndOfLifeReasonKind.Accepted
 const BEFORE = 4000
 const AFTER = 1000
 
@@ -23,10 +26,6 @@ export function cleanCompletion(raw: string, before: string): string {
   const line = before.slice(before.lastIndexOf('\n') + 1).trimStart()
   return line && text.startsWith(line) ? text.slice(line.length) : text
 }
-
-/** Notes are private, and .env files hold secrets. */
-export const completable = (doc: string | undefined): boolean =>
-  doc !== undefined && !doc.startsWith(':') && !/(^|\/)\.env(\.[^/]*)?$/i.test(doc)
 
 export function toggleCompletions(): void {
   const { completions, completionsOn } = useChoice.getState()
@@ -51,6 +50,17 @@ export function registerCompletions(api: typeof languages): void {
     async provideInlineCompletions(model, position, _context, token) {
       const { completions, completionsOn } = useChoice.getState()
       if (!completionsOn || !completions) return { items: [] }
+      if (completions.provider === 'copilot') {
+        const [{ docFor }, { copilotCompletions }] = await Promise.all([import('../editor/models'), import('./copilot')])
+        const doc = docFor(model.uri)
+        if (!doc || !completable(doc)) return { items: [] }
+        try {
+          return { items: await copilotCompletions(doc, model, position, token) }
+        } catch (e) {
+          report(e)
+          return { items: [] }
+        }
+      }
       const [{ docFor }, { generateText }, chosen] = await Promise.all([
         import('../editor/models'), import('ai'), languageModel(completions)
       ])
@@ -79,6 +89,8 @@ export function registerCompletions(api: typeof languages): void {
         listening.dispose()
       }
     },
+    handleItemDidShow: (_all, item) => 'accepted' in item && void import('./copilot').then((c) => c.shown(item as CopilotItem)),
+    handleEndOfLifetime: (_all, item, reason) => 'accepted' in item && reason.kind === ACCEPTED && void import('./copilot').then((c) => c.taken(item as CopilotItem)),
     disposeInlineCompletions() {}
   })
 }

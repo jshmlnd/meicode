@@ -2,5 +2,7 @@
 node_modules/
 out/
 dist/
+resources/copilot/
+resources/copilot.new/
 test-results/
 .impeccable/hook.cache.json

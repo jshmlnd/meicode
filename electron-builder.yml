@@ -17,6 +17,7 @@ files:
 # Programs and native modules cannot run from inside the archive.
 asarUnpack:
   - resources/skills/**
+  - resources/copilot/**
   - node_modules/@vscode/ripgrep*/**
   - node_modules/@lydell/node-pty*/**
 npmRebuild: false

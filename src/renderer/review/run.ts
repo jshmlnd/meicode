@@ -56,7 +56,7 @@ export async function startReview(scope: ReviewScope): Promise<void> {
     const size = open.reduce((sum, f) => sum + f.diff!.length, 0)
     if (open.length === 0) said = 'There is nothing to review.'
     else if (size > LARGE) {
-      const question = `This is a large review: about ${Math.round(size / 4000)},000 tokens for ${model.id}.`
+      const question = `This is a large review: about ${Math.round(size / 4000)},000 tokens for ${model.name ?? model.id}.`
       if ((await window.meicode.workspace.ask(question, ['Review', 'Cancel'])) !== 0) throw run.abort()
     }
     const all = batches(open)

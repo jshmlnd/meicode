@@ -12,6 +12,7 @@ AI chats are not saved. They are gone when the window closes.
 
 - **The AI agent:** what you write, the files it reads, the changes it makes and the output of its commands go to the AI provider you chose, with your key. That provider's own privacy policy applies. With Ollama they go to the address in your settings, by default this computer.
 - **Inline completions**, if you turn them on: the text around the cursor goes to the provider of the model you chose, while you type. Notes and `.env` files are never sent.
+- **GitHub Copilot**, if you sign in to it: Meicode comes with GitHub's own program for it, which is not started before. What you chat goes to GitHub with your Copilot account. If Copilot completes while you type, GitHub gets text from your open files, but never notes and `.env` files. If another editor on this computer is signed in to Copilot, its sign-in is used. The program keeps the sign-in in your Windows profile, not in Meicode's folder. Meicode turns its telemetry off as far as it allows. GitHub's privacy statement applies.
 - **AI review**, when you start one: the changed lines and some around them go to the provider of the model you chose.
 - **Updates:** Meicode asks GitHub for the newest release when it opens, and when you choose **Check for Updates**. GitHub sees your IP address and Meicode's version. To stop the check at start, turn off **Check at start** in **Settings > Updates**.
 - **Extensions:** what you search for goes to open-vsx.org, which also sees your IP address and what you install. Nothing is sent until you search.

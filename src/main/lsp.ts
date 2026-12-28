@@ -58,6 +58,23 @@ export class Framer {
   }
 }
 
+/** Tells every message of a server that was just started. One that says something else is ended. */
+export function readMessages(child: ChildProcess, name: string, message: (m: unknown) => void, log: (text: string) => void): void {
+  const framer = new Framer()
+  child.stdout!.on('data', (chunk: Buffer) => {
+    try {
+      for (const m of framer.push(chunk)) message(m)
+    } catch (e) {
+      child.stdout!.removeAllListeners('data')
+      log(`${name}: ${(e as Error).message}`)
+      killTree(child)
+    }
+  })
+  child.stderr!.on('data', (chunk: Buffer) => log(`${name}: ${chunk.toString().trimEnd()}`))
+  // It may be gone when something is sent; its exit tells.
+  child.stdin!.on('error', () => {})
+}
+
 const builtIns = () => join(dirname(createRequire(import.meta.url).resolve('vscode-langservers-extracted/package.json')), 'lib')
 
 const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false
@@ -138,19 +155,7 @@ export class ServerHost {
     if (!program) return 'missing'
     this.hooks.log(`> ${program} ${info.args.join(' ')}`)
     const child = spawnServer(program, info.args, this.root, this.inside)
-    const framer = new Framer()
-    child.stdout!.on('data', (chunk: Buffer) => {
-      try {
-        for (const m of framer.push(chunk)) if (this.isCurrent(info.id, child)) this.hooks.message(info.id, m)
-      } catch (e) {
-        child.stdout!.removeAllListeners('data')
-        this.hooks.log(`${info.name}: ${(e as Error).message}`)
-        killTree(child)
-      }
-    })
-    child.stderr!.on('data', (chunk: Buffer) => this.hooks.log(`${info.name}: ${chunk.toString().trimEnd()}`))
-    // It may be gone when something is sent; its exit tells.
-    child.stdin!.on('error', () => {})
+    readMessages(child, info.name, (m) => this.isCurrent(info.id, child) && this.hooks.message(info.id, m), this.hooks.log)
     const ended = (code: number | null) => {
       if (!this.isCurrent(info.id, child)) return
       this.children.delete(info.id)

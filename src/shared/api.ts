@@ -233,6 +233,13 @@ export interface MeicodeApi {
     onMessage(cb: (id: ServerId, message: unknown) => void): Unsubscribe
     onExit(cb: (id: ServerId, code: number | null) => void): Unsubscribe // not for one that was stopped
   }
+  /** GitHub's own program for Copilot. The page speaks its protocol. */
+  copilot: {
+    start(): Promise<void>
+    send(message: unknown): void
+    onMessage(cb: (message: unknown) => void): Unsubscribe
+    onExit(cb: () => void): Unsubscribe
+  }
   format: {
     /** By a program of the repo or the computer. `serverCan`: a language server formats it. Null: no program is for it here. */
     with(path: string, text: string, serverCan: boolean): Promise<{ text: string } | { missing: string } | null>

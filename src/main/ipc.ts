@@ -14,6 +14,7 @@ import { Git } from './git'
 import { registerGitHubIpc } from './github'
 import { mediaUrl } from './media'
 import { kept, noteRename, noteVersion, registerHistoryIpc } from './history'
+import { registerCopilotIpc } from './copilot'
 import { registerLspIpc } from './lsp'
 import { registerNotesIpc } from './notes'
 import { log } from './output'
@@ -135,6 +136,7 @@ export function registerIpc(): void {
   registerExtensionsIpc()
   registerDebugIpc()
   registerLspIpc()
+  registerCopilotIpc()
   registerContainerIpc()
   registerFormatIpc()
   registerHistoryIpc()

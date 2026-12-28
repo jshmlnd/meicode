@@ -31,7 +31,7 @@ test('headers that sign in or identify are dropped', () => {
 })
 
 test('every provider has a base, and only Ollama works without a key', () => {
-  expect(PROVIDERS.filter((p) => !p.keyHeader).map((p) => p.id)).toEqual(['ollama'])
+  expect(PROVIDERS.filter((p) => !p.keyHeader).map((p) => p.id)).toEqual(['ollama', 'copilot'])
   expect(baseUrl('ollama', 'http://pc:11434/')).toBe('http://pc:11434/v1')
   expect(baseUrl('google', '')).toBe('https://generativelanguage.googleapis.com/v1beta')
 })

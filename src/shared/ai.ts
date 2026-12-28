@@ -1,9 +1,9 @@
-export type ProviderId = 'anthropic' | 'openai' | 'google' | 'openrouter' | 'ollama'
+export type ProviderId = 'anthropic' | 'openai' | 'google' | 'openrouter' | 'ollama' | 'copilot'
 
 export interface ProviderInfo {
   id: ProviderId
   name: string
-  /** Empty for Ollama, whose address is a setting. */
+  /** Empty for Ollama, whose address is a setting, and for Copilot, which has a program of its own. */
   base: string
   /** How the key is sent; without it the provider needs none. */
   keyHeader?: { name: string; prefix: string }
@@ -16,7 +16,8 @@ export const PROVIDERS: readonly ProviderInfo[] = [
   { id: 'openai', name: 'OpenAI', base: 'https://api.openai.com/v1', keyHeader: bearer },
   { id: 'google', name: 'Google', base: 'https://generativelanguage.googleapis.com/v1beta', keyHeader: { name: 'x-goog-api-key', prefix: '' } },
   { id: 'openrouter', name: 'OpenRouter', base: 'https://openrouter.ai/api/v1', keyHeader: bearer },
-  { id: 'ollama', name: 'Ollama', base: '' }
+  { id: 'ollama', name: 'Ollama', base: '' },
+  { id: 'copilot', name: 'GitHub Copilot', base: '' }
 ]
 
 export function provider(id: string): ProviderInfo {

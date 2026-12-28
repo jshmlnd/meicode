@@ -9,6 +9,8 @@ import { proxyFetch } from './fetch'
 export interface ModelRef {
   provider: ProviderId
   id: string
+  /** What the picker shows, if the id says little. */
+  name?: string
   /** How many tokens fit, if the provider says. */
   context?: number
 }
@@ -17,13 +19,15 @@ interface Choice {
   agent: ModelRef | null
   completions: ModelRef | null
   completionsOn: boolean
+  /** Signed in to GitHub Copilot. Until then its program is not started. */
+  copilot: boolean
   /** The prompts with a star. */
   stars: string[]
 }
 
 /** The owner's choices, remembered on this computer. */
 export const useChoice = create<Choice>()(
-  persist((): Choice => ({ agent: null, completions: null, completionsOn: false, stars: [] }), { name: 'meicode.ai' })
+  persist((): Choice => ({ agent: null, completions: null, completionsOn: false, copilot: false, stars: [] }), { name: 'meicode.ai' })
 )
 
 const base = (provider: ProviderId) => baseUrl(provider, useStore.getState().settings?.['ai.ollama.url'] ?? 'http://localhost:11434')
@@ -57,13 +61,22 @@ async function modelsOf(provider: ProviderId): Promise<ModelRef[]> {
   return parseModels(provider, await response.json())
 }
 
+async function ofCopilot(use: Use): Promise<ModelRef[]> {
+  const { copilotModels } = await import('./copilot')
+  const models = await copilotModels()
+  // Which model completes is up to Copilot.
+  if (use === 'completions') return [{ provider: 'copilot', id: 'completions', name: 'Copilot' }]
+  return models.map(({ id, name }) => ({ provider: 'copilot', id, name: `Copilot ${name}` }))
+}
+
+export type Use = 'agent' | 'completions'
 /** Of every provider that can be used. */
-export async function listModels(): Promise<{ provider: ProviderId; models: ModelRef[]; error?: string }[]> {
-  const ready = (await window.meicode.ai.providers()).filter((p) => p.ready)
+export async function listModels(use: Use): Promise<{ provider: ProviderId; models: ModelRef[]; error?: string }[]> {
+  const ready = (await window.meicode.ai.providers()).filter((p) => p.ready && (p.id !== 'copilot' || useChoice.getState().copilot))
   return Promise.all(
     ready.map(async ({ id }) => {
       try {
-        return { provider: id, models: await modelsOf(id) }
+        return { provider: id, models: await (id === 'copilot' ? ofCopilot(use) : modelsOf(id)) }
       } catch (e) {
         return { provider: id, models: [], error: errorText(e) }
       }
@@ -75,6 +88,10 @@ export async function listModels(): Promise<{ provider: ProviderId; models: Mode
 const apiKey = 'held-by-the-main-process'
 
 export async function languageModel({ provider, id }: ModelRef): Promise<Exclude<LanguageModel, string>> {
+  if (provider === 'copilot') {
+    const [{ copilotModel }, { converse }] = await Promise.all([import('./copilotModel'), import('./copilot')])
+    return copilotModel(id, converse)
+  }
   const options = { apiKey, baseURL: base(provider), fetch: proxyFetch(provider) }
   switch (provider) {
     case 'anthropic':

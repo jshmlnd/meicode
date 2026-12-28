@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync } from 'node:child_process'
+import { type ChildProcess, execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -7,7 +7,11 @@ import { _electron, test, type ElectronApplication, type Page } from '@playwrigh
 const running: ChildProcess[] = []
 // A failed test must not leave its window on top of the next one.
 test.afterEach(() => {
-  for (const child of running.splice(0)) child.kill()
+  for (const child of running.splice(0)) {
+    if (process.platform !== 'win32') child.kill()
+    // Playwright starts Electron through a shell there. Ending only that leaves every window open until the last test.
+    else if (child.exitCode === null) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'])
+  }
 })
 
 /** A profile that does not look for updates at start, for tests that count what is asked of the network. */

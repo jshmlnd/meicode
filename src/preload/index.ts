@@ -157,6 +157,12 @@ const api: MeicodeApi = {
     onMessage: on('lsp:message'),
     onExit: on('lsp:exit')
   },
+  copilot: {
+    start: call('copilot:start'),
+    send: (message) => ipcRenderer.send('copilot:send', message),
+    onMessage: on('copilot:message'),
+    onExit: on('copilot:exit')
+  },
   format: { with: call('format:with') },
   history: {
     list: call('history:list'),

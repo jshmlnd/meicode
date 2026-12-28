@@ -31,7 +31,7 @@ export default function AgentPanel() {
     <TooltipProvider>
       <div className="column agent">
         <header className="view-actions">
-          <ModelPicker label="Agent model" value={model} onPick={(agent) => useChoice.setState({ agent })} />
+          <ModelPicker label="Agent model" use="agent" value={model} onPick={(agent) => useChoice.setState({ agent })} />
           <Tool label="New chat" className="push" icon={<SquarePen />} onClick={newChat} />
           <Tool label="Checkpoints" icon={<HistoryIcon />} pressed={page === 'history'} onClick={() => show('history')} />
           <Tool label="AI settings" icon={<SlidersHorizontal />} pressed={page === 'settings'} onClick={() => show('settings')} />

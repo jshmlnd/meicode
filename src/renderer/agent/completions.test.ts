@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { around, cleanCompletion, completable } from './completions'
+import { completable } from './completable'
+import { around, cleanCompletion } from './completions'
 
 test('takes the text around the cursor', () => {
   expect(around('abc', 0)).toEqual({ before: '', after: 'abc' })
