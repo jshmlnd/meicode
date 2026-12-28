@@ -1,8 +1,9 @@
 # Release Notes
 
-## Unreleased
+## 0.2.0 Beta 4
 
 - The lines of a workflow show where work goes, and stay clear of the branches and of each other.
+- New icons for branches and for the AI review.
 
 ## 0.2.0 Beta 3
 
