@@ -4,17 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type ElectronApplication, expect as baseExpect, type Page, test } from '@playwright/test'
 import { fakeGitHub, TOKEN } from './fakeGitHub'
-import { launch, tempRepo } from './fixtures'
+import { launch, quietProfile, tempRepo } from './fixtures'
 
 test.setTimeout(90_000)
 const expect = baseExpect.configure({ timeout: 15_000 })
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'pipe', encoding: 'utf8' }).trim()
-function profileDir(settings: object = { 'github.clientId': 'client-1' }): string {
-  const dir = mkdtempSync(join(tmpdir(), 'meicode-profile-'))
-  writeFileSync(join(dir, 'settings.json'), JSON.stringify(settings))
-  return dir
-}
 /** A repo whose origin is o/r on GitHub, but is pushed to a folder. */
 function repoOnGitHub(files: Record<string, string> = { 'a.txt': 'one\n' }) {
   const repo = tempRepo(files)
@@ -30,25 +25,27 @@ async function show(page: Page) {
   await page.getByRole('button', { name: 'GitHub', exact: true }).click()
   await expect(view(page)).toBeVisible()
 }
+/** Instead of the browser. It follows the sign-in at once; other links are only written down. */
 async function watchLinks(app: ElectronApplication) {
   await app.evaluate(({ shell }) => {
-    const opened: string[] = ((globalThis as { opened?: string[] }).opened = [])
-    shell.openExternal = (async (url: string) => void opened.push(url)) as never
+    const opened: string[] = ((globalThis as { opened?: string[] }).opened ??= [])
+    shell.openExternal = (async (url: string) => void (url.includes('/auth/v1/') ? void fetch(url).catch(() => {}) : opened.push(url))) as never
   })
   return () => app.evaluate(() => (globalThis as { opened?: string[] }).opened!)
 }
-async function signIn(page: Page, hub: Awaited<ReturnType<typeof fakeGitHub>>) {
+async function signIn(app: ElectronApplication, page: Page, hub: Awaited<ReturnType<typeof fakeGitHub>>) {
+  await watchLinks(app)
   hub.state.signIn = 'approve'
   await page.evaluate(() => window.meicode.github.signIn())
   await expect.poll(() => page.evaluate(() => window.meicode.github.state().then((s) => s.signedIn))).toBe(true)
 }
 
-test('sign in by code, in every window, kept after a restart, and out again', async () => {
+test('sign in in the browser, for every window, kept after a restart, and out again', async () => {
   const hub = await fakeGitHub()
-  const profile = profileDir()
+  const profile = quietProfile()
   const { repo } = repoOnGitHub()
   let { app, page } = await launch(repo, profile, hub.env)
-  const links = await watchLinks(app)
+  await watchLinks(app)
   await page.waitForTimeout(500)
   expect(hub.requests).toEqual([])
   await show(page)
@@ -57,11 +54,8 @@ test('sign in by code, in every window, kept after a restart, and out again', as
   const second = await opened
   await show(second)
 
-  await view(page).getByRole('button', { name: 'Sign In' }).click()
-  await expect(view(page)).toContainText('ABCD-1234')
-  await view(page).getByRole('button', { name: 'Copy Code and Open GitHub' }).click()
-  expect(await links()).toEqual([`${hub.url}/login/device`])
   hub.state.signIn = 'approve'
+  await view(page).getByRole('button', { name: 'Sign In' }).click()
   for (const p of [page, second]) await expect(view(p).getByRole('button', { name: 'Sign Out' })).toBeVisible()
   await expect(view(page)).toContainText('octo')
   await expect(view(second)).toContainText('The remote origin is not on github.com.')
@@ -89,33 +83,30 @@ test('sign in by code, in every window, kept after a restart, and out again', as
 
 test('a sign-in that does not work says why, and can be tried again', async () => {
   const hub = await fakeGitHub()
-  const profile = profileDir({})
-  const { app, page } = await launch(repoOnGitHub().repo, profile, hub.env)
+  const { app, page } = await launch(repoOnGitHub().repo, quietProfile(), hub.env)
+  await watchLinks(app)
   await show(page)
-  await expect(view(page)).toContainText('github.clientId')
-  await expect(view(page).getByRole('button', { name: 'Sign In' })).toHaveCount(0)
-  await page.evaluate(() => window.meicode.settings.set('github.clientId', 'wrong'))
   const button = view(page).getByRole('button', { name: 'Sign In' })
-  await button.click()
-  await expect(view(page)).toContainText('GitHub does not know this Client ID.')
-  await page.evaluate(() => window.meicode.settings.set('github.clientId', 'client-1'))
-  for (const [answer, says] of [['access_denied', 'Sign-in was cancelled on GitHub.'], ['expired_token', 'The code expired. Sign in again.']] as const) {
+  for (const [answer, says] of [['access_denied', 'Sign-in was cancelled on GitHub.'], ['server_error', 'The sign-in failed. It broke.']] as const) {
     hub.state.signIn = answer
     await button.click()
     await expect(view(page)).toContainText(says)
   }
   hub.state.signIn = 'pending'
   await button.click()
-  await expect(view(page)).toContainText('ABCD-1234')
+  await expect(view(page)).toContainText('Continue in your browser')
   await view(page).getByRole('button', { name: 'Cancel' }).click()
   await expect(button).toBeVisible()
+  // Allowing it after that comes too late.
   hub.state.signIn = 'approve'
-  await page.waitForTimeout(800)
+  await fetch(hub.url + hub.requests.findLast((r) => r.path.startsWith('/auth/v1/authorize'))!.path).catch(() => {})
   expect(await page.evaluate(() => window.meicode.github.state().then((s) => s.signedIn))).toBe(false)
-  hub.close()
+  await expect(view(page).getByRole('alert')).toHaveCount(0)
+  hub.answers['/auth/v1/token'] = (res) => res.writeHead(503).end()
   await button.click()
-  await expect(view(page)).toContainText('Could not reach GitHub.')
+  await expect(view(page)).toContainText('The sign-in failed. Supabase answered with error 503.')
   await app.close()
+  hub.close()
 })
 
 test('pull requests, issues and runs, and what happens when GitHub does not answer', async () => {
@@ -132,9 +123,9 @@ test('pull requests, issues and runs, and what happens when GitHub does not answ
   })
   const { repo } = repoOnGitHub()
   git(repo, 'switch', '-q', '-c', 'feat')
-  const { app, page } = await launch(repo, profileDir(), hub.env)
+  const { app, page } = await launch(repo, quietProfile(), hub.env)
   const links = await watchLinks(app)
-  await signIn(page, hub)
+  await signIn(app, page, hub)
   await show(page)
   const list = (name: string) => view(page).getByRole('region', { name })
   await expect(list('Pull Requests').getByRole('button')).toHaveText([/Mine.*Draft/, /First/])
@@ -170,13 +161,13 @@ test('pull requests, issues and runs, and what happens when GitHub does not answ
 
 test('without a folder, a repo or GitHub it says so', async () => {
   const hub = await fakeGitHub()
-  const profile = profileDir()
+  const profile = quietProfile()
   const folder = mkdtempSync(join(tmpdir(), 'meicode-plain-'))
   const elsewhere = tempRepo({ 'a.txt': 'x' })
   git(elsewhere, 'remote', 'add', 'origin', 'https://gitlab.com/o/r.git')
   for (const where of [undefined, folder, elsewhere]) {
     const { app, page } = await launch(where, profile, hub.env)
-    await signIn(page, hub)
+    await signIn(app, page, hub)
     await show(page)
     await expect(view(page)).toContainText('The remote origin is not on github.com.')
     await app.close()
@@ -218,9 +209,9 @@ test('create a pull request of a branch that is not pushed yet, and find it agai
   const { repo, bare } = repoOnGitHub()
   git(repo, 'switch', '-q', '-c', 'feat')
   commit(repo, 'b.txt', 'Add b')
-  const { app, page } = await launch(repo, profileDir(), hub.env)
+  const { app, page } = await launch(repo, quietProfile(), hub.env)
   const links = await watchLinks(app)
-  await signIn(page, hub)
+  await signIn(app, page, hub)
   await show(page)
   await view(page).getByRole('button', { name: 'Create Pull Request…' }).click()
   const title = view(page).getByRole('textbox', { name: 'Title' })
@@ -251,8 +242,8 @@ test('a pull request that cannot be created says why and leaves nothing half don
   const hub = await fakeGitHub()
   const { repo, bare } = repoOnGitHub()
   git(repo, 'switch', '-q', '-c', 'feat')
-  const { app, page } = await launch(repo, profileDir(), hub.env)
-  await signIn(page, hub)
+  const { app, page } = await launch(repo, quietProfile(), hub.env)
+  await signIn(app, page, hub)
   await show(page)
   await page.evaluate(() => window.meicode.git.status())
   const create = (p: object) => page.evaluate((p) => window.meicode.github.createPull({ title: 'T', body: '', base: 'main', draft: false, ...p }), p)
@@ -286,9 +277,9 @@ test('Finish opens a pull request, after the steps', async () => {
   git(repo, 'switch', '-q', '-c', 'feature/x')
   commit(repo, 'b.txt', 'One')
   commit(repo, 'c.txt', 'Two')
-  const { app, page } = await launch(repo, profileDir(), hub.env)
+  const { app, page } = await launch(repo, quietProfile(), hub.env)
   const links = await watchLinks(app)
-  await signIn(page, hub)
+  await signIn(app, page, hub)
   const asked = await answers(app, 0, 0, 0)
   const finish = () => page.evaluate(() => window.meicode.workflow.finish('main'))
   expect(await finish()).toMatchObject({ ok: true, url: `${hub.url}/o/r/pull/100` })
@@ -317,8 +308,8 @@ test('Finish stops before the push when a step fails or the branch changes, and 
   const { repo, bare } = repoOnGitHub({ '.meicode/workflow.json': JSON.stringify(FLOW([{ on: 'merge', into: 'main', run: 'exit 3', required: true }])) })
   git(repo, 'switch', '-q', '-c', 'feature/x')
   commit(repo, 'b.txt', 'One')
-  const { app, page } = await launch(repo, profileDir(), hub.env)
-  await signIn(page, hub)
+  const { app, page } = await launch(repo, quietProfile(), hub.env)
+  await signIn(app, page, hub)
   const finish = () => page.evaluate(() => window.meicode.workflow.finish('main'))
   await answers(app, 0, 0)
   expect(await finish()).toMatchObject({ ok: false, output: expect.stringContaining('Required step failed: exit 3') })
@@ -349,8 +340,8 @@ test('clone from the list and by typing, and open it here or in a new window', a
   const { bare } = repoOnGitHub({ 'hello.txt': 'hi\n' })
   const config = join(mkdtempSync(join(tmpdir(), 'meicode-config-')), 'gitconfig')
   writeFileSync(config, `[url "${bare.replaceAll('\\', '/')}"]\n\tinsteadOf = https://github.com/o/r.git\n\tinsteadOf = https://example.test/x/other.git\n`)
-  const { app, page } = await launch(undefined, profileDir(), { ...hub.env, GIT_CONFIG_GLOBAL: config })
-  await signIn(page, hub)
+  const { app, page } = await launch(undefined, quietProfile(), { ...hub.env, GIT_CONFIG_GLOBAL: config })
+  await signIn(app, page, hub)
   const parent = mkdtempSync(join(tmpdir(), 'meicode-clones-'))
   const folder = (path: string | null) =>
     app.evaluate(({ dialog }, path) => void (dialog.showOpenDialog = (async () => ({ canceled: !path, filePaths: path ? [path] : [] })) as never), path)
@@ -390,8 +381,8 @@ test('a push step that switches the branch publishes nothing', async () => {
   git(repo, 'branch', 'private')
   git(repo, 'switch', '-q', '-c', 'feature/x')
   commit(repo, 'b.txt', 'One')
-  const { app, page } = await launch(repo, profileDir(), hub.env)
-  await signIn(page, hub)
+  const { app, page } = await launch(repo, quietProfile(), hub.env)
+  await signIn(app, page, hub)
   const says = { ok: false, output: expect.stringContaining('You switched to private meanwhile') }
   await answers(app, 0, 0, 0)
   expect(await page.evaluate(() => window.meicode.github.createPull({ title: 'T', body: '', base: 'main', draft: false }))).toMatchObject(says)
@@ -410,8 +401,8 @@ test('a branch that follows its base is not pushed onto it', async () => {
   git(repo, 'config', 'push.default', 'upstream')
   commit(repo, 'b.txt', 'One')
   const main = remote(bare, 'main')
-  const { app, page } = await launch(repo, profileDir(), hub.env)
-  await signIn(page, hub)
+  const { app, page } = await launch(repo, quietProfile(), hub.env)
+  await signIn(app, page, hub)
   const create = () => page.evaluate(() => window.meicode.github.createPull({ title: 'T', body: '', base: 'main', draft: false }))
   expect(await create()).toMatchObject({ ok: false, output: 'feat follows main, so a push would go there. Run "Git: Publish Branch" first.' })
   git(repo, 'branch', '-q', '--set-upstream-to', 'main')

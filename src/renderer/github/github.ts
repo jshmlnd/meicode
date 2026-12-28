@@ -7,7 +7,8 @@ type State = Awaited<ReturnType<MeicodeApi['github']['state']>>
 type Overview = Awaited<ReturnType<MeicodeApi['github']['overview']>>
 
 interface GitHubState extends State {
-  signing: { code: string; url: string } | null
+  /** Waiting for the browser. */
+  signing: boolean
   overview: Overview | null
   error: string | null
   busy: boolean
@@ -15,7 +16,7 @@ interface GitHubState extends State {
 }
 
 export const useGitHub = create<GitHubState>()(() => ({
-  signedIn: false, repo: null, configured: false, signing: null, overview: null, error: null, busy: false, cloning: false
+  signedIn: false, repo: null, signing: false, overview: null, error: null, busy: false, cloning: false
 }))
 const { setState: set, getState: get } = useGitHub
 
@@ -41,17 +42,17 @@ export async function refreshGitHub(keepError = false): Promise<void> {
 }
 
 export async function signIn(): Promise<void> {
-  set({ error: null })
+  set({ error: null, signing: true })
   try {
-    set({ signing: await window.meicode.github.signIn() })
+    await window.meicode.github.signIn()
   } catch (e) {
-    set({ error: errorText(e) })
+    set({ error: errorText(e), signing: false })
   }
 }
 
 export function cancelSignIn(): void {
   window.meicode.github.cancelSignIn()
-  set({ signing: null })
+  set({ signing: false })
 }
 
 export function connectGitHub(): () => void {
@@ -60,14 +61,12 @@ export function connectGitHub(): () => void {
   }
   const stops = [
     window.meicode.github.onChange((error) => {
-      set({ signing: null, ...(error === null ? {} : { error }) })
+      set({ signing: false, ...(error === null ? {} : { error }) })
       // What signed out says why, and so does a sign-in that failed.
       void refreshGitHub(true)
     }),
     useStore.subscribe((s, before) => {
-      const opened = s.sideView === 'github' && before.sideView !== 'github'
-      const id = s.settings?.['github.clientId'] !== before.settings?.['github.clientId']
-      if (opened || (id && s.sideView === 'github')) refreshShown()
+      if (s.sideView === 'github' && before.sideView !== 'github') refreshShown()
     })
   ]
   window.addEventListener('focus', refreshShown)

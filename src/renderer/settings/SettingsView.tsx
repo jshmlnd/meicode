@@ -37,8 +37,7 @@ const FIELDS: Partial<Record<SettingsSection, Setting[]>> = {
     { type: 'number', name: 'editor.fontSize', label: 'Font size', min: 1, max: 100, unit: 'px' },
     { type: 'number', name: 'editor.tabSize', label: 'Tab size', min: 1, max: 16 },
     { type: 'text', name: 'terminal.shell', label: 'Terminal shell', description: 'A program such as cmd.exe, or its full path. New terminals use it.', placeholder: 'PowerShell' },
-    { type: 'text', name: 'ai.ollama.url', label: 'Ollama address' },
-    { type: 'text', name: 'github.clientId', label: 'GitHub Client ID', description: 'Of your own OAuth App on GitHub, with Device Flow on. It is needed to sign in to GitHub, and is not a secret.' }
+    { type: 'text', name: 'ai.ollama.url', label: 'Ollama address' }
   ],
   layout: [
     {
@@ -51,11 +50,11 @@ const FIELDS: Partial<Record<SettingsSection, Setting[]>> = {
 
 /** The panel knows no empty values, and shows word wrap as a switch. */
 const shown = (settings: Settings) =>
-  ({ ...settings, 'editor.wordWrap': settings['editor.wordWrap'] === 'on', 'terminal.shell': settings['terminal.shell'] ?? '', 'github.clientId': settings['github.clientId'] ?? '' }) as unknown as Record<string, SettingValue>
+  ({ ...settings, 'editor.wordWrap': settings['editor.wordWrap'] === 'on', 'terminal.shell': settings['terminal.shell'] ?? '' }) as unknown as Record<string, SettingValue>
 
 function change(name: string, value: SettingValue): Promise<void> {
   if (name === 'editor.wordWrap') return setSetting(name, value ? 'on' : 'off')
-  if (name === 'terminal.shell' || name === 'github.clientId') return setSetting(name, String(value).trim() || null)
+  if (name === 'terminal.shell') return setSetting(name, String(value).trim() || null)
   return setSetting(name as keyof Settings, value as never)
 }
 

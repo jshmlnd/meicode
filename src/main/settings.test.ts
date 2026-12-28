@@ -25,8 +25,7 @@ test('missing file gives the defaults', () => {
     'explorer.iconTheme': null,
     keybindings: {},
     snippets: {},
-    'editor.formatOnSave': false,
-    'github.clientId': null
+    'editor.formatOnSave': false
   })
 })
 
@@ -52,8 +51,7 @@ test.each([
   '{"keybindings": {"a": 5}}',
   '{"keybindings": []}',
   '{"snippets": {"a": {"prefix": "x"}}}',
-  '{"editor.formatOnSave": 1}',
-  '{"github.clientId": 5}'
+  '{"editor.formatOnSave": 1}'
 ])('wrongly typed %s falls back to the default', (text) => {
   expect(loadSettings(file(text))).toEqual(DEFAULT_SETTINGS)
 })

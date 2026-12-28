@@ -1,8 +1,9 @@
+import { createHash } from 'node:crypto'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { provider } from '../shared/ai'
 import { gitHubRepo, runState } from '../shared/github'
 import { originId } from './git'
-import { GitHub } from './github'
+import { browserSignIn, GitHub } from './github'
 
 const API = 'https://api.test'
 const WEB = 'https://web.test'
@@ -25,10 +26,6 @@ function setup(pages: Record<string, Page | Page[]> = {}, ms?: number) {
   return { gh: new GitHub({ fetch: fetch as never, token: () => token, forget, api: API, web: WEB, ms }), asked, forget, setToken: (t: string) => (token = t) }
 }
 
-const DEVICE = { device_code: 'dev', user_code: 'ABCD-1234', verification_uri: `${WEB}/login/device`, expires_in: 900, interval: 5 }
-const device = { device: 'dev', code: 'ABCD-1234', url: `${WEB}/login/device`, interval: 5, expires: 900 }
-const POLL = '/login/oauth/access_token'
-
 beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())
 
@@ -45,77 +42,60 @@ test('which repository an origin is', () => {
   expect(gitHubRepo(null)).toBeNull()
 })
 
-test('starting a sign-in', async () => {
-  const { gh, asked } = setup({ '/login/device/code': () => json(DEVICE) })
-  expect(await gh.startDevice('Iv1.abc')).toEqual(device)
-  expect(asked).toHaveLength(1)
-  expect(asked[0]).toMatchObject({ method: 'POST', url: `${WEB}/login/device/code`, body: 'client_id=Iv1.abc&scope=repo', redirect: 'error', credentials: 'omit' })
-  expect(asked[0]!.headers.get('accept')).toBe('application/json')
-  expect(asked[0]!.headers.get('authorization')).toBeNull()
-})
-
-test('a sign-in that cannot start says why', async () => {
-  const start = (page: Page, id = 'x') => expect(setup({ '/login/device/code': page }).gh.startDevice(id)).rejects
-  await start(() => json({}), '').toThrow('Put the Client ID of your GitHub OAuth App in settings.json ("github.clientId").')
-  await start(() => json({ error: 'device_flow_disabled' })).toThrow("Turn on Device Flow in your OAuth App's settings.")
-  await start(() => json({ error: 'incorrect_client_credentials' })).toThrow('GitHub does not know this Client ID.')
-  await start(() => json({ error: 'Not Found' }, 404)).toThrow('GitHub does not know this Client ID.')
-  await start(() => new Response('<html>')).toThrow('GitHub gave an answer that cannot be used.')
-  for (const bad of [{ user_code: '<b>' }, { user_code: 5 }, { verification_uri: 'https://evil.test/login/device' }, { verification_uri: `${WEB}.evil/x` }, { device_code: null }]) {
-    await start(() => json({ ...DEVICE, ...bad })).toThrow('GitHub gave an answer that cannot be used.')
+/** Supabase and the browser: `answer` is what the page sends back, `token` what the code is worth. */
+function signing(answer: Record<string, string> | null, token: Page = () => json({ access_token: 'session', provider_token: TOKEN }), ms?: number) {
+  vi.useRealTimers()
+  const cancel = new AbortController()
+  const asked: { url: string; init: RequestInit }[] = []
+  let opened: URL | undefined
+  const o = {
+    url: 'https://supabase.test', key: 'public', ms,
+    fetch: (async (url: string, init: RequestInit) => (asked.push({ url, init }), token())) as never,
+    open: async (url: string) => {
+      opened = new URL(url)
+      if (answer) await fetch(`${opened.searchParams.get('redirect_to')}?${new URLSearchParams(answer)}`)
+    }
   }
-  await start(() => Promise.reject(new Error('net::ERR_INTERNET_DISCONNECTED'))).toThrow('Could not reach GitHub. net::ERR_INTERNET_DISCONNECTED')
-})
-
-async function poll(pages: Page[], signal = new AbortController().signal) {
-  const s = setup({ [POLL]: pages })
-  let outcome: string | Error | undefined
-  s.gh.waitForToken('Iv1.abc', device, signal).then((t) => (outcome = t), (e: Error) => (outcome = e))
-  return { ...s, after: async (seconds: number) => (await vi.advanceTimersByTimeAsync(seconds * 1000), outcome), polls: () => s.asked.length }
+  const result = browserSignIn(o, cancel.signal)
+  result.catch(() => {})
+  return { result, cancel, asked, opened: () => opened!, back: () => opened!.searchParams.get('redirect_to')! }
 }
-const pending: Page = () => json({ error: 'authorization_pending' })
 
-test('waiting for the owner', async () => {
-  const p = await poll([pending, () => json({ error: 'slow_down' }), pending, () => json({ access_token: TOKEN, token_type: 'bearer', scope: 'repo' })])
-  expect(await p.after(4)).toBeUndefined()
-  expect(p.polls()).toBe(0)
-  await p.after(1)
-  await p.after(5)
-  expect(p.polls()).toBe(2)
-  await p.after(9)
-  expect(p.polls()).toBe(2)
-  await p.after(1)
-  expect(p.polls()).toBe(3)
-  expect(await p.after(10)).toBe(TOKEN)
-  expect(p.asked[0]).toMatchObject({ method: 'POST', url: WEB + POLL, redirect: 'error' })
-  expect(Object.fromEntries(new URLSearchParams(p.asked[0]!.body))).toEqual({ client_id: 'Iv1.abc', device_code: 'dev', grant_type: 'urn:ietf:params:oauth:grant-type:device_code' })
+test('signing in through the browser', async () => {
+  const { result, asked, opened, back } = signing({ code: 'c1' })
+  expect(await result).toBe(TOKEN)
+  expect(opened().href).toMatch(/^https:\/\/supabase\.test\/auth\/v1\/authorize\?/)
+  expect(Object.fromEntries(opened().searchParams)).toMatchObject({ provider: 'github', scopes: 'repo', code_challenge_method: 's256' })
+  expect(back()).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/callback\/[0-9a-f]{32}$/)
+  expect(asked).toHaveLength(1)
+  expect(asked[0]).toMatchObject({ url: 'https://supabase.test/auth/v1/token?grant_type=pkce', init: { method: 'POST', redirect: 'error', headers: { apikey: 'public' } } })
+  const { auth_code, code_verifier } = JSON.parse(String(asked[0]!.init.body)) as Record<string, string>
+  expect(auth_code).toBe('c1')
+  expect(createHash('sha256').update(code_verifier!).digest('base64url')).toBe(opened().searchParams.get('code_challenge'))
+  await expect(fetch(back())).rejects.toThrow()
 })
 
 test('a sign-in that ends without a token says why', async () => {
-  const end = async (page: Page) => (await (await poll([page])).after(5)) as Error
-  expect((await end(() => json({ error: 'expired_token' }))).message).toBe('The code expired. Sign in again.')
-  expect((await end(() => json({ error: 'token_expired' }))).message).toBe('The code expired. Sign in again.')
-  expect((await end(() => json({ error: 'incorrect_device_code' }))).message).toBe('The code expired. Sign in again.')
-  expect((await end(() => json({ error: 'access_denied' }))).message).toBe('Sign-in was cancelled on GitHub.')
-  expect((await end(() => json({ error: 'something_new', error_description: 'Nope.' }))).message).toBe('GitHub refused the sign-in: Nope.')
-  for (const token of ['a b', 'a\nb', '', 5, 'x'.repeat(600)]) expect((await end(() => json({ access_token: token }))).message).toBe('GitHub gave an answer that cannot be used.')
+  const says = (...of: Parameters<typeof signing>) => expect(signing(...of).result).rejects
+  await says({ error: 'access_denied' }).toThrow('Sign-in was cancelled on GitHub.')
+  await says({ error: 'server_error', error_description: 'Nope.' }).toThrow('The sign-in failed. Nope.')
+  await says({}).toThrow('The sign-in failed.')
+  await says({ code: 'x' }, () => json({ msg: 'invalid flow state' }, 404)).toThrow('The sign-in failed. invalid flow state')
+  await says({ code: 'x' }, () => new Response('<html>', { status: 500 })).toThrow('The sign-in failed. Supabase answered with error 500.')
+  await says({ code: 'x' }, () => Promise.reject(new Error('net::ERR'))).toThrow('Could not reach Supabase. net::ERR')
+  for (const token of ['a b', 'a\nb', '', 5, undefined, 'x'.repeat(600)]) await says({ code: 'x' }, () => json({ provider_token: token })).toThrow('Supabase gave an answer that cannot be used.')
+  await says(null, undefined, 50).toThrow('The sign-in took too long. Try again.')
 })
 
-test('no connection for a moment does not end it; the end of the code does', async () => {
-  const p = await poll([() => Promise.reject(new Error('net::ERR')), () => new Response('', { status: 502 }), pending])
-  expect(await p.after(30)).toBeUndefined()
-  expect(((await p.after(900)) as Error).message).toBe('The code expired. Sign in again.')
-})
-
-test('cancelling ends it at once', async () => {
-  const c = new AbortController()
-  const p = await poll([pending], c.signal)
-  await p.after(7)
-  c.abort()
-  expect(((await p.after(0)) as Error).message).toBe('Sign-in was cancelled.')
-  const before = p.polls()
-  await p.after(60)
-  expect(p.polls()).toBe(before)
+test('nobody else can answer, and cancelling stops listening', async () => {
+  const s = signing(null)
+  await vi.waitFor(() => expect(s.opened()).toBeDefined())
+  const { origin } = new URL(s.back())
+  for (const path of ['/', '/callback', '/callback/0?code=evil', '//?code=evil']) expect((await fetch(origin + path)).status, path).toBe(404)
+  s.cancel.abort()
+  await expect(s.result).rejects.toThrow('Sign-in was cancelled.')
+  await expect(fetch(s.back())).rejects.toThrow()
+  expect(s.asked).toEqual([])
 })
 
 const PULL = { number: 3, title: 'Fix it', user: { login: 'me' }, head: { ref: 'feat' }, base: { ref: 'main' }, draft: true, html_url: `${WEB}/o/r/pull/3` }

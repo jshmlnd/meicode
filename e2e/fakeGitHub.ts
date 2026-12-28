@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { createServer, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
@@ -12,17 +13,17 @@ export interface FakeState {
   repos: { full_name: string; private: boolean; description: string | null }[]
   /** Branches GitHub knows. */
   branches: string[]
-  /** What the owner answers on the sign-in page. */
-  signIn: 'pending' | 'approve' | 'access_denied' | 'expired_token'
-  clientIds: string[]
+  /** What the owner does on the sign-in page. */
+  signIn: 'pending' | 'approve' | 'access_denied' | 'server_error'
 }
 
-/** Speaks like github.com and its API for one repository, o/r. `answers` replaces what a path gives. */
+/** Speaks like github.com and its API for one repository, o/r, and like Supabase for the sign-in. `answers` replaces what a path gives. */
 export async function fakeGitHub(given: Partial<FakeState> = {}) {
-  const state: FakeState = { pulls: [], issues: [], runs: [], repos: [], branches: ['main'], signIn: 'pending', clientIds: ['client-1'], ...given }
+  const state: FakeState = { pulls: [], issues: [], runs: [], repos: [], branches: ['main'], signIn: 'pending', ...given }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const requests: { method: string; path: string; auth: string | undefined; body: any }[] = []
   const answers: Record<string, (res: ServerResponse) => void> = {}
+  let challenge: string | null = null
   const server = createServer((req, res) => {
     let text = ''
     req.on('data', (d: Buffer) => (text += d.toString()))
@@ -39,13 +40,15 @@ export async function fakeGitHub(given: Partial<FakeState> = {}) {
         number: p.number, title: p.title, draft: !!p.draft, user: { login: p.author ?? 'me' },
         head: { ref: p.head }, base: { ref: p.base }, html_url: p.url ?? `${base}/o/r/pull/${p.number}`
       })
-      if (pathname === '/login/device/code') {
-        if (!state.clientIds.includes(body.client_id)) return json({ error: 'Not Found' }, 404)
-        return json({ device_code: 'dev', user_code: 'ABCD-1234', verification_uri: `${base}/login/device`, expires_in: 900, interval: 0.2 })
+      if (pathname === '/auth/v1/authorize') {
+        challenge = searchParams.get('code_challenge')
+        if (state.signIn === 'pending') return void res.end('Allow?')
+        const says: Record<string, string> = state.signIn === 'approve' ? { code: 'c1' } : { error: state.signIn, error_description: 'It broke.' }
+        return void res.writeHead(302, { location: `${searchParams.get('redirect_to')}?${new URLSearchParams(says)}` }).end()
       }
-      if (pathname === '/login/oauth/access_token') {
-        if (state.signIn === 'approve') return json({ access_token: TOKEN, token_type: 'bearer', scope: 'repo' })
-        return json({ error: state.signIn === 'pending' ? 'authorization_pending' : state.signIn })
+      if (pathname === '/auth/v1/token') {
+        const right = body.auth_code === 'c1' && createHash('sha256').update(body.code_verifier).digest('base64url') === challenge
+        return right ? json({ access_token: 'session', provider_token: TOKEN }) : json({ msg: 'invalid flow state' }, 404)
       }
       if (req.headers.authorization !== `Bearer ${TOKEN}`) return json({ message: 'Bad credentials' }, 401)
       if (pathname === '/user') return json({ login: 'octo' })

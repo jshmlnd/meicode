@@ -6,7 +6,6 @@ import { List } from '@/components/list'
 import { Scrollbar } from '@/components/scrollbar'
 import { Tooltip } from '@/components/tooltip'
 import type { Run } from '../../shared/github'
-import { openSettings } from '../settings/open'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
 import { CreatePull } from './CreatePull'
@@ -18,7 +17,7 @@ const browse = (url: string) => void window.open(url)
 const STATES: Record<Run['state'], string> = { running: 'Running', ok: 'Passed', failed: 'Failed', other: 'Ended' }
 
 export function GitHubView() {
-  const { signedIn, repo, configured, signing, overview, error, busy } = useGitHub()
+  const { signedIn, repo, signing, overview, error, busy } = useGitHub()
   const branch = useStore((s) => s.git?.branch)
   const [creating, setCreating] = useState(false)
   const [closed, setClosed] = useState<string[]>([])
@@ -31,7 +30,7 @@ export function GitHubView() {
     return (
       <Scrollbar autoHide label="GitHub" className="fill">
         {problem}
-        {signing ? <Code {...signing} /> : configured ? <SignIn /> : <Setup />}
+        {signing ? <Waiting /> : <SignIn />}
       </Scrollbar>
     )
   }
@@ -115,28 +114,6 @@ function Row({ url, title, children }: { url: string; title: string; children: R
   )
 }
 
-function Setup() {
-  return (
-    <EmptyState
-      variant="stack"
-      size="sm"
-      color="var(--bg-active)"
-      icon={<Icon name="github" />}
-      title="Connect to GitHub"
-      description={
-        <>
-          Register an OAuth App on GitHub (Settings, Developer settings, OAuth Apps) with Device Flow on, and put its Client ID in the setting{' '}
-          <code>github.clientId</code>. It is not a secret.
-        </>
-      }
-    >
-      <Button size="sm" onClick={() => openSettings('preferences')}>
-        Open Settings
-      </Button>
-    </EmptyState>
-  )
-}
-
 function SignIn() {
   return (
     <EmptyState
@@ -145,7 +122,7 @@ function SignIn() {
       color="var(--bg-active)"
       icon={<Icon name="github" />}
       title="Sign in to GitHub"
-      description="See pull requests, issues and Actions runs, and open pull requests. Meicode asks for access to your repositories."
+      description="See pull requests, issues and Actions runs, and open pull requests. Meicode asks for access to your repositories. The sign-in goes through Supabase, which keeps your GitHub name, picture and email."
     >
       <Button size="sm" onClick={() => void signIn()}>
         Sign In
@@ -154,25 +131,16 @@ function SignIn() {
   )
 }
 
-function Code({ code, url }: { code: string; url: string }) {
+function Waiting() {
   return (
     <EmptyState
       variant="stack"
       size="sm"
       color="var(--bg-active)"
       icon={<Icon name="github" />}
-      title="Enter this code on GitHub"
-      description={<output className="my-1 block font-mono text-2xl tracking-widest text-foreground select-text">{code}</output>}
+      title="Continue in your browser"
+      description="Allow Meicode on the page that opened there, then come back."
     >
-      <Button
-        size="sm"
-        onClick={() => {
-          void navigator.clipboard.writeText(code).catch(() => {})
-          browse(url)
-        }}
-      >
-        Copy Code and Open GitHub
-      </Button>
       <Button size="sm" variant="ghost" onClick={cancelSignIn}>
         Cancel
       </Button>

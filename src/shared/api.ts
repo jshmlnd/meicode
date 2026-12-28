@@ -31,7 +31,6 @@ export interface Settings {
   'explorer.iconTheme': string | null
   keybindings: Record<string, string | null>  // by command id; null = no shortcut
   snippets: Record<string, Snippet>           // by name
-  'github.clientId': string | null // of the owner's OAuth App; not a secret
 }
 export interface Snippet { prefix: string; body: string; language?: string } // language: missing = all
 export interface SearchOptions { regex: boolean; caseSensitive: boolean }
@@ -245,8 +244,8 @@ export interface MeicodeApi {
     onChange(cb: () => void): Unsubscribe
   }
   github: {
-    state(): Promise<{ signedIn: boolean; repo: RepoName | null; configured: boolean }> // nothing ever returns the token
-    signIn(): Promise<{ code: string; url: string }>; cancelSignIn(): void; signOut(): Promise<void>
+    state(): Promise<{ signedIn: boolean; repo: RepoName | null }> // nothing ever returns the token
+    signIn(): Promise<void>; cancelSignIn(): void; signOut(): Promise<void> // goes on in the browser; onChange says how it ended
     onChange(cb: (error: string | null) => void): Unsubscribe // signed in or out, or why a sign-in of this window failed
     overview(): Promise<{ login: string; pulls: Pull[]; issues: Issue[]; runs: Run[] }>
     repos(): Promise<RepoRef[]>

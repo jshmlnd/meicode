@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Meicode has no account, no telemetry and no advertising. Its makers receive nothing from it.
+Meicode has no telemetry and no advertising. It works without an account. Its makers receive nothing from it, unless you sign in to GitHub.
 
 ## What stays on this computer
 
@@ -16,7 +16,8 @@ AI chats are not saved. They are gone when the window closes.
 - **Updates:** Meicode asks GitHub for the newest release when it opens, and when you choose **Check for Updates**. GitHub sees your IP address and Meicode's version. To stop the check at start, turn off **Check at start** in **Settings > Updates**.
 - **Extensions:** what you search for goes to open-vsx.org, which also sees your IP address and what you install. Nothing is sent until you search.
 - **Debuggers:** installing one downloads it from GitHub (JavaScript and TypeScript) or PyPI (Python), after you agree.
-- **GitHub**, once you sign in: Meicode asks GitHub for the pull requests, issues and Actions runs of the open repository, and sends the pull requests you create.
+- **Signing in to GitHub** goes through Meicode's project on Supabase. It keeps your GitHub name, picture, email address and when you signed in, and Meicode's makers can see that. GitHub's key to your repositories passes through it to your computer. Signing out does not remove what it keeps. To have it removed, [open an issue](https://github.com/jshmlnd/meicode/issues/new).
+- **GitHub**, once you are signed in: Meicode asks GitHub for the pull requests, issues and Actions runs of the open repository, and sends the pull requests you create.
 - **Git:** pull, push and clone talk to your repository's server.
 - **Dev containers**, when you start one: Docker and the Dev Containers CLI download what the folder's `devcontainer.json` asks for.
 - **Terminals, tasks, workflow steps and debugging** run programs, which may use the network themselves.

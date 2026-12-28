@@ -1,7 +1,10 @@
-import { ipcMain, net, safeStorage } from 'electron'
+import { createHash, randomBytes } from 'node:crypto'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { ipcMain, net, safeStorage, shell } from 'electron'
 import { gitHubRepo, isRepo, type Issue, type Pull, type RepoName, type RepoRef, type Run, runState } from '../shared/github'
 import { type Answer, request } from './request'
-import { currentSettings, gitOf, handle } from './ipc'
+import { gitOf, handle } from './ipc'
 import { store } from './notes'
 import { allWindows, contextFor, send, type WindowContext } from './windows'
 
@@ -9,23 +12,9 @@ const MAX = 10_000_000
 const MAX_TEXT = 300
 const UNUSABLE = 'GitHub gave an answer that cannot be used.'
 const SIGNED_OUT = 'GitHub signed you out. Sign in again.'
-const EXPIRED = 'The code expired. Sign in again.'
-
-const REFUSED: Record<string, string> = {
-  device_flow_disabled: "Turn on Device Flow in your OAuth App's settings.",
-  incorrect_client_credentials: 'GitHub does not know this Client ID.',
-  expired_token: EXPIRED,
-  token_expired: EXPIRED,
-  incorrect_device_code: EXPIRED,
-  access_denied: 'Sign-in was cancelled on GitHub.'
-}
-
-interface Device { device: string; code: string; url: string; interval: number; expires: number }
-
 type Json = Record<string, unknown>
 const object = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {})
 const text = (v: unknown): string => (typeof v === 'string' ? v.slice(0, MAX_TEXT) : '')
-const positive = (v: unknown, otherwise: number) => (typeof v === 'number' && v > 0 ? v : otherwise)
 
 function parse({ bytes }: Answer): unknown {
   try {
@@ -35,19 +24,59 @@ function parse({ bytes }: Answer): unknown {
   }
 }
 
-function sleep(seconds: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const cancelled = () => {
-      clearTimeout(timer)
-      reject(new Error('Sign-in was cancelled.'))
+const PAGE = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Meicode</title>
+<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0a0a0a;color:#eee;font:16px system-ui">
+<p>You can close this tab and go back to Meicode.</p>`
+
+/**
+ * Signs in to GitHub in the browser, through Supabase, and gives GitHub's token. Supabase answers to an address on this
+ * computer that only this sign-in knows. Its own session is not kept: nothing here uses it.
+ */
+export async function browserSignIn(
+  o: { fetch: typeof fetch; url: string; key: string; open(url: string): unknown; ms?: number },
+  cancel: AbortSignal
+): Promise<string> {
+  const late = AbortSignal.timeout(o.ms ?? 600_000)
+  const signal = AbortSignal.any([cancel, late])
+  const verifier = randomBytes(32).toString('base64url')
+  const path = `/callback/${randomBytes(16).toString('hex')}`
+  const server = createServer()
+  try {
+    await new Promise<void>((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
+    const back = `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`
+    const answered = new Promise<string>((resolve, reject) => {
+      const ended = () => reject(new Error(late.aborted ? 'The sign-in took too long. Try again.' : 'Sign-in was cancelled.'))
+      if (signal.aborted) ended()
+      signal.addEventListener('abort', ended, { once: true })
+      server.on('request', (req, res) => {
+        const url = URL.parse(req.url ?? '', back)
+        if (url?.pathname !== path) return void res.writeHead(404).end()
+        res.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store', connection: 'close' }).end(PAGE)
+        const [code, error] = [url.searchParams.get('code'), url.searchParams.get('error')]
+        if (code) resolve(code)
+        else if (error === 'access_denied') reject(new Error('Sign-in was cancelled on GitHub.'))
+        else reject(new Error(`The sign-in failed. ${text(url.searchParams.get('error_description')) || text(error)}`.trim()))
+      })
+    })
+    answered.catch(() => {}) // It may end while the browser is still opening.
+    const ask = new URLSearchParams({
+      provider: 'github', scopes: 'repo', redirect_to: back,
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 's256'
+    })
+    await o.open(`${o.url}/auth/v1/authorize?${ask}`)
+    const init = {
+      method: 'POST', headers: { apikey: o.key, 'content-type': 'application/json' }, redirect: 'error' as const, signal,
+      body: JSON.stringify({ auth_code: await answered, code_verifier: verifier })
     }
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', cancelled)
-      resolve()
-    }, seconds * 1000)
-    if (signal.aborted) cancelled()
-    else signal.addEventListener('abort', cancelled, { once: true })
-  })
+    const answer = await request(o.fetch, 'Supabase', `${o.url}/auth/v1/token?grant_type=pkce`, init, MAX, 30_000)
+    const said = object(parse(answer))
+    if (answer.status >= 400) throw new Error(`The sign-in failed. ${text(said['msg']) || `Supabase answered with error ${answer.status}.`}`)
+    const token = said['provider_token']
+    if (typeof token !== 'string' || !/^[\x21-\x7e]{1,500}$/.test(token)) throw new Error('Supabase gave an answer that cannot be used.')
+    return token
+  } finally {
+    server.close()
+  }
 }
 
 /** What GitHub is asked. The token goes to its API only: redirects, which would take it along, are refused. */
@@ -58,45 +87,6 @@ export class GitHub {
 
   private get(url: string, init: RequestInit): Promise<Answer> {
     return request(this.o.fetch, 'GitHub', url, { ...init, redirect: 'error' }, MAX, this.o.ms ?? 30_000)
-  }
-
-  private form(path: string, fields: Record<string, string>, signal?: AbortSignal): Promise<Answer> {
-    const headers = { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' }
-    return this.get(this.o.web + path, { method: 'POST', headers, body: String(new URLSearchParams(fields)), signal })
-  }
-
-  async startDevice(clientId: string): Promise<Device> {
-    if (!clientId) throw new Error('Put the Client ID of your GitHub OAuth App in settings.json ("github.clientId").')
-    const answer = await this.form('/login/device/code', { client_id: clientId, scope: 'repo' })
-    if (answer.status === 404) throw new Error(REFUSED['incorrect_client_credentials'])
-    const { error, device_code, user_code, verification_uri, interval, expires_in } = object(parse(answer))
-    if (typeof error === 'string') throw new Error(REFUSED[error] ?? `GitHub refused the sign-in: ${text(error)}`)
-    const url = typeof verification_uri === 'string' && verification_uri.startsWith(`${this.o.web}/`) ? verification_uri : null
-    if (typeof device_code !== 'string' || typeof user_code !== 'string' || !/^[\w-]{4,20}$/.test(user_code) || !url) throw new Error(UNUSABLE)
-    return { device: device_code, code: user_code, url, interval: positive(interval, 5), expires: positive(expires_in, 900) }
-  }
-
-  async waitForToken(clientId: string, device: Device, signal: AbortSignal): Promise<string> {
-    const end = Date.now() + device.expires * 1000
-    const fields = { client_id: clientId, device_code: device.device, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' }
-    let { interval } = device
-    while (Date.now() < end) {
-      await sleep(interval, signal)
-      const answer = await this.form('/login/oauth/access_token', fields, signal).catch(() => null)
-      signal.throwIfAborted()
-      // No connection, or GitHub has trouble: maybe not for long.
-      if (!answer || answer.status >= 500) continue
-      const { error, error_description, access_token } = object(parse(answer))
-      if (error === 'authorization_pending') continue
-      if (error === 'slow_down') {
-        interval += 5
-        continue
-      }
-      if (typeof error === 'string') throw new Error(REFUSED[error] ?? `GitHub refused the sign-in: ${text(error_description) || text(error)}`)
-      if (typeof access_token !== 'string' || !/^[\x21-\x7e]{1,500}$/.test(access_token)) throw new Error(UNUSABLE)
-      return access_token
-    }
-    throw new Error(EXPIRED)
   }
 
   async user(): Promise<string> {
@@ -239,6 +229,9 @@ function forget(why: string | null): void {
   changed(why)
 }
 
+/** Meicode's project on Supabase. Both are public: they are in every copy of the app. Empty means there is none yet. */
+const SUPABASE = own ? { url: own, key: 'test' } : { url: '', key: '' }
+
 export const github = new GitHub({
   fetch: (url, init) => net.fetch(url as string, init),
   token,
@@ -263,19 +256,16 @@ export const signedIn = (): boolean => token() !== null
 /** One at a time; a new one takes the place of the one before. */
 let signing: { ctx: WindowContext; controller: AbortController } | undefined
 
-async function signIn(ctx: WindowContext): Promise<{ code: string; url: string }> {
+function signIn(ctx: WindowContext): void {
   if (!safeStorage.isEncryptionAvailable()) throw new Error('The sign-in cannot be encrypted on this computer.')
-  const clientId = currentSettings()['github.clientId'] ?? ''
+  if (!SUPABASE.url) throw new Error('This version of Meicode cannot sign in to GitHub yet.')
   signing?.controller.abort()
   if (signing && signing.ctx !== ctx) send(signing.ctx, 'github:change', 'Sign-in was started in another window.')
   const mine = new AbortController()
   signing = { ctx, controller: mine }
   const abort = () => mine.abort()
-  const device = await github.startDevice(clientId)
-  if (mine.signal.aborted) throw new Error('Sign-in was cancelled.')
   ctx.disposers.push(abort)
-  github
-    .waitForToken(clientId, device, mine.signal)
+  browserSignIn({ ...SUPABASE, fetch: (url, init) => net.fetch(url as string, init), open: (url) => shell.openExternal(url) }, mine.signal)
     .then((secret) => {
       store().setKey(KEY, safeStorage.encryptString(secret))
       changed(null)
@@ -287,14 +277,12 @@ async function signIn(ctx: WindowContext): Promise<{ code: string; url: string }
       ctx.disposers = ctx.disposers.filter((d) => d !== abort)
       if (signing?.controller === mine) signing = undefined
     })
-  return { code: device.code, url: device.url }
 }
 
 export function registerGitHubIpc(): void {
   handle('github:state', async (ctx) => ({
     signedIn: signedIn(),
-    repo: await repoOn(ctx),
-    configured: !!currentSettings()['github.clientId']
+    repo: await repoOn(ctx)
   }))
   handle('github:signIn', signIn)
   ipcMain.on('github:cancelSignIn', (e) => {

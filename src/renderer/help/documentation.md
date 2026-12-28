@@ -52,7 +52,7 @@ The button beside the branch asks the model of the AI panel to look for problems
 
 **GitHub** in the activity bar shows the pull requests, issues and Actions runs of the repository that `origin` belongs to, and opens them in your browser.
 
-- To sign in, register an OAuth App on GitHub once (**Settings > Developer settings > OAuth Apps**), turn on **Device Flow**, and put its Client ID in **Settings > Preferences > GitHub Client ID**. Meicode then shows a code to type on GitHub. The sign-in is kept encrypted on this computer.
+- **Sign In** opens your browser, where you allow Meicode to use your repositories. The sign-in is kept encrypted on this computer. **Sign Out** forgets it here. To take the access back, remove Meicode on GitHub under **Settings > Applications**.
 - **Create Pull Request** pushes your branch, with the push steps of the workflow, and opens a pull request of it. **Workflow: Finish** offers that too.
 - **Clone Repository**, shown while no folder is open, or **Git: Clone** in the command palette, takes one of your repositories, `owner/name`, or an https or ssh address.
 

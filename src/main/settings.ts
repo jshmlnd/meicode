@@ -15,8 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   'explorer.iconTheme': null,
   keybindings: {},
   snippets: {},
-  'editor.formatOnSave': false,
-  'github.clientId': null
+  'editor.formatOnSave': false
 }
 
 const positive = (v: unknown) => typeof v === 'number' && v > 0
@@ -28,7 +27,6 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   'editor.tabSize': positive,
   'editor.wordWrap': (v) => v === 'on' || v === 'off',
   'terminal.shell': (v) => v === null || typeof v === 'string',
-  'github.clientId': (v) => v === null || typeof v === 'string',
   'git.blame.inline': (v) => typeof v === 'boolean',
   'ai.ollama.url': (v) => typeof v === 'string' && /^https?:\/\/[^/]/.test(v) && URL.canParse(v),
   'files.autoSave': (v) => typeof v === 'boolean',
