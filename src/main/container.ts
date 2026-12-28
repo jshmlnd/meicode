@@ -90,15 +90,16 @@ export async function up(cli: string, root: string, onLog: (line: string) => voi
   if (code !== 0 && /Cannot connect to the Docker daemon|error during connect|docker_engine|Is the docker daemon running/i.test(said + stdout)) {
     throw new Error('Docker does not seem to be running. Start Docker Desktop and try again.')
   }
-  if (code !== 0) throw new Error(parseErrorOr(stdout, said))
+  if (code !== 0) throw new Error(reason(stdout, said))
   const result = parseUp(stdout)
   if ('error' in result) throw new Error(result.error)
   return { cli, root, workspace: result.workspace, name: configFor(root)?.name ?? basename(root) }
 }
 
-const parseErrorOr = (stdout: string, said: string): string => {
+/** The CLI's own reason first: what it logged last may have nothing to do with it. */
+const reason = (stdout: string, said: string): string => {
   const parsed = parseUp(stdout)
-  return said || ('error' in parsed ? parsed.error : 'The dev container could not be started.')
+  return [stdout.includes('"error"') && 'error' in parsed ? parsed.error : '', said].filter(Boolean).join('\n') || 'The dev container could not be started.'
 }
 
 const starting = new WeakSet<WindowContext>()

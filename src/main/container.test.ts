@@ -59,6 +59,9 @@ test('a failed up says why', async () => {
   expect(error).not.toContain('line 9\n')
   await expect(up('c', root, () => {}, async () => ({ code: 0, stdout: 'plain text' }))).rejects.toThrow('no result')
   await expect(up('c', root, () => {}, async () => ({ code: 0, stdout: '{"outcome":"error","message":"boom"}' }))).rejects.toThrow('boom')
+  // A stray line on stderr does not hide the reason.
+  const noisy: Runner = async (_f, _a, _c, onStderr) => (onStderr('Warning: NO_COLOR is ignored\n'), { code: 1, stdout: '{"outcome":"error","message":"boom"}' })
+  await expect(up('c', root, () => {}, noisy)).rejects.toThrow('boom\nWarning')
   const docker: Runner = async (_f, _a, _c, onStderr) => (onStderr('Cannot connect to the Docker daemon\n'), { code: 1, stdout: '' })
   await expect(up('c', root, () => {}, docker)).rejects.toThrow('Docker does not seem to be running')
 })
