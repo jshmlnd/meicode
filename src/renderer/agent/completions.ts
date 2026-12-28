@@ -32,7 +32,7 @@ export function toggleCompletions(): void {
   const { completions, completionsOn } = useChoice.getState()
   if (completionsOn || completions) return void useChoice.setState({ completionsOn: !completionsOn })
   useStore.getState().showRight('agent')
-  useAgent.setState({ settings: true })
+  useAgent.setState({ page: 'settings' })
 }
 
 const SYSTEM = `You complete code while the user types it. You get a file with <CURSOR> at the place of the cursor.

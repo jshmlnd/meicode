@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
-import { launch, tempRepo } from './fixtures'
+import { launch, quietProfile, tempRepo } from './fixtures'
 
 /** Real debuggers, as in src/main/debug.test.ts. Without them a stand-in is used. */
 const REAL = process.env['MEICODE_DEBUGGERS']
@@ -110,7 +110,7 @@ test('restart, stop, and breakpoints that are there again after a restart of mei
 })
 
 test('a debugger is downloaded only when asked, and only the right file is used', async () => {
-  const profile = mkdtempSync(join(tmpdir(), 'meicode-profile-'))
+  const profile = quietProfile()
   const { app, page } = await launch(tempRepo({ 'main.js': CODE, 'a.txt': 'x' }), profile)
   await app.evaluate(({ net }) => {
     const asked = ((globalThis as unknown as { asked: string[] }).asked = [] as string[])

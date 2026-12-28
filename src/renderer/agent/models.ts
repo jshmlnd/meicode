@@ -17,11 +17,13 @@ interface Choice {
   agent: ModelRef | null
   completions: ModelRef | null
   completionsOn: boolean
+  /** The prompts with a star. */
+  stars: string[]
 }
 
 /** The owner's choices, remembered on this computer. */
 export const useChoice = create<Choice>()(
-  persist((): Choice => ({ agent: null, completions: null, completionsOn: false }), { name: 'meicode.ai' })
+  persist((): Choice => ({ agent: null, completions: null, completionsOn: false, stars: [] }), { name: 'meicode.ai' })
 )
 
 const base = (provider: ProviderId) => baseUrl(provider, useStore.getState().settings?.['ai.ollama.url'] ?? 'http://localhost:11434')

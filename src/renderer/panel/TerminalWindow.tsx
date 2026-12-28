@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import symbol from '../../../resources/meicode-logo-kit/svg/meicode-symbol-color-on-dark.svg'
 import { TitleBar as Bar } from '@/components/title-bar'
 import { Toaster } from '@/components/toast'
 import { applySettings } from '../App'
@@ -25,6 +26,7 @@ export function TerminalWindow() {
     <div className="workbench">
       <Bar
         color="var(--title-bar)"
+        icon={<img src={symbol} alt="" draggable={false} className="size-6" />}
         title="Terminal"
         subtitle={folder}
         maximized={maximized}

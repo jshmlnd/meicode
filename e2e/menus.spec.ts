@@ -1,7 +1,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test'
-import { command, launch, tempRepo } from './fixtures'
+import { command, launch, quietProfile, tempRepo } from './fixtures'
+
+const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
 
 const menu = async (page: Page, name: string, ...items: string[]) => {
   // While the last one fades out, a click only finishes closing it.
@@ -12,7 +14,7 @@ const menu = async (page: Page, name: string, ...items: string[]) => {
     await row.click()
   }
 }
-const section = (page: Page, name: string) => page.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name }).click()
+const section = (page: Page, name: string) => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name }).first().click()
 const editor = (page: Page) => page.locator('.monaco-editor').first()
 const text = (page: Page) => page.locator('.view-lines').first()
 const openFile = async (page: Page, name: string) => {
@@ -243,30 +245,50 @@ test('Settings changes the app and is remembered', async () => {
   const size = page.getByRole('textbox', { name: 'Font size' })
   await size.fill('huge')
   await size.press('Enter')
-  await expect(page.getByText('A whole number from 1 to 100')).toBeVisible()
+  await expect(size).toHaveValue('14')
   await size.fill('22')
   await size.press('Enter')
   await expect.poll(async () => (await settings())['editor.fontSize']).toBe(22)
+  // Every step counts, also while the one before is still being saved.
+  for (let i = 0; i < 4; i++) await size.press('ArrowDown')
+  await expect.poll(async () => (await settings())['editor.fontSize']).toBe(18)
+  const ollama = page.getByRole('textbox', { name: 'Ollama address' })
+  await ollama.fill('nowhere')
+  await ollama.press('Enter')
+  await expect(page.getByText('An address that starts with http:// or https://')).toBeVisible()
+  expect((await settings())['ai.ollama.url']).toBe('http://localhost:11434')
 
   await section(page, 'Layout')
   await page.getByRole('radio', { name: 'Compact' }).click()
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('14px')
 
   await section(page, 'Keyboard Shortcuts')
-  const key = page.getByRole('textbox', { name: 'Shortcut for View: Toggle Panel' })
-  await key.fill('k')
-  await key.press('Enter')
-  await expect(page.getByText('Such as Ctrl+Shift+K or F6')).toBeVisible()
-  await key.fill('ctrl+shift+k')
-  await key.press('Enter')
-  await expect(key).toHaveValue('Ctrl+Shift+K')
+  const key = page.getByRole('button', { name: /^(Change|Recording keys for) View: Toggle Panel\b/ })
   const output = page.getByRole('tab', { name: 'Output' })
+  await expect(output).not.toBeInViewport()
+  await key.click()
+  await page.keyboard.press('k')
+  await expect(page.getByText('K cannot be a shortcut')).toBeVisible()
+  // Keys that are recorded run nothing, not even the command that has them.
+  await key.click()
+  await page.keyboard.press('Control+j')
+  await expect(key).toHaveAccessibleName('Change View: Toggle Panel: Ctrl+J')
+  await expect(output).not.toBeInViewport()
+  await key.click()
+  await page.keyboard.press('Control+Shift+K')
+  await expect(key).toHaveAccessibleName('Change View: Toggle Panel: Ctrl+Shift+K')
+  await key.click()
+  await page.keyboard.press('Control+ArrowUp')
+  await expect.poll(async () => (await settings()).keybindings).toEqual({ 'view.panel': 'Ctrl+ArrowUp' })
+  await key.click()
+  await page.keyboard.press('Control+Shift+K')
+  await expect(key).toHaveAccessibleName('Change View: Toggle Panel: Ctrl+Shift+K')
   await page.keyboard.press('Control+j')
   await expect(output).not.toBeInViewport()
   await page.keyboard.press('Control+Shift+K')
   await expect(output).toBeInViewport()
-  await page.getByRole('button', { name: 'Reset the shortcut for View: Toggle Panel' }).click()
-  await expect(key).toHaveValue('Ctrl+J')
+  await page.getByRole('button', { name: 'Reset View: Toggle Panel' }).click()
+  await expect(key).toHaveAccessibleName('Change View: Toggle Panel: Ctrl+J')
   await page.keyboard.press('Control+j')
   await expect(output).not.toBeInViewport()
 
@@ -307,7 +329,7 @@ test('settings.json with a mistake is not overwritten, and an open one follows t
 })
 
 test('Permissions lists what the AI may run, and Help opens its pages', async () => {
-  const { app, page } = await launch(tempRepo({ 'a.txt': 'x' }))
+  const { app, page } = await launch(tempRepo({ 'a.txt': 'x' }), quietProfile())
   await expect(page.getByRole('tree')).toBeVisible()
   await page.evaluate(() => window.meicode.agent.allow('npm test'))
   await page.keyboard.press('Control+,')
@@ -316,7 +338,7 @@ test('Permissions lists what the AI may run, and Help opens its pages', async ()
   await expect(page.getByText('None. It asks every time.')).toBeVisible()
   expect(await page.evaluate(() => window.meicode.agent.allowed())).toEqual([])
 
-  for (const [item, heading] of [['Documentation', 'Documentation'], ['Show Release Notes', 'Release Notes'], ['View License', 'License'], ['Privacy Policy', 'Privacy Policy'], ['About', 'Meicode 0.1.0']]) {
+  for (const [item, heading] of [['Documentation', 'Documentation'], ['Show Release Notes', 'Release Notes'], ['View License', 'License'], ['Privacy Policy', 'Privacy Policy'], ['About', `Meicode ${version}`]]) {
     await menu(page, 'Help', item!)
     await expect(page.getByRole('heading', { name: heading!, level: 1 })).toBeVisible()
   }
@@ -328,7 +350,7 @@ test('Permissions lists what the AI may run, and Help opens its pages', async ()
     net.fetch = (async (url: string) => (opened.push(url), new Response('', { status: 404 }))) as never
   })
   await menu(page, 'Help', 'Check for Updates')
-  await expect(page.getByText('You have 0.1.0. No version has been published yet.')).toBeVisible()
+  await expect(page.getByText(`You have ${version}. No version has been published yet.`)).toBeVisible()
   await app.evaluate(({ net }) => void (net.fetch = (async () => Response.json({ tag_name: 'v9.0.0' })) as never))
   await page.getByRole('button', { name: 'Check for Updates' }).click()
   await page.getByRole('button', { name: 'Open Download Page' }).click()
@@ -339,6 +361,42 @@ test('Permissions lists what the AI may run, and Help opens its pages', async ()
     'https://github.com/jshmlnd/meicode/releases/tag/v9.0.0',
     'https://github.com/jshmlnd/meicode/issues/new'
   ])
+
+  // A second check that finds the same version adds nothing.
+  await page.getByRole('button', { name: 'Check for Updates' }).click()
+  await expect(page.getByText(`v9.0.0 is available. You have ${version}.`, { exact: true })).toBeVisible()
+  await section(page, 'Permissions')
+  await page.getByRole('button', { name: 'Notifications, 1 unread' }).click()
+  await page.getByText('Meicode v9.0.0 is available').click()
+  await expect(page.getByRole('button', { name: 'Open Download Page' })).toBeVisible()
+  await app.close()
+})
+
+test('a new version is looked for at start, once, unless that is switched off', async () => {
+  const { app, page } = await launch(tempRepo({ 'a.txt': 'x' }), quietProfile())
+  await app.evaluate(({ net }) => {
+    const asked: string[] = []
+    Object.assign(globalThis, { asked })
+    net.fetch = (async (url: string) => (asked.push(url), Response.json({ tag_name: 'v9.0.0' }))) as never
+  })
+  const asked = () => app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked)
+  const tree = page.getByRole('tree')
+  await expect(tree).toBeVisible()
+  await page.reload()
+  await expect(tree).toBeVisible()
+  await page.keyboard.press('Control+,')
+  await section(page, 'Updates')
+  await expect(page.getByText('Not checked yet.')).toBeVisible()
+  expect(await asked()).toEqual([])
+
+  await page.getByRole('switch', { name: 'Check at start' }).click()
+  await expect.poll(() => page.evaluate(async () => (await window.meicode.settings.get())['updates.checkAtStart'])).toBe(true)
+  // Opening a folder loads the page again; GitHub is not asked again for that.
+  for (let i = 0; i < 2; i++) {
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Notifications, 1 unread' })).toBeVisible()
+  }
+  expect(await asked()).toEqual(['https://api.github.com/repos/jshmlnd/meicode/releases/latest'])
   await app.close()
 })
 

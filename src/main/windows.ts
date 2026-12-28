@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { app, BrowserWindow, dialog, shell, type WebContents } from 'electron'
-import { addRecent } from './recent'
+import { addRecent, removeRecent } from './recent'
 import { watchFolder } from './watch'
 
 export interface WindowContext {
@@ -23,6 +23,8 @@ const stateFile = () => join(app.getPath('userData'), 'state.json')
 export function createWindow(folder: string | null, terminal = false): WindowContext {
   const win = new BrowserWindow({
     title: 'meicode',
+    // Once installed, a window has the icon of the program.
+    icon: app.isPackaged ? undefined : join(import.meta.dirname, '../../resources/meicode-logo-kit/icons/app-icon.ico'),
     width: terminal ? 900 : 1280,
     height: terminal ? 560 : 800,
     backgroundColor: '#111111',
@@ -125,9 +127,9 @@ export function recentFolders(): string[] {
   }
 }
 
-function rememberFolder(folder: string): void {
-  writeFileSync(stateFile(), JSON.stringify({ recent: addRecent(recentFolders(), folder) }))
-}
+const saveRecent = (recent: string[]) => writeFileSync(stateFile(), JSON.stringify({ recent }))
+const rememberFolder = (folder: string): void => saveRecent(addRecent(recentFolders(), folder))
+export const forgetFolder = (folder: string): void => saveRecent(removeRecent(recentFolders(), folder))
 
 export async function openFolderDialog(ctx: WindowContext): Promise<void> {
   const { filePaths } = await dialog.showOpenDialog(ctx.win, { properties: ['openDirectory'] })

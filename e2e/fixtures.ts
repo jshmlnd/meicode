@@ -10,6 +10,13 @@ test.afterEach(() => {
   for (const child of running.splice(0)) child.kill()
 })
 
+/** A profile that does not look for updates at start, for tests that count what is asked of the network. */
+export function quietProfile(): string {
+  const profile = mkdtempSync(join(tmpdir(), 'meicode-profile-'))
+  writeFileSync(join(profile, 'settings.json'), '{"updates.checkAtStart": false}')
+  return profile
+}
+
 /** A given profile is reused; otherwise the run gets its own. */
 export async function launch(folder?: string, profile?: string): Promise<{ app: ElectronApplication; page: Page }> {
   // A throwaway profile keeps test runs out of the real settings and recent folders.
@@ -17,7 +24,8 @@ export async function launch(folder?: string, profile?: string): Promise<{ app: 
   const app = await _electron.launch({
     // MEICODE_EXE runs the tests against a packaged build.
     executablePath: process.env['MEICODE_EXE'],
-    args: [...(process.env['MEICODE_EXE'] ? [] : ['.']), `--user-data-dir=${profile}`, ...(folder ? ['--folder', folder] : [])],
+    // Meicode looks for updates when it starts. No test may ask the real GitHub.
+    args: [...(process.env['MEICODE_EXE'] ? [] : ['.']), `--user-data-dir=${profile}`, '--host-resolver-rules=MAP api.github.com ~NOTFOUND', ...(folder ? ['--folder', folder] : [])],
     env: { ...(process.env as Record<string, string>), MEICODE_E2E: '1' }
   })
   running.push(app.process())

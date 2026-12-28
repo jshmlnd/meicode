@@ -24,7 +24,7 @@ vi.mock('./models', async () => {
   return { languageModel: async () => model, useChoice: create(() => ({ agent: { provider: 'ollama', id: 'fake' } })) }
 })
 const { useAgent } = await import('./state')
-const { answer, newChat, send, stop } = await import('./run')
+const { again, answer, newChat, send, stop } = await import('./run')
 
 const usage = { inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 5, text: 5, reasoning: 0 } }
 const finish = (unified: string) => ({ type: 'finish', finishReason: { unified, raw: unified }, usage })
@@ -92,6 +92,22 @@ test('without a checkpoint nothing is sent', async () => {
   begin = () => Promise.reject(new Error("Error invoking remote method 'agent:begin': Error: disk full"))
   await expect(send('do it', [])).rejects.toThrow(/^disk full$/)
   expect([s().running, s().messages, s().status, log]).toEqual([false, [], null, ['begin']])
+})
+
+test('a question is asked again, or changed, without what came after it', async () => {
+  turns = [say('one'), say('two'), say('three'), say('four')]
+  await send('a', [])
+  await done()
+  await send('b', [])
+  await done()
+  const [a, , b, two] = s().messages
+  await again(two!.id)
+  await done()
+  expect(s().messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant'])
+  expect([s().messages[2]!.parts, text()]).toEqual([b!.parts, 'three'])
+  await again(a!.id, 'c')
+  await done()
+  expect([s().messages.length, s().messages[0]!.parts, text()]).toEqual([2, [{ type: 'text', text: 'c' }], 'four'])
 })
 
 test('a message is refused while one is running', async () => {

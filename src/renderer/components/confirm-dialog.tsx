@@ -1,3 +1,4 @@
+// Changed for meicode: it grows out of what opened it (.grows in styles.css).
 "use client";
 
 import { LoaderCircle } from "lucide-react";
@@ -47,7 +48,7 @@ const HOLD = 1.1; // seconds
 const button = "relative h-10 cursor-pointer overflow-hidden rounded-xl px-4 text-sm font-medium outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:opacity-50";
 
 const looks = {
-  default: { from: { opacity: 0, y: 40, scale: 0.92 }, to: { opacity: 1, y: 0, scale: 1 }, out: { opacity: 0, y: 12, scale: 0.97 } },
+  default: { from: { opacity: 0, scale: 0.4 }, to: { opacity: 1, scale: 1 }, out: { opacity: 0, scale: 0.7 } },
   gooey: { from: { opacity: 1 }, to: { opacity: 1 }, out: { opacity: 0, scale: 0.94 } },
   flip: { from: { opacity: 0, rotateX: -80, y: -30 }, to: { opacity: 1, rotateX: 0, y: 0 }, out: { opacity: 0, rotateX: 50, y: 20 } },
 };
@@ -125,7 +126,7 @@ function Card({ title, description, icon, confirmLabel = "Confirm", cancelLabel 
             animate={look.to}
             exit={{ ...(reduce ? { opacity: 0 } : look.out), transition: { duration: reduce ? 0 : 0.16 } }}
             transition={reduce ? still : { ...spring, opacity: { duration: 0.15 } }}
-            className={cn("pointer-events-auto relative w-full max-w-sm rounded-3xl p-5 text-card-foreground outline-none", !gooey && "border border-border bg-card shadow-2xl shadow-black/40", variant === "glass" && "border-foreground/15 bg-[color-mix(in_oklab,var(--card)_62%,transparent)] backdrop-blur-2xl", className)}
+            className={cn("grows pointer-events-auto relative w-full max-w-sm rounded-3xl p-5 text-card-foreground outline-none", !gooey && "border border-border bg-card shadow-2xl shadow-black/40", variant === "glass" && "border-foreground/15 bg-[color-mix(in_oklab,var(--card)_62%,transparent)] backdrop-blur-2xl", className)}
           >
             {gooey && (
               <span aria-hidden className="absolute inset-0 drop-shadow-2xl">

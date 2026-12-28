@@ -1,3 +1,4 @@
+// Changed for meicode: with islands, the mark under the pointer is a quiet pill that follows the shape of its island.
 "use client";
 
 import { LoaderCircle } from "lucide-react";
@@ -58,7 +59,7 @@ function Item({ item }: { item: StatusItem }) {
       data-glide={onSelect && id}
       title={hint}
       aria-label={hint && `${label}, ${hint}`}
-      className={cn("relative flex h-full shrink-0 items-center gap-1.5 px-2 whitespace-nowrap tabular-nums outline-none [&_svg]:size-3.5 [&_svg]:shrink-0", onSelect && "cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset")}
+      className={cn("relative flex h-full shrink-0 items-center gap-1.5 rounded-full px-2.5 whitespace-nowrap tabular-nums outline-none [&_svg]:size-3.5 [&_svg]:shrink-0", onSelect && "cursor-pointer focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset")}
     >
       {tone === "busy" && <LoaderCircle aria-hidden className="animate-spin motion-reduce:animate-none" />}
       {tone && tone !== "busy" && (
@@ -96,9 +97,9 @@ export function StatusBar({ items, label = "Status", variant = "default", color,
     <div
       onPointerLeave={() => setNear(null)}
       onPointerOver={(e) => setNear((e.target as HTMLElement).closest<HTMLElement>("[data-glide]")?.dataset.glide ?? null)}
-      className={cn("relative flex h-full min-w-0 items-stretch", islands && "overflow-hidden rounded-full border border-border bg-card px-1.5 shadow-lg shadow-black/15 empty:hidden")}
+      className={cn("relative flex h-full min-w-0 items-stretch", islands && "overflow-hidden rounded-full border border-border bg-card px-0.5 shadow-lg shadow-black/15 empty:hidden")}
     >
-      {list.length > 0 && <Glide on={near} watch={now} gooey={variant === "gooey" && !reduce} className={variant === "gooey" ? "inset-y-0.5 rounded-full" : ""} />}
+      {list.length > 0 && <Glide on={near} watch={now} gooey={variant === "gooey" && !reduce} className={variant === "gooey" ? "inset-y-0.5 rounded-full" : islands ? "inset-y-0.5 rounded-full bg-foreground/12" : ""} />}
       {list.map((item) => <Item key={item.id} item={item} />)}
     </div>
   );

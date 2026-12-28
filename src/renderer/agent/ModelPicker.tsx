@@ -35,7 +35,6 @@ export function ModelPicker(props: { label: string; value: ModelRef | null; onPi
     // The picker does not say when it opens, and the providers are asked only then.
     <div className="min-w-0" onClickCapture={(e) => e.currentTarget.contains(e.target as Node) && setOpened((n) => n + 1)}>
       <AIModelPicker
-        variant="gooey"
         label={label}
         models={models}
         value={value ? idOf(value) : ''}

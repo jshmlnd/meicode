@@ -6,14 +6,18 @@ import { registerDefaultCommands } from './defaultCommands'
 import { autosave, reconcile } from './editor/actions'
 import { dirtyKeys, hasDirty, onDirtyChange } from './editor/models'
 import { refreshExtensions } from './extensions/state'
+import { refreshRecent } from './explorer/recent'
 import { trackFocus } from './layout/menuFocus'
+import { Tour } from './layout/Tour'
 import { Workbench } from './layout/Workbench'
 import { refreshNotes } from './notes/notes'
 import { Palette } from './palette/Palette'
 import { refreshGit, refreshGitSoon } from './scm/git'
 import type { Settings } from '../shared/api'
 import { SETTINGS_DOC } from './editor/tabs'
+import { checkAtStart } from './settings/updates'
 import { useStore } from './store'
+import { trackOrigin } from './ui/origin'
 
 const AUTOSAVE_MS = 1000
 
@@ -35,8 +39,14 @@ function connect(): () => void {
     loadBreakpoints()
   })
   void refreshNotes()
-  void api.settings.get().then(applySettings)
+  void refreshRecent()
+  void api.settings.get().then((settings) => {
+    applySettings(settings)
+    if (settings['updates.checkAtStart']) void checkAtStart()
+  })
   const onKey = (e: KeyboardEvent) => {
+    // Keys that are being recorded as a shortcut must not run one.
+    if (e.target instanceof Element && e.target.closest('[aria-label^="Recording keys"]')) return
     const command = matchKeybinding(e)
     const inTerminal = e.target instanceof Element && e.target.closest('.terminal-host')
     if (!command || (command.notInTerminal && inTerminal)) return
@@ -52,6 +62,7 @@ function connect(): () => void {
   window.addEventListener('beforeunload', onUnload)
   const onFocus = () => {
     void refreshNotes()
+    void refreshRecent()
     if (!useStore.getState().root) return
     refreshGitSoon()
     // Changes made while another window had focus may have been missed.
@@ -64,6 +75,7 @@ function connect(): () => void {
   const stops = [
     registerDefaultCommands(),
     trackFocus(),
+    trackOrigin(),
     api.output.onAppend((channel, text) => useStore.getState().appendOutput(channel, text)),
     api.settings.onChange((settings) => {
       applySettings(settings)
@@ -98,6 +110,7 @@ export function App() {
     <>
       <Workbench />
       <Palette />
+      <Tour />
       <Toaster className="bottom-7" />
     </>
   )

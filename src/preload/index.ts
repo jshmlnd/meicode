@@ -20,6 +20,7 @@ const api: MeicodeApi = {
     onMaximized: on('window:maximized'),
     edit: call('window:edit'),
     checkForUpdates: call('app:checkForUpdates'),
+    updatesAtStart: call('app:updatesAtStart'),
     quit: call('app:quit')
   },
   workspace: {
@@ -29,6 +30,7 @@ const api: MeicodeApi = {
     newTerminalWindow: call('workspace:newTerminalWindow'),
     recent: call('workspace:recent'),
     open: call('workspace:open'),
+    forget: call('workspace:forget'),
     reveal: call('workspace:reveal'),
     ask: call('workspace:ask')
   },
@@ -41,6 +43,7 @@ const api: MeicodeApi = {
   },
   fs: {
     read: call('fs:read'),
+    mediaUrl: call('fs:mediaUrl'),
     write: call('fs:write'),
     saveAs: call('fs:saveAs'),
     readDir: call('fs:readDir'),
@@ -64,7 +67,8 @@ const api: MeicodeApi = {
     pull: call('git:pull'),
     push: call('git:push'),
     stash: call('git:stash'),
-    blame: call('git:blame')
+    blame: call('git:blame'),
+    log: call('git:log')
   },
   notes: {
     list: call('notes:list'),

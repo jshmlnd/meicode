@@ -7,7 +7,6 @@ export function EditorArea() {
   return (
     <main className="editors">
       <ResizableSplitPanels
-        variant="gooey"
         className="h-full"
         panels={groups.map((g, i) => ({ id: g.id, label: `Editor group ${i + 1}`, min: 10, content: <EditorGroup group={g} /> }))}
       />

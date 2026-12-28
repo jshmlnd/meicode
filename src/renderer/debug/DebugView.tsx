@@ -43,7 +43,7 @@ export function DebugView() {
   const button = (id: string, label: string, icon: IconName, disabled = false) => {
     const key = keyOf(allCommands().find((c) => c.id === id)!)
     return (
-    <Tooltip variant="gooey" label={key ? `${label} (${key})` : label}>
+    <Tooltip label={key ? `${label} (${key})` : label}>
       <Button variant="ghost" size="sm" className="w-8 px-0" aria-label={label} disabled={disabled} onClick={() => runCommand(id)}>
         <Icon name={icon} />
       </Button>
@@ -52,7 +52,7 @@ export function DebugView() {
   }
   const points = Object.entries(breakpoints).flatMap(([path, lines]) => lines.map((line) => ({ path, line })))
   return (
-    <Scrollbar variant="gooey" autoHide label="Run and Debug" className="fill">
+    <Scrollbar autoHide label="Run and Debug" className="fill">
       <div className="debug-view">
         {status === 'idle' ? (
           <>
@@ -76,7 +76,6 @@ export function DebugView() {
           <>
             <h3>Variables</h3>
             <FileTree
-              variant="gooey"
               label="Variables"
               nodes={variables}
               open={opened}
@@ -88,7 +87,6 @@ export function DebugView() {
           <>
             <h3>Call Stack</h3>
             <FileTree
-              variant="gooey"
               label="Call stack"
               value={frame ? String(frame.id) : undefined}
               nodes={frames.map((f) => {

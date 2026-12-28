@@ -21,6 +21,7 @@ export interface Settings {
   'ai.ollama.url': string        // default 'http://localhost:11434'
   'files.autoSave': boolean      // default false
   'layout.density': 'comfortable' | 'compact' // default 'comfortable'
+  'updates.checkAtStart': boolean // default true
   // Of an installed extension, as 'publisher.name/Label'; null = meicode's own
   'editor.colorTheme': string | null
   'explorer.iconTheme': string | null
@@ -34,6 +35,7 @@ export type StatusCode = '.' | 'M' | 'A' | 'D' | 'R' | 'C' | 'U' | '?'
 export interface GitFileStatus { path: string; index: StatusCode; worktree: StatusCode; origPath?: string }
 export interface GitStatus { head: string | null; branch: string | null; upstream: string | null; ahead: number; behind: number; files: GitFileStatus[] }
 export interface BlameLine { line: number; sha: string; author: string; authorTime: number; summary: string } // line 1-based
+export interface Commit { sha: string; author: string; time: number; subject: string; body: string } // time: seconds
 export type GitResult =
   | { ok: true; output: string; warnings?: string[] }
   | { ok: false; code: 'noUpstream' | 'failed' | 'cancelled'; output: string }
@@ -94,14 +96,20 @@ export interface MeicodeApi {
     /** Does it to whatever has the keyboard, like the keys do. */
     edit(action: 'undo' | 'redo' | 'cut' | 'copy' | 'paste'): Promise<void>
     checkForUpdates(): Promise<UpdateInfo>
+    /** Asks once, however many windows and folders are opened. */
+    updatesAtStart(): Promise<UpdateInfo>
     quit(): Promise<void> } // every window
-  workspace: { root(): Promise<string | null>; openFolder(): Promise<void>; newWindow(): Promise<void>; newTerminalWindow(): Promise<void>; recent(): Promise<string[]>; open(path: string): Promise<void>
+  workspace: { root(): Promise<string | null>; openFolder(): Promise<void>; newWindow(): Promise<void>; newTerminalWindow(): Promise<void>; recent(): Promise<string[]>; open(path: string, newWindow?: boolean): Promise<void>
+    /** Takes a folder off the recent list. */
+    forget(path: string): Promise<void>
     reveal(rel: string): Promise<void>
     ask(message: string, buttons: string[]): Promise<number> } // index of the button; the last one is Cancel
   settings: { get(): Promise<Settings>; readRaw(): Promise<string>; writeRaw(text: string): Promise<void>
     set<K extends keyof Settings>(key: K, value: Settings[K]): Promise<void>; onChange(cb: (s: Settings) => void): Unsubscribe }
   fs: {
     read(rel: string): Promise<FileContent>
+    /** An address for <img> and <video>, which is another one once the file has changed. */
+    mediaUrl(rel: string): Promise<string>
     /** With `expectedStamp`, refuses to overwrite a file that changed since. */
     write(rel: string, text: string, eol: Eol, bom: boolean, expectedStamp?: string): Promise<WriteResult>
     /** Asks where to; null if that was cancelled. */
@@ -127,6 +135,7 @@ export interface MeicodeApi {
     pull(): Promise<GitResult>; push(setUpstream: boolean): Promise<GitResult>
     stash(action: 'push' | 'pop'): Promise<GitResult>
     blame(rel: string): Promise<BlameLine[]>
+    log(count: number): Promise<Commit[]> // of the current branch, newest first
   }
   notes: {
     list(): Promise<NotesList>

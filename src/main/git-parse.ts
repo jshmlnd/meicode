@@ -1,5 +1,5 @@
 import { posix } from 'node:path'
-import type { BlameLine, GitFileStatus, GitStatus, StatusCode } from '../shared/api'
+import type { BlameLine, Commit, GitFileStatus, GitStatus, StatusCode } from '../shared/api'
 
 /** Parses `git status --porcelain=v2 -z --branch`. `prefix` is the opened folder inside the repo, like `app/`. */
 export function parseStatusV2(z: string, prefix = ''): GitStatus {
@@ -61,4 +61,15 @@ export function parseBlamePorcelain(out: string): BlameLine[] {
     }
   }
   return lines
+}
+
+/** Of `git log -z` with the fields sha, author, time, subject and body. */
+export function parseLog(out: string): Commit[] {
+  const fields = out.split('\0')
+  const commits: Commit[] = []
+  for (let i = 0; i + 5 <= fields.length; i += 5) {
+    const [sha, author, time, subject, body] = fields.slice(i, i + 5) as [string, string, string, string, string]
+    commits.push({ sha, author, time: Number(time), subject, body: body.trim() })
+  }
+  return commits
 }

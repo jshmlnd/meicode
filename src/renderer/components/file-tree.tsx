@@ -1,6 +1,6 @@
 // @ts-nocheck: MeiUI is written without noUncheckedIndexedAccess.
 // Changed for meicode: its owner opens the folders, so they can load late. Rows can be dragged into folders, take
-// something else in place of their name, such as an input, and report other keys and right clicks. A row only draws again
+// something else in place of their name, such as an input, report other keys and right clicks, and work inside a Peek. A row only draws again
 // when it changes, and a long tree does not animate.
 "use client";
 
@@ -89,6 +89,7 @@ const TreeRow = memo(function TreeRow({ node, parent, level, place, of, isOpen, 
     <motion.div
       role="treeitem"
       data-glide={node.id}
+      data-peek={node.id}
       aria-level={level}
       aria-posinset={place}
       aria-setsize={of}

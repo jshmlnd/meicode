@@ -1,10 +1,11 @@
 {
   "name": "meicode",
   "productName": "meicode",
-  "version": "0.1.0",
+  "version": "0.2.0-beta.1",
   "private": true,
   "description": "Personal code editor",
   "author": "jshmlnd",
+  "license": "MIT",
   "main": "./out/main/index.js",
   "type": "module",
   "scripts": {
@@ -13,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "electron-vite build && playwright test",
-    "dist": "electron-vite build && electron-builder --win"
+    "dist": "electron-vite build && electron-builder --win && node build/installer.mjs"
   },
   "devDependencies": {
     "@ai-sdk/anthropic": "3.0.143",
@@ -32,7 +33,6 @@
     "@vitejs/plugin-react": "^6.3.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
-    "@xyflow/react": "12.12.1",
     "ai": "6.0.336",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",

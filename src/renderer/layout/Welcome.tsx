@@ -1,21 +1,26 @@
-import { useEffect, useState } from 'react'
 import { Button } from '@/components/button'
-import { toast } from '../ui/toast'
-
-export const openRecent = (folder: string): void =>
-  void window.meicode.workspace.open(folder).catch(() => toast('Could not open folder', { description: folder }))
+import { ContextMenu } from '@/components/context-menu'
+import { EmptyState } from '@/components/empty-state'
+import { folderMenu, openRecent, useRecent } from '../explorer/recent'
+import { Icon } from '../ui/Icon'
+import { startTour } from './Tour'
 
 export function Welcome() {
-  const [recent, setRecent] = useState<string[]>([])
-  useEffect(() => void window.meicode.workspace.recent().then(setRecent), [])
+  const recent = useRecent((s) => s.list)
   return (
     <div className="welcome">
+      <EmptyState variant="stack" size="sm" color="var(--bg-active)" icon={<Icon name="files" />} title="No folder is open" description="Files, search, git and the AI work in a folder." className="px-0 pt-4 pb-6" />
       <Button onClick={() => void window.meicode.workspace.openFolder()}>Open Folder</Button>
+      <Button variant="ghost" className="mt-1" onClick={startTour}>
+        Take the Tour
+      </Button>
       {recent.length > 0 && <h3>Recent</h3>}
       {recent.map((folder) => (
-        <Button key={folder} variant="ghost" size="sm" className="justify-start" title={folder} onClick={() => openRecent(folder)}>
-          <span className="truncate">{folder}</span>
-        </Button>
+        <ContextMenu key={folder} items={folderMenu(folder)}>
+          <Button variant="ghost" size="sm" className="w-full justify-start" title={folder} onClick={() => openRecent(folder)}>
+            <span className="truncate">{folder}</span>
+          </Button>
+        </ContextMenu>
       ))}
     </div>
   )

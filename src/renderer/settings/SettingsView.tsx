@@ -1,16 +1,14 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
+import { Blocks, Code, Keyboard, KeyRound, LayoutPanelLeft, RefreshCw, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/button'
+import { KeyboardShortcuts } from '@/components/keyboard-shortcuts'
 import { MultiLineTextField } from '@/components/multi-line-text-field'
-import { Scrollbar } from '@/components/scrollbar'
-import { Search } from '@/components/search'
-import { Switch } from '@/components/switch'
-import { Table } from '@/components/table'
+import { type Setting, SettingsPanel, type SettingValue } from '@/components/settings-panel'
 import { TextInput } from '@/components/text-input'
-import { ToggleGroup } from '@/components/toggle-group'
 import type { Settings, Snippet } from '../../shared/api'
 import { languageIds } from '../../shared/languages'
 import { Settings as AiSettings } from '../agent/Settings'
-import { allCommands, type Command, keyOf, parseKey } from '../commands'
+import { allCommands, keyOf, parseKey } from '../commands'
 import { open } from '../editor/actions'
 import { errorText } from '../errors'
 import { type SettingsSection, useStore } from '../store'
@@ -19,202 +17,99 @@ import { Extensions } from './Extensions'
 import { setSetting } from './open'
 import { checkForUpdates, useUpdates } from './updates'
 
-const SECTIONS: { value: SettingsSection; label: string }[] = [
-  { value: 'preferences', label: 'Preferences' },
-  { value: 'layout', label: 'Layout' },
-  { value: 'shortcuts', label: 'Keyboard Shortcuts' },
-  { value: 'snippets', label: 'Snippets' },
-  { value: 'ai', label: 'AI Keys' },
-  { value: 'permissions', label: 'Permissions' },
-  { value: 'updates', label: 'Updates' },
-  { value: 'extensions', label: 'Extensions' }
+const SECTIONS: { id: SettingsSection; title: string; description?: string; icon: ReactNode }[] = [
+  { id: 'preferences', title: 'Preferences', icon: <SlidersHorizontal /> },
+  { id: 'layout', title: 'Layout', icon: <LayoutPanelLeft /> },
+  { id: 'shortcuts', title: 'Keyboard Shortcuts', description: 'Click the keys of a command, then press its new shortcut. Escape cancels.', icon: <Keyboard /> },
+  { id: 'snippets', title: 'Snippets', icon: <Code /> },
+  { id: 'ai', title: 'AI Keys', icon: <KeyRound /> },
+  { id: 'permissions', title: 'Permissions', description: 'The AI asks before it runs a command, except for these, which you always allowed in this folder.', icon: <ShieldCheck /> },
+  { id: 'updates', title: 'Updates', icon: <RefreshCw /> },
+  { id: 'extensions', title: 'Extensions', icon: <Blocks /> }
 ]
+
+const FIELDS: Partial<Record<SettingsSection, Setting[]>> = {
+  preferences: [
+    { type: 'toggle', name: 'files.autoSave', label: 'Autosave', description: 'Saves files and notes a second after you stop typing.' },
+    { type: 'toggle', name: 'editor.wordWrap', label: 'Word wrap', description: 'Breaks long lines at the edge of the editor.' },
+    { type: 'toggle', name: 'git.blame.inline', label: 'Inline blame', description: 'Shows who last changed the line of the cursor.' },
+    { type: 'number', name: 'editor.fontSize', label: 'Font size', min: 1, max: 100, unit: 'px' },
+    { type: 'number', name: 'editor.tabSize', label: 'Tab size', min: 1, max: 16 },
+    { type: 'text', name: 'terminal.shell', label: 'Terminal shell', description: 'A program such as cmd.exe, or its full path. New terminals use it.', placeholder: 'PowerShell' },
+    { type: 'text', name: 'ai.ollama.url', label: 'Ollama address' }
+  ],
+  layout: [
+    {
+      type: 'segments', name: 'layout.density', label: 'Density', description: 'How much room buttons, tabs and lists take.',
+      options: [{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]
+    }
+  ],
+  updates: [{ type: 'toggle', name: 'updates.checkAtStart', label: 'Check at start', description: 'Asks GitHub for the newest version when Meicode opens. The bell in the title bar says if there is one.' }]
+}
+
+/** The panel knows no empty values, and shows word wrap as a switch. */
+const shown = (settings: Settings) =>
+  ({ ...settings, 'editor.wordWrap': settings['editor.wordWrap'] === 'on', 'terminal.shell': settings['terminal.shell'] ?? '' }) as unknown as Record<string, SettingValue>
+
+function change(name: string, value: SettingValue): Promise<void> {
+  if (name === 'editor.wordWrap') return setSetting(name, value ? 'on' : 'off')
+  if (name === 'terminal.shell') return setSetting(name, String(value) || null)
+  return setSetting(name as keyof Settings, value as never)
+}
+
+const validate = (name: string, value: SettingValue) =>
+  name === 'ai.ollama.url' && !(/^https?:\/\/[^/]/.test(String(value)) && URL.canParse(String(value))) ? 'An address that starts with http:// or https://' : undefined
 
 export function SettingsView() {
   const section = useStore((s) => s.settingsSection)
   const settings = useStore((s) => s.settings)
   if (!settings) return null
-  return (
-    <div className="settings-page">
-      <nav aria-label="Settings">
-        {SECTIONS.map(({ value, label }) => (
-          <Button
-            key={value}
-            size="sm"
-            variant={value === section ? 'primary' : 'ghost'}
-            className="justify-start"
-            aria-current={value === section ? 'page' : undefined}
-            onClick={() => useStore.setState({ settingsSection: value })}
-          >
-            {label}
-          </Button>
-        ))}
-      </nav>
-      <div className="column">
-        {section === 'ai' ? (
-          <AiSettings />
-        ) : (
-          <Scrollbar key={section} variant="gooey" autoHide label={SECTIONS.find((s) => s.value === section)!.label} className="fill">
-            <div className="settings">
-              {section === 'preferences' && <Preferences settings={settings} />}
-              {section === 'layout' && <Layout density={settings['layout.density']} />}
-              {section === 'shortcuts' && <Shortcuts keys={settings.keybindings} />}
-              {section === 'snippets' && <Snippets snippets={settings.snippets} />}
-              {section === 'permissions' && <Permissions />}
-              {section === 'updates' && <Updates />}
-              {section === 'extensions' && <Extensions settings={settings} />}
-            </div>
-          </Scrollbar>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** A field that is saved with Enter or by leaving it. `read` gives null for what cannot be saved. */
-function Field<T>(props: { label: string; hint?: string; hideLabel?: boolean; placeholder?: string; value: string; read: (text: string) => T | null; error: string; onSave: (value: T) => void }) {
-  const { value, read, error, onSave, ...field } = props
-  const [text, setText] = useState(value)
-  const [wrong, setWrong] = useState(false)
-  useEffect(() => {
-    setText(value)
-    setWrong(false)
-  }, [value])
-  const save = () => {
-    if (text === value) return setWrong(false)
-    const next = read(text.trim())
-    setWrong(next === null)
-    if (next !== null) onSave(next)
+  const content: Partial<Record<SettingsSection, ReactNode>> = {
+    preferences: (
+      <Button variant="outline" size="sm" className="self-start" onClick={() => open({ kind: 'settings' })}>
+        Open settings.json
+      </Button>
+    ),
+    shortcuts: <Shortcuts keys={settings.keybindings} />,
+    snippets: <Snippets snippets={settings.snippets} />,
+    ai: <AiSettings />,
+    permissions: <Permissions />,
+    updates: <Updates />,
+    extensions: <Extensions settings={settings} />
   }
   return (
-    <TextInput
-      {...field}
-      value={text}
-      onValueChange={setText}
-      error={wrong ? error : undefined}
-      onBlur={save}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') save()
-      }}
+    <SettingsPanel
+      className="settings-page"
+      sections={SECTIONS.map(({ id, ...s }) => ({ ...s, settings: FIELDS[id], children: content[id] && <div className="settings">{content[id]}</div> }))}
+      value={SECTIONS.find((s) => s.id === section)!.title}
+      onValueChange={(title) => useStore.setState({ settingsSection: SECTIONS.find((s) => s.title === title)!.id })}
+      values={shown(settings)}
+      onChange={change}
+      validate={validate}
     />
   )
 }
 
-const size = (max: number) => (text: string) => {
-  const n = Number(text)
-  return Number.isInteger(n) && n >= 1 && n <= max ? n : null
-}
-
-function Preferences({ settings }: { settings: Settings }) {
-  const toggle = (key: 'files.autoSave' | 'git.blame.inline', label: string, description: string) => (
-    <Switch variant="gooey" label={label} description={description} checked={settings[key]} onCheckedChange={(on) => void setSetting(key, on)} />
-  )
-  return (
-    <>
-      {toggle('files.autoSave', 'Autosave', 'Saves files and notes a second after you stop typing.')}
-      <Switch
-        variant="gooey"
-        label="Word wrap"
-        description="Breaks long lines at the edge of the editor."
-        checked={settings['editor.wordWrap'] === 'on'}
-        onCheckedChange={(on) => void setSetting('editor.wordWrap', on ? 'on' : 'off')}
-      />
-      {toggle('git.blame.inline', 'Inline blame', 'Shows who last changed the line of the cursor.')}
-      <Field label="Font size" value={String(settings['editor.fontSize'])} read={size(100)} error="A whole number from 1 to 100" onSave={(n) => void setSetting('editor.fontSize', n)} />
-      <Field label="Tab size" value={String(settings['editor.tabSize'])} read={size(16)} error="A whole number from 1 to 16" onSave={(n) => void setSetting('editor.tabSize', n)} />
-      <Field
-        label="Terminal shell"
-        placeholder="PowerShell"
-        hint="A program such as cmd.exe, or its full path. New terminals use it."
-        value={settings['terminal.shell'] ?? ''}
-        read={(text) => ({ shell: text || null })}
-        error=""
-        onSave={({ shell }) => void setSetting('terminal.shell', shell)}
-      />
-      <Field
-        label="Ollama address"
-        value={settings['ai.ollama.url']}
-        read={(text) => (/^https?:\/\/[^/]/.test(text) && URL.canParse(text) ? text : null)}
-        error="An address that starts with http:// or https://"
-        onSave={(url) => void setSetting('ai.ollama.url', url)}
-      />
-      <div>
-        <Button variant="outline" size="sm" onClick={() => open({ kind: 'settings' })}>
-          Open settings.json
-        </Button>
-      </div>
-    </>
-  )
-}
-
-function Layout({ density }: { density: Settings['layout.density'] }) {
-  return (
-    <>
-      <p className="empty">Density: how much room buttons, tabs and lists take.</p>
-      <ToggleGroup
-        variant="gooey"
-        label="Density"
-        required
-        items={[{ value: 'comfortable', label: 'Comfortable' }, { value: 'compact', label: 'Compact' }]}
-        value={density}
-        onValueChange={(v) => void setSetting('layout.density', v as Settings['layout.density'])}
-      />
-    </>
-  )
-}
+/** What KeyboardShortcuts writes differently from parseKey. */
+const RECORDED: Record<string, string> = { '↑': 'ArrowUp', '↓': 'ArrowDown', '←': 'ArrowLeft', '→': 'ArrowRight', Plus: '+' }
 
 function Shortcuts({ keys }: { keys: Settings['keybindings'] }) {
-  const [filter, setFilter] = useState('')
   const all = allCommands()
-  const typed = filter.trim().toLowerCase()
-  const rows = all.filter((c) => `${c.title} ${keyOf(c) ?? c.hint ?? ''}`.toLowerCase().includes(typed))
-  const set = (id: string, key: string | null | undefined) => {
+  const change = (id: string, recorded: string) => {
+    const key = recorded && parseKey(recorded.replace(/[↑↓←→]|Plus$/, (k) => RECORDED[k]!))
+    if (key === null) return void toast(`${recorded} cannot be a shortcut`, { description: 'It would get in the way of typing. Use Ctrl, Alt or an F key, such as Ctrl+Shift+K or F6.' })
     const { [id]: _, ...rest } = keys
-    void setSetting('keybindings', key === undefined ? rest : { ...rest, [id]: key })
-  }
-  const shortcut = (c: Command) => {
-    const key = keyOf(c) ?? ''
-    const twin = key && all.find((x) => x !== c && keyOf(x) === key)
-    return (
-      <Field
-          label={`Shortcut for ${c.title}`}
-          hideLabel
-          placeholder={c.hint ? `${c.hint} (built in)` : 'None'}
-          hint={twin ? `Also: ${twin.title}` : undefined}
-          value={key}
-          read={(text) => (text === '' ? { key: null } : parseKey(text) ? { key: parseKey(text) } : null)}
-          error="Such as Ctrl+Shift+K or F6"
-          onSave={({ key: next }) => set(c.id, next === (c.keybinding ?? null) ? undefined : next)}
-        />
-    )
+    const own = all.find((c) => c.id === id)!.keybinding ?? ''
+    void setSetting('keybindings', key === own ? rest : { ...rest, [id]: key || null })
   }
   return (
-    <>
-      <p className="empty">Type a shortcut and press Enter. Empty means none.</p>
-      <Search variant="gooey" label="Search shortcuts" placeholder="Search shortcuts" value={filter} onValueChange={setFilter} className="max-w-none" />
-      <Table
-        compact
-        label="Keyboard shortcuts"
-        rowKey="id"
-        rows={rows}
-        empty="No command fits"
-        columns={[
-          { key: 'title', label: 'Command' },
-          { key: 'keybinding', label: 'Shortcut', render: shortcut },
-          {
-            key: 'id',
-            label: '',
-            align: 'right',
-            render: (c: Command) =>
-              Object.hasOwn(keys, c.id) && (
-                <Button variant="ghost" size="sm" aria-label={`Reset the shortcut for ${c.title}`} onClick={() => set(c.id, undefined)}>
-                  Reset
-                </Button>
-              )
-          }
-        ]}
-      />
-    </>
+    <KeyboardShortcuts
+      shortcuts={all.map((c) => {
+        const key = keyOf(c) ?? ''
+        return { id: c.id, label: c.hint && !key ? `${c.title} (built in: ${c.hint})` : c.title, keys: key, defaultKeys: c.keybinding ?? '' }
+      })}
+      onChange={change}
+    />
   )
 }
 
@@ -307,7 +202,6 @@ function Permissions() {
   if (!root) return <p className="empty">Permissions belong to a folder. Open one first.</p>
   return (
     <>
-      <p className="empty">The AI asks before it runs a command, except for these, which you always allowed in this folder.</p>
       {commands?.length === 0 && <p>None. It asks every time.</p>}
       {commands?.map((command) => (
         <div key={command} className="settings-row" role="group" aria-label={command}>
@@ -328,7 +222,7 @@ function Updates() {
       <p role="status">
         {checking ? 'Asking GitHub…'
           : error ? `Could not check. ${error}`
-          : !info ? 'Meicode asks GitHub for the newest version only when you choose it.'
+          : !info ? 'Not checked yet.'
           : info.latest === null ? `You have ${info.current}. No version has been published yet.`
           : info.newer ? `${info.latest} is available. You have ${info.current}.`
           : `You have the newest version, ${info.current}.`}

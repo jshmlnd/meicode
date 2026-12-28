@@ -34,6 +34,10 @@ const BASIC = {
   branches: [{ name: 'main', protected: true }, { name: 'feature/*' }, { name: 'bugfix/*' }],
   edges: [{ from: 'feature/*', to: 'main' }, { from: 'bugfix/*', to: 'main' }]
 }
+/** It says how many files go in. */
+function commitButton(page: Page) {
+  return page.getByRole('button', { name: /^Commit( \d+ files?)?$/ })
+}
 
 test('start a feature, finish it', async () => {
   const dir = flowRepo(BASIC, { 'a.txt': 'x\n' })
@@ -55,7 +59,8 @@ test('start a feature, finish it', async () => {
   await command(page, 'Workflow: Finish Branch')
   await expect(page.getByRole('button', { name: /^main\b.*, Switch branch$/ })).toBeVisible()
   expect((await asked(app))[1]!.message).toContain('feature/login-page into main')
-  expect(git(dir, 'show', 'main:a.txt')).toBe('work')
+  // The branch is switched first, and merged after that.
+  await expect.poll(() => git(dir, 'show', 'main:a.txt')).toBe('work')
   await app.close()
 })
 
@@ -67,7 +72,7 @@ test('committing onto a protected branch warns', async () => {
   git(dir, 'add', '-A')
   await showScm(page)
   await page.getByRole('textbox', { name: 'Commit message' }).fill('direct')
-  const button = page.getByRole('button', { name: 'Commit', exact: true })
+  const button = commitButton(page)
   await button.click()
   await expect.poll(async () => (await asked(app)).length).toBe(1)
   await expect(button).toBeEnabled()
@@ -87,7 +92,7 @@ test('without a workflow, commits are never asked about and Start says what is m
   git(dir, 'add', '-A')
   await showScm(page)
   await page.getByRole('textbox', { name: 'Commit message' }).fill('plain')
-  await page.getByRole('button', { name: 'Commit', exact: true }).click()
+  await commitButton(page).click()
   await expect(page.getByRole('textbox', { name: 'Commit message' })).toHaveValue('')
   await command(page, 'Workflow: Start Branch…')
   // In a notice, and in the tab it opens.
@@ -104,7 +109,7 @@ test('a repo opened on a subfolder still follows its workflow; a broken one asks
     writeFileSync(join(dir, 'sub/a.txt'), text)
     git(dir, 'add', '-A')
     await page.getByRole('textbox', { name: 'Commit message' }).fill(text)
-    await page.getByRole('button', { name: 'Commit', exact: true }).click()
+    await commitButton(page).click()
     await expect(page.getByRole('textbox', { name: 'Commit message' })).toHaveValue('')
   }
   await showScm(page)
@@ -126,7 +131,7 @@ const stageEdit = async (dir: string, text: string) => {
 const commit = async (page: Page, message: string) => {
   await showScm(page)
   await page.getByRole('textbox', { name: 'Commit message' }).fill(message)
-  await page.getByRole('button', { name: 'Commit', exact: true }).click()
+  await commitButton(page).click()
 }
 
 test('steps ask once, run in a terminal, and a required failure stops the commit', async () => {
@@ -145,7 +150,7 @@ test('steps ask once, run in a terminal, and a required failure stops the commit
   await commit(page, 'refused')
   await expect(page.getByText(/Required step failed/)).toBeVisible()
   expect(git(dir, 'log', '-1', '--format=%s')).toBe('good')
-  await expect(page.getByRole('button', { name: 'Commit', exact: true })).toBeEnabled()
+  await expect(commitButton(page)).toBeEnabled()
   await app.close()
 })
 
@@ -205,7 +210,7 @@ for (const [how, stop] of Object.entries({
     await page.waitForTimeout(1000)
     await showScm(page) // a reload went back to Explorer
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('init')
-    await expect(page.getByRole('button', { name: 'Commit', exact: true })).toBeVisible()
+    await expect(commitButton(page)).toBeVisible()
     await app.close()
   })
 }
@@ -251,7 +256,7 @@ test('a message typed while a commit runs is kept', async () => {
   await expect(page.getByRole('button', { name: 'Cancel Commit' })).toBeVisible()
   await page.getByRole('textbox', { name: 'Commit message' }).fill('next')
   await expect.poll(() => git(dir, 'log', '-1', '--format=%s')).toBe('first')
-  await expect(page.getByRole('button', { name: 'Commit', exact: true })).toBeVisible()
+  await expect(commitButton(page)).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Commit message' })).toHaveValue('next')
   await app.close()
 })
@@ -265,6 +270,7 @@ const saved = (dir: string): Flow | undefined => {
     return undefined
   }
 }
+const node = (page: Page, name: string) => page.locator(`[data-body="${name}"]`)
 const openWorkflow = (page: Page) => page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Workflow' }).click()
 
 test('create a workflow, draw on it, save it', async () => {
@@ -276,7 +282,7 @@ test('create a workflow, draw on it, save it', async () => {
   await expect(page.getByText('This repository has no workflow yet.')).toBeVisible()
   expect(existsSync(join(dir, '.meicode'))).toBe(false)
   await page.getByRole('button', { name: 'Create Workflow' }).click()
-  await expect(page.locator('.react-flow__node')).toHaveCount(3)
+  await expect(page.locator('[data-body]')).toHaveCount(3)
   expect(read(dir).edges).toHaveLength(2)
 
   await page.getByRole('button', { name: 'Add Branch' }).click()
@@ -294,22 +300,22 @@ test('create a workflow, draw on it, save it', async () => {
 
   // Drag a connection.
   const at = async (node: string, side: string) => {
-    const box = (await page.locator(`.react-flow__node[data-id="${node}"] .${side}`).boundingBox())!
+    const box = (await page.getByRole('button', { name: `${side} ${node}`, exact: true }).boundingBox())!
     return [box.x + box.width / 2, box.y + box.height / 2] as const
   }
-  await page.mouse.move(...(await at('feature/*', 'source')))
+  await page.mouse.move(...(await at('feature/*', 'Out of')))
   await page.mouse.down()
-  await page.mouse.move(...(await at('dev', 'target')), { steps: 8 })
+  await page.mouse.move(...(await at('dev', 'Into')), { steps: 8 })
   await page.mouse.up()
-  await expect(page.locator('.react-flow__edge')).toHaveCount(4)
+  await expect(page.locator('[data-edge]')).toHaveCount(4)
 
   // Delete, then undo.
-  await page.locator('.react-flow__node[data-id="bugfix/*"]').click()
+  await node(page, 'bugfix/*').click()
   await page.keyboard.press('Delete')
-  await expect(page.locator('.react-flow__node')).toHaveCount(3)
+  await expect(page.locator('[data-body]')).toHaveCount(3)
   await page.keyboard.press('Control+z')
-  await expect(page.locator('.react-flow__node')).toHaveCount(4)
-  await expect(page.locator('.react-flow__edge')).toHaveCount(4)
+  await expect(page.locator('[data-body]')).toHaveCount(4)
+  await expect(page.locator('[data-edge]')).toHaveCount(4)
   await page.keyboard.press('Control+s')
   await expect.poll(() => saved(dir)?.edges.length).toBe(4)
   await page.screenshot({ path: 'test-results/workflow.png' })
@@ -320,8 +326,7 @@ test('moving a branch with the keyboard is saved', async () => {
   const dir = flowRepo({ branches: [{ name: 'main', protected: true, x: 0, y: 0 }] })
   const { app, page } = await launch(dir)
   await openWorkflow(page)
-  await page.locator('.react-flow__node[data-id="main"]').focus()
-  await page.keyboard.press('Enter')
+  await node(page, 'main').focus()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Control+s')
   await expect.poll(() => saved(dir)?.branches[0]!.y).toBeGreaterThan(0)
@@ -353,9 +358,9 @@ test('the text and the canvas show the same document; broken text is explained a
   const dir = flowRepo({ branches: [{ name: 'main', protected: true, x: 0, y: 0 }], edges: [], steps: [] })
   const { app, page } = await launch(dir)
   await openWorkflow(page)
-  await expect(page.locator('.react-flow__node')).toHaveCount(1)
+  await expect(page.locator('[data-body]')).toHaveCount(1)
   writeFileSync(join(dir, '.meicode/workflow.json'), '{ "branches": [{ "name": "a" }, { "name": "b" }] }')
-  await expect(page.locator('.react-flow__node')).toHaveCount(2)
+  await expect(page.locator('[data-body]')).toHaveCount(2)
   writeFileSync(join(dir, '.meicode/workflow.json'), '{ oops')
   await expect(page.getByText(/not valid JSON/)).toBeVisible()
   await page.getByRole('button', { name: 'Open as Text' }).click()
@@ -453,7 +458,7 @@ test('Ctrl+C in a step cancels, whatever code the program ends with', async () =
   await page.waitForTimeout(1000) // until node listens for it
   await page.locator('.terminal-host .xterm-helper-textarea').last().focus()
   await page.keyboard.press('Control+c')
-  await expect(page.getByRole('button', { name: 'Commit', exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(commitButton(page)).toBeVisible({ timeout: 15_000 })
   expect(git(dir, 'log', '-1', '--format=%s')).toBe('init')
   await app.close()
 })

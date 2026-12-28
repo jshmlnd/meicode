@@ -25,6 +25,8 @@ export interface State {
   /** What the Settings page shows. */
   settingsSection: SettingsSection
   palette: PaletteState | null
+  /** The tour of the window is showing. */
+  tour: boolean
   git: GitStatus | null
   gitError: string | null
   /** The git command running now. */
@@ -64,6 +66,7 @@ export const useStore = create<State>()((set, get) => ({
   settings: null,
   settingsSection: 'preferences',
   palette: null,
+  tour: false,
   git: null,
   gitError: null,
   gitBusy: null,

@@ -1,4 +1,6 @@
+/** Windows paths are case-insensitive. */
+export const removeRecent = (list: string[], folder: string): string[] => list.filter((f) => f.toLowerCase() !== folder.toLowerCase())
+
 export function addRecent(list: string[], folder: string): string[] {
-  // Windows paths are case-insensitive.
-  return [folder, ...list.filter((f) => f.toLowerCase() !== folder.toLowerCase())].slice(0, 10)
+  return [folder, ...removeRecent(list, folder)].slice(0, 10)
 }

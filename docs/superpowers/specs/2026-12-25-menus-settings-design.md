@@ -15,7 +15,7 @@ Everything meicode can do should be reachable from the menus and changeable in o
 - **Save as** goes through the Windows dialog. Meicode opens files in its folder only, so a file saved elsewhere is a copy.
 - **Replace in Files** asks first, and refuses files with unsaved edits.
 - **Tasks** come from `package.json` scripts and `.vscode/tasks.json`. They are typed into a new terminal.
-- **Check for Updates** asks GitHub for the newest release, only when the owner asks, and links to it. It installs nothing.
+- **Check for Updates** asks GitHub for the newest release and links to it. Since 2026-12-28 it also asks once at each start (`updates.checkAtStart`, on by default), and the bell says so. It installs nothing.
 - **Help pages** are Markdown inside the app. There is no license until the owner picks one, and the page says so.
 
 ## Step 2: extensions (M6)
@@ -32,4 +32,4 @@ Left out: input to the program, conditional breakpoints, watches, preLaunchTask,
 - **Picked:** menus and Settings first, then extensions, then the debugger.
 
 ## Rules
-MeiUI components only, Gooey where there is one. MeiUI has no field that records a key press, so shortcuts are typed. Its Table has no Gooey variant, so it is the Default.
+MeiUI components only, never Gooey (since 2026-12-27). Shortcuts are recorded with Keyboard Shortcuts.

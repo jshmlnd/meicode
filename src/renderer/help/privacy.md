@@ -12,7 +12,7 @@ AI chats are not saved. They are gone when the window closes.
 
 - **The AI agent:** what you write, the files it reads, the changes it makes and the output of its commands go to the AI provider you chose, with your key. That provider's own privacy policy applies. With Ollama they go to the address in your settings, by default this computer.
 - **Inline completions**, if you turn them on: the text around the cursor goes to the provider of the model you chose, while you type. Notes and `.env` files are never sent.
-- **Check for Updates:** asks GitHub for the newest release, only when you choose it. GitHub sees your IP address and Meicode's version.
+- **Updates:** Meicode asks GitHub for the newest release when it opens, and when you choose **Check for Updates**. GitHub sees your IP address and Meicode's version. To stop the check at start, turn off **Check at start** in **Settings > Updates**.
 - **Extensions:** what you search for goes to open-vsx.org, which also sees your IP address and what you install. Nothing is sent until you search.
 - **Debuggers:** installing one downloads it from GitHub (JavaScript and TypeScript) or PyPI (Python), after you agree.
 - **Git:** pull and push talk to your repository's server.

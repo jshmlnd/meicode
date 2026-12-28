@@ -177,7 +177,7 @@ test('a note previews as Markdown; its links open in the browser', async () => {
   await addNote(page, 'Links')
   await page.locator('.monaco-editor').first().click()
   await page.keyboard.type('# Title\n\n[site](https://example.com/x) and [local](file:///C:/x)')
-  await page.getByRole('button', { name: 'Toggle Markdown preview' }).click()
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
   const preview = page.locator('.markdown-preview')
   await expect(preview.getByRole('heading', { name: 'Title' })).toBeVisible()
   await expect(page.locator('.monaco-editor').first()).toBeHidden()
@@ -191,9 +191,9 @@ test('a note previews as Markdown; its links open in the browser', async () => {
   expect(await page.title()).toContain('meicode')
 
   // Beside its text, the preview follows the typing.
-  await page.getByRole('button', { name: 'Toggle Markdown preview' }).click()
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
   await page.getByRole('button', { name: 'Split editor right' }).click()
-  await page.getByRole('button', { name: 'Toggle Markdown preview' }).last().click()
+  await page.getByRole('button', { name: 'Preview', exact: true }).last().click()
   await page.locator('.monaco-editor').first().click()
   await page.keyboard.press('Control+Home')
   await page.keyboard.type('# New heading\n\n')
@@ -205,7 +205,7 @@ test('a note previews as Markdown; its links open in the browser', async () => {
 test('a new note opens ready to type, even in a group that shows previews', async () => {
   const { app, page } = await launch(tempRepo({ 'a.txt': 'x' }))
   await addNote(page, 'First')
-  await page.getByRole('button', { name: 'Toggle Markdown preview' }).click()
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
   await addNote(page, 'Second')
   await expect(page.locator('.markdown-preview')).toBeHidden()
   await page.locator('.monaco-editor.focused').waitFor()

@@ -1,11 +1,14 @@
+// Changed for meicode: the Prompt Box keeps what was typed and attached if it cannot be sent, its text belongs to the owner,
+// and files are mentioned in it with an @ (Mention Menu).
 "use client";
 
 import { ArrowUp, Paperclip, Square, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { FileIcon } from "@/components/file-icon";
 import { Goo } from "@/components/goo";
+import { MentionMenu, type Mentionable } from "@/components/mention-menu";
 import { useReducedMotion } from "@/components/use-reduced-motion";
 import { field, tint } from "@/components/tint";
 
@@ -37,8 +40,13 @@ export type MessageProps = {
 };
 
 export type PromptBoxProps = {
-  /** Gets the text and the files. The box is emptied right after. */
-  onSend: (text: string, files: File[]) => void;
+  /** The text in the box. */
+  value: string;
+  onValueChange: (text: string) => void;
+  /** Gets the text and the files. The box is emptied once it is done, and keeps everything if it fails. */
+  onSend: (text: string, files: File[]) => Promise<void>;
+  /** Finds what can be mentioned with an @. */
+  mentions: (typed: string) => Mentionable[];
   /** An answer is coming in: the send button turns into a stop button. */
   streaming?: boolean;
   onStop?: () => void;
@@ -60,7 +68,6 @@ export type PromptBoxProps = {
 
 const spring = { type: "spring" as const, stiffness: 380, damping: 28 };
 const still = { duration: 0 };
-const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** Holds the messages. It stays at the newest one, unless the reader has scrolled up. */
 export function MessageList({ children, label = "Conversation", className }: { children: React.ReactNode; label?: string; className?: string }) {
@@ -167,26 +174,18 @@ export function Message({ from, text = "", children, streaming = false, avatar, 
 }
 
 /** Where a message is written. Enter sends it, and Shift Enter starts a new line. */
-export function PromptBox({ onSend, streaming = false, onStop, label = "Message", placeholder = "Ask anything", attachments = true, accept, disabled = false, children, variant = "default", color, className }: PromptBoxProps) {
+export function PromptBox({ value: text, onValueChange: setText, onSend, mentions, streaming = false, onStop, label = "Message", placeholder = "Ask anything", attachments = true, accept, disabled = false, children, variant = "default", color, className }: PromptBoxProps) {
   const reduce = useReducedMotion();
-  const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
   const [files, setFiles] = useState<{ id: number; file: File }[]>([]);
   const [count, setCount] = useState(0);
   const [over, setOver] = useState(false);
   const [sent, setSent] = useState(0);
   const move = reduce ? still : spring;
-  const ready = !disabled && !streaming && (!!text.trim() || files.length > 0);
+  const ready = !disabled && !streaming && !sending && (!!text.trim() || files.length > 0);
   const glow = variant === "glow";
   const line = variant === "minimal";
-
-  // as tall as its text; CSS can't do this in every browser yet
-  useBrowserLayoutEffect(() => {
-    const el = area.current!;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [text]);
 
   const add = (list: FileList | File[]) => {
     const more = [...list].map((file, i) => ({ id: count + i, file }));
@@ -194,19 +193,26 @@ export function PromptBox({ onSend, streaming = false, onStop, label = "Message"
     setCount(count + more.length);
     setFiles((now) => [...now, ...more]);
   };
-  const send = () => {
+  const send = async () => {
     if (!ready) return;
-    onSend(text.trim(), files.map(({ file }) => file));
-    setText("");
-    setFiles([]);
-    setSent(sent + 1);
+    setSending(true);
+    try {
+      await onSend(text.trim(), files.map(({ file }) => file));
+      setText("");
+      setFiles((now) => now.filter((one) => !files.includes(one)));
+      setSent(sent + 1);
+    } catch {
+      // the owner has said why, and everything stays to try again
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        send();
+        void send();
       }}
       onDragOver={(e) => {
         if (!attachments || !e.dataTransfer.types.includes("Files")) return;
@@ -254,27 +260,21 @@ export function PromptBox({ onSend, streaming = false, onStop, label = "Message"
             ))}
           </AnimatePresence>
         </ul>
-        <textarea
-          ref={area}
-          rows={1}
-          aria-label={label}
-          placeholder={placeholder}
-          disabled={disabled}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
+        <div
           onPaste={(e) => {
             if (!attachments || !e.clipboardData.files.length) return;
             e.preventDefault();
             add(e.clipboardData.files);
           }}
           onKeyDown={(e) => {
-            // Enter also confirms a word in Japanese, Chinese and Korean keyboards, which is not sending
-            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+            // Enter also confirms a word in Japanese, Chinese and Korean keyboards, which is not sending, and a mention
+            if (e.key !== "Enter" || e.shiftKey || e.defaultPrevented || e.nativeEvent.isComposing) return;
             e.preventDefault();
-            send();
+            void send();
           }}
-          className="max-h-44 w-full resize-none bg-transparent px-2.5 py-2 leading-normal outline-none [scrollbar-color:color-mix(in_oklab,var(--foreground)_25%,transparent)_transparent] [scrollbar-width:thin] placeholder:text-muted-foreground disabled:cursor-not-allowed max-sm:text-base"
-        />
+        >
+          <MentionMenu rows={1} label={label} placeholder={placeholder} disabled={disabled} readOnly={sending} color={color} value={text} onValueChange={setText} search={mentions} />
+        </div>
         <div className="flex items-center gap-1">
           {attachments && (
             <>

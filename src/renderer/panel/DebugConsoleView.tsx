@@ -13,7 +13,7 @@ export function DebugConsoleView() {
   useEffect(() => void end.current?.scrollIntoView({ block: 'nearest' }), [log])
   return (
     <div className="column">
-      <Scrollbar variant="gooey" autoHide label="Debug Console" className="fill">
+      <Scrollbar autoHide label="Debug Console" className="fill">
         <pre className="log">{log.map((entry) => <span key={entry.id} className={COLORS[entry.kind]}>{entry.text}</span>)}</pre>
         <div ref={end} />
       </Scrollbar>

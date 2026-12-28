@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net'
 
 export type Turn =
-  | { text: string }
+  | { text: string; thought?: string }
   | { tool: string; args: object }
   | { tools: { tool: string; args: object }[] }
   | { status: number; message: string }
@@ -62,6 +62,7 @@ function answer(res: ServerResponse, turn: Turn, stream: boolean): void {
   res.setHeader('content-type', 'text/event-stream')
   const part = (delta: object, finish: string | null = null, extra = {}) =>
     res.write(`data: ${JSON.stringify({ ...head, object: 'chat.completion.chunk', choices: [{ index: 0, delta, finish_reason: finish }], ...extra })}\n\n`)
+  if ('text' in turn && turn.thought) part({ role: 'assistant', reasoning_content: turn.thought })
   part(message)
   part({}, finish_reason, { usage })
   res.end('data: [DONE]\n\n')

@@ -45,7 +45,7 @@ export function Workbench() {
               if (inPixels > 0 && !s.sideView) s.toggleSideBar()
             }}
           >
-            <aside className="side-bar column" aria-label={sideView ? TITLES[sideView] : undefined}>
+            <aside className="side-bar column" inert={sideView === null} aria-label={sideView ? TITLES[sideView] : undefined}>
               <h2>{sideView && TITLES[sideView]}</h2>
               {root ? (
                 // Hidden, not unmounted, so each view keeps its state.

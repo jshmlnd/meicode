@@ -8,6 +8,7 @@ import { registerDebugIpc } from './debug'
 import { registerExtensionsIpc } from './extensions'
 import * as files from './fs'
 import { Git } from './git'
+import { mediaUrl } from './media'
 import { registerNotesIpc } from './notes'
 import { log } from './output'
 import { createPty, registerPtyEvents } from './pty'
@@ -17,7 +18,7 @@ import { listFiles, replaceText, searchText } from './search'
 import { cancelSteps } from './steps'
 import { DEFAULT_SETTINGS, loadSettings, setSetting, watchSettings } from './settings'
 import {
-  allWindows, contextFor, createWindow, openFolderDialog, recentFolders, send, setRoot, type WindowContext
+  allWindows, contextFor, createWindow, forgetFolder, openFolderDialog, recentFolders, requireFolder, send, setRoot, type WindowContext
 } from './windows'
 import { ask, commit, noteSave, push, registerWorkflowIpc } from './workflow'
 
@@ -60,10 +61,17 @@ export function registerIpc(): void {
   handle('workspace:newWindow', () => void createWindow(null))
   handle('workspace:newTerminalWindow', (ctx) => void createWindow(ctx.root, true))
   handle('workspace:recent', () => recentFolders())
-  handle('workspace:open', (ctx, folder: string) => {
+  /** A page may only name folders that the user has opened. */
+  const known = (folder: string) => {
     if (!recentFolders().includes(folder)) throw new Error('not a recent folder')
-    setRoot(ctx, folder)
+    return folder
+  }
+  handle('workspace:open', (ctx, folder: string, newWindow?: boolean) => {
+    if (!newWindow) return setRoot(ctx, known(folder))
+    requireFolder(known(folder))
+    createWindow(folder)
   })
+  handle('workspace:forget', (_ctx, folder: string) => forgetFolder(known(folder)))
 
   handle('workspace:reveal', (ctx, rel: string) => shell.showItemInFolder(inside(ctx, rel)))
   handle('workspace:ask', (ctx, message: string, buttons: string[]) => ask(ctx, message, buttons))
@@ -95,6 +103,7 @@ export function registerIpc(): void {
   handle('git:status', (ctx) => gitOf(ctx).status())
   handle('git:show', (ctx, ref: 'HEAD' | 'INDEX', rel: string) => gitOf(ctx).show(ref, rel))
   handle('git:blame', (ctx, rel: string) => gitOf(ctx).blame(rel))
+  handle('git:log', (ctx, count: number) => gitOf(ctx).history(count))
   handle('git:writeIndex', (ctx, rel: string, expected: string, text: string) =>
     gitOf(ctx).writeIndex(rel, expected, text)
   )
@@ -126,6 +135,7 @@ export function registerIpc(): void {
   handle('search:files', (ctx) => listFiles(rootOf(ctx)))
 
   handle('fs:read', (ctx, rel: string) => files.readFile(inside(ctx, rel)))
+  handle('fs:mediaUrl', (ctx, rel: string) => mediaUrl(inside(ctx, rel)))
   handle('fs:write', (ctx, rel: string, text: string, eol: Eol, bom: boolean, expectedStamp?: string) => {
     const abs = inside(ctx, rel)
     noteSave(abs)

@@ -8,9 +8,23 @@ Every command is in **Help > Show All Commands** (Ctrl+Shift+P). Ctrl+P opens a 
 - **Autosave** saves files and notes a second after you stop typing. It leaves new text files, `settings.json` and files that changed on disk to you.
 - **Save as** can write anywhere, but Meicode only opens files in the open folder.
 
+- The **path** above the editor opens the files beside this one. The name of the folder above the file tree goes to a recent folder. Right-click one to open it in a new window, copy its path, or remove it from the list. Nothing on the disk is deleted by that.
+- **Preview**, above the editor or with a right-click in the file tree, shows Markdown, JSON, CSV, TSV and SVG files the way they are meant to look. JSON files over 500 KB are not previewed, and of a table the first 1,000 rows are shown.
+- Rest on an image or a video in the file tree to have a look at it without opening it.
+- **Images** (PNG, JPEG, GIF, WebP, AVIF, BMP, ICO) open as pictures. Pull the **Zoom** slider to look closer, up to 8 times. Click a picture to fill the window, and again to zoom in there. Drag to move, `Escape` to go back.
+- **Videos** (MP4, M4V, MOV, WebM, MKV) open in a player. `Space` plays and pauses, the arrows jump 5 seconds, `M` is for sound and `F` for the full screen. Point at the speed (`1×`) for a slider from 0.1× to 3×; click it to go back to 1×. A file with a codec that Chromium does not know, such as some MKV files, cannot be played.
+
 ## Search and replace
 
 Find in Files looks through the open folder, except files that git ignores. Turn on **Replace** below the search box to change every match. With **Regex** on, `$1` stands for the first group. Save your edits first: files with unsaved edits are not changed.
+
+## Source Control
+
+**Commit history**, beside the branch, lists the commits of the branch with their whole message. It shows them, it does not change them.
+
+## Notes and TODO
+
+**Open the board**, beside the TODO box, shows the TODOs of every repository, a column for each. Drag one to another column to move it. Click cards to pick them, then tick, move or delete all of them at once. With the keyboard, Space picks a card up and the arrow keys move it.
 
 ## Terminal
 
@@ -33,6 +47,10 @@ Find in Files looks through the open folder, except files that git ignores. Turn
 ## AI
 
 Add a key in **Settings > AI Keys**, then choose a model in the AI panel. The agent asks before it runs a command. Commands you always allow are listed in **Settings > Permissions**.
+
+- Type `@` to name a file or folder. The agent then reads it itself.
+- **Ask again** and **Edit** start over from that message. They leave files as they are. To take back what a run did, use **Checkpoints** at the top of the panel.
+- When a run ends while you look at something else, the bell in the title bar says so. It also says when there is a new version of Meicode, which is looked for each time Meicode opens. Turn that off in **Settings > Updates**. The bell keeps the notices of this window until it closes.
 
 ## Settings
 

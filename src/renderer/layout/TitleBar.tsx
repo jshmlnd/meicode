@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import symbol from '../../../resources/meicode-logo-kit/svg/meicode-symbol-color-on-dark.svg'
 import { Button } from '@/components/button'
 import { MenuButtons, type MenuButtonsItem } from '@/components/menu-buttons'
 import { TitleBar as Bar } from '@/components/title-bar'
@@ -6,15 +7,21 @@ import { Tooltip } from '@/components/tooltip'
 import { allCommands, keyOf, runCommand } from '../commands'
 import { useDebug } from '../debug/state'
 import { activeTab, docKey } from '../editor/tabs'
+import { openRecent, useRecent } from '../explorer/recent'
 import { useStore } from '../store'
 import { Icon, type IconName } from '../ui/Icon'
 import { fromMenu } from './menuFocus'
-import { openRecent } from './Welcome'
+import { Notices } from './Notices'
+
+/** Commands are registered after the first draw. */
+function shortcut(id: string): string | undefined {
+  const command = allCommands().find((c) => c.id === id)
+  return command && (keyOf(command) ?? command.hint)
+}
 
 /** A row that runs a command and shows its shortcut. */
 function item(id: string, label: string, disabled = false): MenuButtonsItem {
-  const command = allCommands().find((c) => c.id === id)
-  return { label, disabled, shortcut: command && (keyOf(command) ?? command.hint), onSelect: () => fromMenu(() => runCommand(id)) }
+  return { label, disabled, shortcut: shortcut(id), onSelect: () => fromMenu(() => runCommand(id)) }
 }
 
 export function TitleBar() {
@@ -28,11 +35,10 @@ export function TitleBar() {
   const isFile = useStore((s) => activeTab(s.editor)?.kind === 'file')
   const debugging = useDebug((s) => s.status !== 'idle')
   const paused = useDebug((s) => s.status === 'paused')
-  const [recent, setRecent] = useState<string[]>([])
+  const recent = useRecent((s) => s.list)
   const [maximized, setMaximized] = useState(false)
-  const { window: win, workspace } = window.meicode
+  const { window: win } = window.meicode
   useEffect(() => {
-    void workspace.recent().then(setRecent)
     void win.isMaximized().then(setMaximized)
     return win.onMaximized(setMaximized)
   }, [])
@@ -134,6 +140,7 @@ export function TitleBar() {
       items: [
         item('palette.commands', 'Show All Commands'),
         item('help.docs', 'Documentation'),
+        item('help.tour', 'Take the Tour'),
         item('help.notes', 'Show Release Notes'),
         item('settings.shortcuts', 'Keyboard Shortcuts'),
         'separator',
@@ -150,7 +157,11 @@ export function TitleBar() {
 
   return (
     <Bar
+      variant="command"
+      onCommand={() => runCommand('palette.files')}
+      shortcut={shortcut('palette.files')}
       color="var(--title-bar)"
+      icon={<img src={symbol} alt="" draggable={false} className="size-6" />}
       title={root ? root.split(/[\\/]/).pop()! : 'No folder open'}
       subtitle="meicode"
       unsaved={unsaved}
@@ -158,10 +169,15 @@ export function TitleBar() {
       onMaximizedChange={() => void win.toggleMaximize()}
       onMinimize={() => void win.minimize()}
       onClose={() => void win.close()}
-      className="shrink-0"
-      actions={<LayoutToggles />}
+      className="shrink-0 border-0"
+      actions={
+        <>
+          <LayoutToggles />
+          <Notices />
+        </>
+      }
     >
-      <MenuButtons variant="gooey" menus={menus} />
+      <MenuButtons menus={menus} />
     </Bar>
   )
 }
@@ -176,7 +192,7 @@ function LayoutToggles() {
     { id: 'view.right', label: 'Toggle Secondary Side Bar', icon: 'sideRight', on: right }
   ]
   return toggles.map(({ id, label, icon, on }) => (
-    <Tooltip key={id} variant="gooey" side="bottom" label={label}>
+    <Tooltip key={id} side="bottom" label={label}>
       <Button variant="ghost" size="sm" className={on ? 'w-8 px-0 text-(--accent-text)' : 'w-8 px-0'} aria-label={label} aria-pressed={on} onClick={() => runCommand(id)}>
         <Icon name={icon} />
       </Button>

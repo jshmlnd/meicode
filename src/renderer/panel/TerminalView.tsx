@@ -2,11 +2,10 @@ import '@xterm/xterm/css/xterm.css'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import { useEffect, useRef, useState } from 'react'
-import { Button } from '@/components/button'
+import { TerminalPanel } from '@/components/terminal-panel'
 import { cssColor } from '../cssColor'
 import { errorText } from '../errors'
 import { useStore } from '../store'
-import { Icon } from '../ui/Icon'
 
 const FOCUS = 'meicode:focus-terminal'
 
@@ -102,42 +101,33 @@ export function TerminalView({ visible }: { visible: boolean }) {
 
   return (
     <div className="terminals" hidden={!visible}>
-      <div className="terminal-hosts">
-        {items.map(({ key, command, ...item }) => (
-          <TerminalHost
-            key={key === WORKFLOW ? `run${run}` : key}
-            attach={key === WORKFLOW ? run : undefined}
-            shown={item.group === group}
-            focused={visible && key === active}
-            command={command}
-            onShell={(shell) => (shell === undefined ? shells.delete(key) : shells.set(key, shell))}
-            onFocus={() => setActive(key)}
-            onExit={() => remove(key)}
-          />
-        ))}
-      </div>
-      <div className="terminal-list" role="tablist" aria-label="Terminals" aria-orientation="vertical">
-        <Button variant="ghost" size="sm" aria-label="New terminal" title="New Terminal" onClick={() => add()}>
-          <Icon name="add" />
-        </Button>
-        {items.map(({ key, name = `Terminal ${key}` }) => (
-          <span key={key} className="terminal-item">
-            <button role="tab" aria-selected={key === active} title={name} onClick={() => setActive(key)}>
-              {name}
-            </button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="size-7 px-0"
-              aria-label={key === WORKFLOW ? 'Kill Workflow terminal' : `Kill terminal ${key}`}
-              title="Kill Terminal"
-              onClick={() => remove(key)}
-            >
-              <Icon name="close" />
-            </Button>
-          </span>
-        ))}
-      </div>
+      <TerminalPanel
+        size="sm"
+        color="var(--bg-active)"
+        className="h-full rounded-none border-0 bg-transparent"
+        tabs={items.map(({ key, name = `Terminal ${key}` }) => ({
+          id: String(key), title: name, closeLabel: key === WORKFLOW ? 'Kill Workflow terminal' : `Kill terminal ${key}`
+        }))}
+        value={String(active ?? '')}
+        onValueChange={(id) => setActive(Number(id))}
+        onAdd={() => add()}
+        onClose={(id) => remove(Number(id))}
+      >
+        <div className="terminal-hosts">
+          {items.map(({ key, command, ...item }) => (
+            <TerminalHost
+              key={key === WORKFLOW ? `run${run}` : key}
+              attach={key === WORKFLOW ? run : undefined}
+              shown={item.group === group}
+              focused={visible && key === active}
+              command={command}
+              onShell={(shell) => (shell === undefined ? shells.delete(key) : shells.set(key, shell))}
+              onFocus={() => setActive(key)}
+              onExit={() => remove(key)}
+            />
+          ))}
+        </div>
+      </TerminalPanel>
     </div>
   )
 }

@@ -1,9 +1,11 @@
 import type { editor } from 'monaco-editor/editor/editor.api'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/button'
-import { Scrollbar } from '@/components/scrollbar'
-import { Switch } from '@/components/switch'
+import { EmptyState } from '@/components/empty-state'
+import { Inspector } from '@/components/inspector'
+import { type Graph, NodeGraph } from '@/components/node-graph'
 import { TextInput } from '@/components/text-input'
+import { Icon } from '../ui/Icon'
 import { toast } from '../ui/toast'
 import { type Flow, formatFlow, nameProblem, parseFlow, removeBranch, renameBranch, setEdge, starterFlow } from '../../shared/workflow'
 import { open } from '../editor/actions'
@@ -11,8 +13,7 @@ import { getModel } from '../editor/models'
 import { errorText } from '../errors'
 import { useStore } from '../store'
 import { finishBranch, startBranch } from './actions'
-import { Canvas } from './Canvas'
-import { Steps } from './Steps'
+import { stepSections } from './Steps'
 
 const LF = 1 // monaco EndOfLinePreference.LF
 // Monaco's models have these, but its types leave them out.
@@ -72,11 +73,9 @@ export function WorkflowView({ path }: { path: string }) {
   if (!model) return null
   if (model === 'missing') {
     return (
-      <div className="empty">
-        <p>This repository has no workflow yet.</p>
-        <Button className="mt-3" onClick={() => void create()}>
-          Create Workflow
-        </Button>
+      <div className="flex flex-col items-center">
+        <EmptyState variant="stack" size="sm" color="var(--bg-active)" icon={<Icon name="workflow" />} title="This repository has no workflow yet." className="pb-5" />
+        <Button onClick={() => void create()}>Create Workflow</Button>
       </div>
     )
   }
@@ -95,6 +94,8 @@ function Editor({ path, model }: { path: string; model: Model }) {
     const typing = model.onDidChangeContent(() => setText(model.getValue(LF)))
     return () => typing.dispose()
   }, [model])
+
+  const [adding, setAdding] = useState<number>()
 
   const { flow, problem } = useMemo(() => {
     try {
@@ -127,13 +128,13 @@ function Editor({ path, model }: { path: string; model: Model }) {
   }
 
   const select = (name: string | null, fresh = false) =>
-    setSelected((now) => (name === null ? undefined : now?.name === name ? now : { key: nextKey.current++, name, fresh }))
+    setSelected((now) => (name === null ? undefined : now?.name === name && !fresh ? now : { key: nextKey.current++, name, fresh }))
 
-  const add = () => {
+  const add = (place?: { x: number; y: number }) => {
     let name = 'branch'
     for (let n = 2; nameProblem(flow, name); n++) name = `branch-${n}`
     const y = Math.max(0, ...flow.branches.map((b) => b.y + 90))
-    edit((f) => ({ ...f, branches: [...f.branches, { name, protected: false, x: 0, y }] }))
+    edit((f) => ({ ...f, branches: [...f.branches, { name, protected: false, x: 0, y, ...place }] }))
     select(name, true)
   }
 
@@ -146,12 +147,13 @@ function Editor({ path, model }: { path: string; model: Model }) {
     e.preventDefault()
   }
 
+  const steps = stepSections(flow, edit, adding, setAdding)
   const branch = flow.branches.find((b) => b.name === selected?.name)
   const saveFirst = dirty ? 'Save the workflow first' : undefined
   return (
     <div className="column workflow" onKeyDown={onKeyDown}>
       <header className="view-actions">
-        <Button variant="outline" size="sm" onClick={add}>
+        <Button variant="outline" size="sm" onClick={() => add()}>
           Add Branch
         </Button>
         <Button variant="outline" size="sm" className="push" disabled={dirty || !!busy} title={saveFirst} onClick={() => void startBranch()}>
@@ -162,53 +164,88 @@ function Editor({ path, model }: { path: string; model: Model }) {
         </Button>
       </header>
       <div className="flow-row">
-        <Canvas flow={flow} selected={branch?.name ?? null} onSelect={select} edit={edit} />
-        <aside className="flow-side column" aria-label="Workflow details">
-          <Scrollbar variant="gooey" autoHide label="Workflow details" className="fill">
-            {branch && selected && (
-              <section className="flow-branch" aria-label="Branch">
-                <BranchName
-                  key={selected.key}
-                  flow={flow}
-                  name={branch.name}
-                  fresh={!!selected.fresh}
-                  onRename={(to) => {
-                    setSelected({ ...selected, name: to })
-                    edit((f) => renameBranch(f, branch.name, to))
-                  }}
-                />
-                <Switch
-                  variant="gooey"
-                  size="sm"
-                  label="Protected"
-                  checked={branch.protected}
-                  onCheckedChange={(on) =>
-                    edit((f) => ({ ...f, branches: f.branches.map((b) => (b.name === branch.name ? { ...b, protected: on } : b)) }))
-                  }
-                />
-                {flow.branches
-                  .filter((b) => b !== branch)
-                  .map(({ name }) => (
-                    <Switch
-                      key={name}
-                      variant="gooey"
-                      size="sm"
-                      label={`Merges into ${name}`}
-                      checked={flow.edges.some((e) => e.from === branch.name && e.to === name)}
-                      onCheckedChange={(on) => edit((f) => setEdge(f, { from: branch.name, to: name }, on))}
-                    />
-                  ))}
-                <Button variant="outline" size="sm" onClick={() => edit((f) => removeBranch(f, branch.name))}>
-                  Remove Branch
-                </Button>
-              </section>
-            )}
-            <Steps flow={flow} edit={edit} />
-          </Scrollbar>
+        <NodeGraph
+          size="sm"
+          label="Branches"
+          className="flow-canvas"
+          value={{
+            nodes: flow.branches.map(({ name, x, y, protected: safe }) => ({ id: name, title: name, x, y, icon: safe && <Icon name="lock" />, description: safe ? 'Protected' : undefined })),
+            edges: flow.edges
+          }}
+          onValueChange={(graph) => edit((f) => drawn(f, graph))}
+          selected={branch?.name ?? null}
+          onSelect={select}
+          onRename={(name) => select(name, true)}
+          onAdd={add}
+        />
+        <aside className="flow-side" aria-label="Workflow details">
+          <Inspector
+            size="sm"
+            className="rounded-none border-0 bg-transparent"
+            title={branch?.name ?? 'Workflow'}
+            icon={<Icon name="workflow" />}
+            values={{
+              protected: !!branch?.protected,
+              ...Object.fromEntries(flow.branches.map(({ name }) => [`into ${name}`, flow.edges.some((e) => e.from === branch?.name && e.to === name)]))
+            }}
+            onChange={(name, on) =>
+              branch &&
+              edit((f) =>
+                name === 'protected'
+                  ? { ...f, branches: f.branches.map((b) => (b.name === branch.name ? { ...b, protected: !!on } : b)) }
+                  : setEdge(f, { from: branch.name, to: name.slice('into '.length) }, !!on)
+              )
+            }
+            sections={[
+              ...(branch && selected
+                ? [{
+                    title: 'Branch',
+                    rows: [
+                      {
+                        name: 'name', label: 'Name', type: 'own' as const,
+                        field: (
+                          <BranchName
+                            key={selected.key}
+                            flow={flow}
+                            name={branch.name}
+                            fresh={!!selected.fresh}
+                            onRename={(to) => {
+                              setSelected({ ...selected, name: to })
+                              edit((f) => renameBranch(f, branch.name, to))
+                            }}
+                          />
+                        )
+                      },
+                      { name: 'protected', label: 'Protected', type: 'toggle' as const },
+                      ...flow.branches.filter((b) => b !== branch).map(({ name }) => ({ name: `into ${name}`, label: `Merges into ${name}`, type: 'toggle' as const }))
+                    ],
+                    children: (
+                      <Button variant="outline" size="sm" onClick={() => edit((f) => removeBranch(f, branch.name))}>
+                        Remove Branch
+                      </Button>
+                    )
+                  }]
+                : []),
+              ...steps
+            ]}
+          />
+          <p className="empty">Steps run only for git actions made in meicode.</p>
         </aside>
       </div>
     </div>
   )
+}
+
+/** The flow as it was drawn: branches moved or removed, lines drawn or removed. */
+function drawn(flow: Flow, { nodes, edges }: Graph): Flow {
+  const places = new Map(nodes.map((n) => [n.id, n]))
+  const lines = new Set(edges.map((e) => `${e.from}\0${e.to}`))
+  let next = flow
+  for (const { name } of flow.branches) if (!places.has(name)) next = removeBranch(next, name)
+  for (const e of next.edges) if (!lines.has(`${e.from}\0${e.to}`)) next = setEdge(next, e, false)
+  for (const { from, to } of edges) if (places.has(from) && places.has(to)) next = setEdge(next, { from, to }, true)
+  const moved = next.branches.some((b) => places.get(b.name)!.x !== b.x || places.get(b.name)!.y !== b.y)
+  return moved ? { ...next, branches: next.branches.map((b) => ({ ...b, x: places.get(b.name)!.x, y: places.get(b.name)!.y })) } : next
 }
 
 function BranchName(props: { flow: Flow; name: string; fresh: boolean; onRename: (to: string) => void }) {
@@ -218,6 +255,7 @@ function BranchName(props: { flow: Flow; name: string; fresh: boolean; onRename:
   return (
     <TextInput
       label="Branch name"
+      hideLabel
       error={problem ? `"${text}" ${problem}` : undefined}
       autoFocus={fresh}
       onFocus={(e) => fresh && e.target.select()}

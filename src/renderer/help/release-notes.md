@@ -1,7 +1,11 @@
 # Release Notes
 
-## Unreleased
+## 0.2.0 Beta 1
 
+A first look at the next version. Some things may still change or break.
+
+- Meicode is open source now, under the MIT license.
+- A logo: a plum blossom that holds an asterisk. It is on the program, its installer, the title bar and the empty editor.
 - Menus for File, Edit, View, Run, Terminal and Help, and buttons in the title bar that show or hide the side bars and the panel.
 - A Settings page: preferences, layout density, keyboard shortcuts, snippets, AI keys, permissions and extensions.
 - Extensions from Open VSX: themes, file icons, snippets and languages.
@@ -9,7 +13,12 @@
 - New text files, Save as, and Autosave.
 - Replace in Files.
 - Split terminals, a window just for terminals, and tasks from `package.json` and `.vscode/tasks.json`.
-- A new look, made with MeiUI.
+- A new look, made with MeiUI. The parts of the window glide when they open, unless Windows is set to show fewer animations.
+- A photo viewer and a video player for image and video files, and a look at them when you rest on one in the file tree.
+- A **Preview** button for Markdown, JSON, CSV, TSV and SVG files, also with a right-click in the file tree, a board for TODOs, and the commit history.
+- In the AI panel: `@` for files, saved prompts, ask again, edit a message, a list of checkpoints.
+- Meicode looks for a new version when it opens, and the bell says if there is one. Turn it off in **Settings > Updates**.
+- A path above the editor, a menu of recent folders, a list of past notices, and a tour (**Help: Take the Tour**).
 
 ## 0.1.0
 

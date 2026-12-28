@@ -3,18 +3,22 @@ import { Button } from '@/components/button'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ContextMenu, type ContextMenuItem } from '@/components/context-menu'
 import { FileTree, type FileTreeNode } from '@/components/file-tree'
+import { Peek } from '@/components/peek'
 import { Scrollbar } from '@/components/scrollbar'
 import { Tooltip } from '@/components/tooltip'
 import { toast } from '../ui/toast'
 import type { DirEntry } from '../../shared/api'
-import { baseName, makeRoomFor, open, openText, pathRemoved, pathRenamed } from '../editor/actions'
-import { activeTab } from '../editor/tabs'
+import { mediaType } from '../../shared/media'
+import { baseName, makeRoomFor, open, openPreview, openText, pathRemoved, pathRenamed } from '../editor/actions'
+import { activeTab, canPreview } from '../editor/tabs'
 import { errorText } from '../errors'
 import { useExtensions } from '../extensions/state'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
 import { NameInput } from '../ui/NameInput'
+import { FolderSwitcher } from './FolderSwitcher'
 import { fileIcon, folderIcon, iconUrl } from './icons'
+import { MediaPeek } from './MediaPeek'
 import { dirsToRefresh, parentDir, sortEntries } from './tree'
 
 type Editing = { kind: 'rename'; path: string } | { kind: 'file' | 'folder'; parent: string }
@@ -30,6 +34,12 @@ export function revealActive(): void {
   window.dispatchEvent(new Event('meicode:reveal-active'))
 }
 
+/** Opens a folder in the tree. */
+export function revealFolder(path: string): void {
+  useStore.getState().showSideView('explorer')
+  window.dispatchEvent(new CustomEvent('meicode:reveal-folder', { detail: path }))
+}
+
 /** Asks for a name in the tree, and opens the new file. */
 export function newFile(): void {
   useStore.getState().showSideView('explorer')
@@ -37,7 +47,6 @@ export function newFile(): void {
 }
 
 export function Explorer() {
-  const root = useStore((s) => s.root)!
   const active = useStore((s) => activeTab(s.editor))
   const activePath = active?.kind === 'file' ? active.path : undefined
   const [dirs, setDirs] = useState<Record<string, DirEntry[]>>({})
@@ -96,6 +105,16 @@ export function Explorer() {
     window.addEventListener('meicode:reveal-active', run)
     return () => window.removeEventListener('meicode:reveal-active', run)
   }, [activePath, reveal])
+
+  useEffect(() => {
+    const run = (e: Event) => {
+      const path = (e as CustomEvent<string>).detail
+      reveal(path)
+      expand(path)
+    }
+    window.addEventListener('meicode:reveal-folder', run)
+    return () => window.removeEventListener('meicode:reveal-folder', run)
+  }, [reveal, expand])
 
   const startNew = (kind: 'file' | 'folder', parent: string) => {
     if (parent) expand(parent)
@@ -174,6 +193,10 @@ export function Explorer() {
   }
 
   const nodes = useMemo(() => toNodes(''), [dirs, expanded, editing, icons])
+  const peeks = useMemo(() => {
+    const media = Object.values(dirs).flat().filter((e) => !e.isDir && mediaType(e.path) && !(editing?.kind === 'rename' && editing.path === e.path))
+    return Object.fromEntries(media.map(({ path, name }) => [path, { title: name, media: <MediaPeek path={path} /> }]))
+  }, [dirs, editing])
 
   const onKey = (node: FileTreeNode, e: KeyboardEvent) => {
     if (e.key === 'F2') setEditing({ kind: 'rename', path: node.id })
@@ -184,6 +207,9 @@ export function Explorer() {
 
   const targetDir = menu ? (menu.children ? menu.id : parentDir(menu.id)) : ''
   const menuItems: ContextMenuItem[] = [
+    ...(menu && !menu.children && canPreview({ kind: 'file', path: menu.id })
+      ? [{ label: 'Preview', onSelect: () => openPreview({ kind: 'file', path: menu.id }) }, 'separator' as const]
+      : []),
     { label: 'New File', onSelect: () => startNew('file', targetDir) },
     { label: 'New Folder', onSelect: () => startNew('folder', targetDir) },
     ...(menu
@@ -207,40 +233,41 @@ export function Explorer() {
       onDrop={(e) => dropInto(e.dataTransfer.getData('text/x-tree-id'), '')}
     >
       <header className="view-actions">
-        <strong>{root.slice(root.lastIndexOf('\\') + 1)}</strong>
-        <Tooltip variant="gooey" label="New file">
-          <Button variant="ghost" size="sm" className="push w-8 px-0" aria-label="New file" onClick={() => startNew('file', '')}>
+        <FolderSwitcher />
+        <Tooltip label="New file">
+          <Button variant="ghost" size="sm" className="w-8 px-0" aria-label="New file" onClick={() => startNew('file', '')}>
             <Icon name="newFile" />
           </Button>
         </Tooltip>
-        <Tooltip variant="gooey" label="New folder">
+        <Tooltip label="New folder">
           <Button variant="ghost" size="sm" className="w-8 px-0" aria-label="New folder" onClick={() => startNew('folder', '')}>
             <Icon name="newFolder" />
           </Button>
         </Tooltip>
       </header>
-      <ContextMenu variant="gooey" items={menuItems} className="flex min-h-0 flex-1 flex-col">
-        <Scrollbar variant="gooey" autoHide label="Files" className="fill">
-          <FileTree
-            variant="gooey"
-            className="mx-1 w-auto pb-1"
-            nodes={nodes}
-            value={picked}
-            open={expanded}
-            onOpenChange={(id, on) => (on ? expand(id) : setExpanded((s) => new Set([...s].filter((x) => x !== id))))}
-            onValueChange={(id, node) => {
-              if (id === NEW_ID) return
-              setPicked(id)
-              if (!node.children) open({ kind: 'file', path: id })
-            }}
-            onKey={onKey}
-            onContextMenu={setMenu}
-            onDropInto={(dragged, node) => dropInto(dragged, node.children ? node.id : parentDir(node.id))}
-          />
+      <ContextMenu items={menuItems} className="flex min-h-0 flex-1 flex-col">
+        <Scrollbar autoHide label="Files" className="fill">
+          <Peek items={peeks}>
+            <FileTree
+              variant="lines"
+              className="mx-1 w-auto pb-1"
+              nodes={nodes}
+              value={picked}
+              open={expanded}
+              onOpenChange={(id, on) => (on ? expand(id) : setExpanded((s) => new Set([...s].filter((x) => x !== id))))}
+              onValueChange={(id, node) => {
+                if (id === NEW_ID) return
+                setPicked(id)
+                if (!node.children) open({ kind: 'file', path: id })
+              }}
+              onKey={onKey}
+              onContextMenu={setMenu}
+              onDropInto={(dragged, node) => dropInto(dragged, node.children ? node.id : parentDir(node.id))}
+            />
+          </Peek>
         </Scrollbar>
       </ContextMenu>
       <ConfirmDialog
-        variant="gooey"
         open={deleting !== undefined}
         title={`Move "${baseName(deleting ?? '')}" to the Recycle Bin?`}
         description={

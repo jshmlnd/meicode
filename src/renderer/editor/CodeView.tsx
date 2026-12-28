@@ -30,8 +30,8 @@ const MESSAGES = {
   tooLarge: 'This file is not shown because it is larger than 50 MB.'
 }
 
-/** One Monaco editor per group; tabs swap its model. */
-export function CodeView({ groupId, doc, hidden }: { groupId: string; doc: string; hidden: boolean }) {
+/** One Monaco editor per group; tabs swap its model. Without a `doc` it waits, and keeps where each text was. */
+export function CodeView({ groupId, doc, hidden }: { groupId: string; doc: string | null; hidden: boolean }) {
   const host = useRef<HTMLDivElement>(null)
   const [ed, setEd] = useState<editor.IStandaloneCodeEditor>()
   const [message, setMessage] = useState<string>()
@@ -68,6 +68,11 @@ export function CodeView({ groupId, doc, hidden }: { groupId: string; doc: strin
 
   useEffect(() => {
     if (!ed) return
+    if (doc === null) {
+      ed.setModel(null)
+      setShown(undefined)
+      return
+    }
     let stale = false
     getModel(doc).then(
       (model) => {
@@ -90,8 +95,8 @@ export function CodeView({ groupId, doc, hidden }: { groupId: string; doc: strin
     }
   }, [ed, doc])
 
-  useScmDecorations(ed, shown === doc ? doc : undefined)
-  useDebugDecorations(ed, shown === doc ? doc : undefined)
+  useScmDecorations(ed, shown === doc ? shown : undefined)
+  useDebugDecorations(ed, shown === doc ? shown : undefined)
 
   useEffect(() => {
     watch.current = watchFocus()

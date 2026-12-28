@@ -17,3 +17,6 @@ The agent's work is reviewable and revertable inside the editor itself.
 
 ## Design Principles
 Operate mode: calm, dense, scannable; one accent; the code is the loudest thing on screen.
+
+## Brand
+The logo is in `resources/meicode-logo-kit/`; its usage guide decides which version goes where. The app is dark, so it uses `color-on-dark`, unchanged, with the symbol at 24 px or more.

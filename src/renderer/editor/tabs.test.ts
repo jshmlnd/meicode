@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { canPreview, closeTab, cycleTab, docKey, type EditorState, isDocOpen, noteId, openTab, orderTabs, renamePath, replaceTab, SETTINGS_DOC, splitRight, type Tab, tabKey, togglePreview } from './tabs'
+import { closeTab, cycleTab, docKey, type EditorState, isDocOpen, isMedia, noteId, openTab, orderTabs, previewOf, renamePath, replaceTab, SETTINGS_DOC, splitRight, type Tab, tabKey, togglePreview } from './tabs'
 
 const file = (path: string): Tab => ({ kind: 'file', path })
 const k = (path: string) => tabKey(file(path))
@@ -112,10 +112,17 @@ test('preview is toggled per group', () => {
   expect(togglePreview(togglePreview(s)).groups.map((g) => !!g.preview)).toEqual([false, false])
 })
 
-test('notes and Markdown files can be previewed', () => {
-  expect([canPreview({ kind: 'note', id: 1 }), canPreview(file('README.md')), canPreview(file('a/B.MARKDOWN'))]).toEqual([true, true, true])
-  expect([canPreview(file('a.ts')), canPreview({ kind: 'settings' }), canPreview({ kind: 'diff', path: 'a.md', staged: false }), canPreview(undefined)]).toEqual([
-    false, false, false, false
+test('images and videos are shown; an SVG is text with a preview', () => {
+  expect([file('a.png'), file('a/B.MP4'), file('a.svg'), file('a.ts')].map(isMedia)).toEqual([true, true, false, false])
+  expect([previewOf(file('a.SVG')), previewOf(file('a.png'))]).toEqual(['image', null])
+  expect(isMedia({ kind: 'diff', path: 'a.png', staged: false })).toBe(false)
+})
+
+test('notes, Markdown, JSON and tables can be previewed', () => {
+  expect([previewOf({ kind: 'note', id: 1 }), previewOf(file('README.md')), previewOf(file('a/B.MARKDOWN'))]).toEqual(['markdown', 'markdown', 'markdown'])
+  expect([previewOf(file('a.json')), previewOf(file('a/B.CSV')), previewOf(file('a.tsv'))]).toEqual(['json', 'table', 'table'])
+  expect([previewOf(file('a.ts')), previewOf({ kind: 'settings' }), previewOf({ kind: 'diff', path: 'a.md', staged: false }), previewOf(undefined)]).toEqual([
+    null, null, null, null
   ])
 })
 

@@ -61,7 +61,7 @@ export function Extensions({ settings }: { settings: Settings }) {
     return (
       <div className="settings-row">
         <span className="flex-1">{label}</span>
-        <Dropdown variant="gooey" label={label} options={options} value={value} onValueChange={(v) => void setSetting(key, v === OWN ? null : v)} />
+        <Dropdown label={label} options={options} value={value} onValueChange={(v) => void setSetting(key, v === OWN ? null : v)} />
       </div>
     )
   }
@@ -93,10 +93,9 @@ export function Extensions({ settings }: { settings: Settings }) {
           void search(query, kind)
         }}
       >
-        <Search variant="gooey" label="Search extensions" placeholder="Search extensions (Enter)" value={query} onValueChange={setQuery} className="max-w-none" />
+        <Search label="Search extensions" placeholder="Search extensions (Enter)" value={query} onValueChange={setQuery} className="max-w-none" />
       </form>
       <ToggleGroup
-        variant="gooey"
         label="Kind"
         required
         items={KINDS}

@@ -20,5 +20,5 @@ export function StatusBar() {
   items.push({
     id: 'completions', label: `Completions ${completions ? 'on' : 'off'}`, hint: 'Toggle AI completions', onSelect: toggleCompletions, end: true
   })
-  return <Bar variant="gooey" items={items} className="shrink-0" />
+  return <Bar variant="islands" items={items} className="h-9 shrink-0 px-1.5" />
 }

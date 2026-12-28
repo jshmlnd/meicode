@@ -2,6 +2,7 @@ import { ActivityBar as Bar } from '@/components/activity-bar'
 import { type SideView, useStore } from '../store'
 import { openWorkflow } from '../workflow/actions'
 import { Icon } from '../ui/Icon'
+import { morph } from '../ui/morph'
 
 const ITEMS = [
   { id: 'explorer', label: 'Explorer', icon: <Icon name="files" /> },
@@ -18,16 +19,19 @@ export function ActivityBar() {
   const toggleRight = useStore((s) => s.toggleRight)
   return (
     <Bar
-      variant="gooey"
       items={ITEMS}
       value={active}
       onValueChange={(id) => {
         // The last two are actions: the marked view stays.
         if (id === 'workflow') openWorkflow()
-        else if (id === 'right') toggleRight()
-        else toggle((id ?? active) as SideView)
+        else if (id === 'right') morph(toggleRight)
+        // Going from one view to another moves nothing.
+        else if (id === null || !active) morph(() => toggle((id ?? active) as SideView))
+        else toggle(id as SideView)
       }}
-      className="shrink-0"
+      variant="fill"
+      color="var(--bg-active)"
+      className="shrink-0 border-0 bg-transparent"
     />
   )
 }

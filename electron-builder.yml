@@ -6,6 +6,8 @@ files:
   - out/**
   - package.json
   - resources/**
+  # The page has the logos it needs in out/, and the program its icon.
+  - '!resources/meicode-logo-kit/**'
 # Programs and native modules cannot run from inside the archive.
 asarUnpack:
   - resources/skills/**
@@ -13,9 +15,7 @@ asarUnpack:
   - node_modules/@lydell/node-pty*/**
 npmRebuild: false
 win:
-  target: nsis
-nsis:
-  oneClick: false
-  allowToChangeInstallationDirectory: true
-  artifactName: ${productName}-Setup-${version}.${ext}
+  # build/installer.iss makes the installer out of this folder.
+  target: dir
+  icon: resources/meicode-logo-kit/icons/app-icon.ico
 publish: null

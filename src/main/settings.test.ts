@@ -19,6 +19,7 @@ test('missing file gives the defaults', () => {
     'git.blame.inline': true,
     'ai.ollama.url': 'http://localhost:11434',
     'files.autoSave': false,
+    'updates.checkAtStart': true,
     'layout.density': 'comfortable',
     'editor.colorTheme': null,
     'explorer.iconTheme': null,

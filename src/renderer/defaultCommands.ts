@@ -6,6 +6,7 @@ import { closeActive, cycle, newText, open, saveActive, saveActiveAs, split, tog
 import { type HelpPage } from './editor/tabs'
 import { newFile, revealActive } from './explorer/Explorer'
 import { edit, find } from './layout/menuFocus'
+import { startTour } from './layout/Tour'
 import { quickOpen, showCommands } from './palette/Palette'
 import { pickBranch, popStash, publish, pull, push, stash } from './scm/git'
 import { showReplace, showSearch } from './search/SearchView'
@@ -15,6 +16,7 @@ import { installDebuggers, restartDebugging, startDebugging, step, stopDebugging
 import { openSettings, setSetting } from './settings/open'
 import { useStore } from './store'
 import { REPO } from '../shared/repo'
+import { morph } from './ui/morph'
 import { toast } from './ui/toast'
 import { finishBranch, openWorkflow, startBranch } from './workflow/actions'
 
@@ -45,19 +47,21 @@ export function registerDefaultCommands(): () => void {
     { id: 'view.split', title: 'View: Split Editor Right', keybinding: 'Ctrl+\\', notInTerminal: true, run: split },
     { id: 'view.nextTab', title: 'View: Next Editor', keybinding: 'Ctrl+Tab', run: () => cycle(1) },
     { id: 'view.previousTab', title: 'View: Previous Editor', keybinding: 'Ctrl+Shift+Tab', run: () => cycle(-1) },
-    { id: 'view.sideBar', title: 'View: Toggle Primary Side Bar', keybinding: 'Ctrl+B', run: () => state().toggleSideBar() },
-    { id: 'view.panel', title: 'View: Toggle Panel', keybinding: 'Ctrl+J', run: () => state().togglePanel() },
+    { id: 'view.sideBar', title: 'View: Toggle Primary Side Bar', keybinding: 'Ctrl+B', run: () => morph(state().toggleSideBar) },
+    { id: 'view.panel', title: 'View: Toggle Panel', keybinding: 'Ctrl+J', run: () => morph(state().togglePanel) },
     { id: 'view.terminal', title: 'View: Show Terminal', keybinding: 'Ctrl+`', run: showTerminal },
     { id: 'view.output', title: 'View: Show Output', run: () => state().showPanel('output') },
     { id: 'view.explorer', title: 'View: Show Explorer', keybinding: 'Ctrl+Shift+E', run: () => state().showSideView('explorer') },
     { id: 'view.search', title: 'View: Show Search', keybinding: 'Ctrl+Shift+F', run: showSearch },
     { id: 'view.scm', title: 'View: Show Source Control', keybinding: 'Ctrl+Shift+G', run: () => state().showSideView('scm') },
     { id: 'view.debug', title: 'View: Show Run and Debug', keybinding: 'Ctrl+Shift+D', run: () => state().showSideView('debug') },
-    { id: 'view.right', title: 'View: Toggle Secondary Side Bar', keybinding: 'Ctrl+Alt+B', run: () => state().toggleRight() },
+    { id: 'view.right', title: 'View: Toggle Secondary Side Bar', keybinding: 'Ctrl+Alt+B', run: () => morph(state().toggleRight) },
     { id: 'view.agent', title: 'View: Show AI', keybinding: 'Ctrl+Alt+I', run: () => state().showRight('agent') },
     { id: 'view.notes', title: 'View: Show Notes', run: () => state().showRight('notes') },
     { id: 'view.todo', title: 'View: Show TODO', run: () => state().showRight('todo') },
-    { id: 'view.preview', title: 'View: Toggle Markdown Preview', run: togglePreview },
+    { id: 'view.preview', title: 'View: Toggle Preview', run: togglePreview },
+    { id: 'todo.board', title: 'View: TODO Board', run: () => open({ kind: 'board' }) },
+    { id: 'git.history', title: 'Git: Show Commit History', run: inFolder(() => open({ kind: 'history' })) },
     { id: 'git.branch', title: 'Git: Switch or Create Branch…', run: () => void pickBranch() },
     { id: 'git.pull', title: 'Git: Pull', run: () => void pull() },
     { id: 'git.push', title: 'Git: Push', run: () => void push() },
@@ -96,6 +100,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'settings.extensions', title: 'Preferences: Extensions', run: () => openSettings('extensions') },
     { id: 'settings.json', title: 'Preferences: Open settings.json', run: () => open({ kind: 'settings' }) },
     { id: 'help.docs', title: 'Help: Documentation', run: () => help('documentation') },
+    { id: 'help.tour', title: 'Help: Take the Tour', run: startTour },
     { id: 'help.notes', title: 'Help: Show Release Notes', run: () => help('release-notes') },
     { id: 'help.issue', title: 'Help: Report Issue', run: () => void window.open(`${REPO}/issues/new`) },
     { id: 'help.license', title: 'Help: View License', run: () => help('license') },

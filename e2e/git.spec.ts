@@ -31,7 +31,12 @@ test('stage, commit, branch, publish', async () => {
   expect(git(dir, 'status', '--porcelain')).toBe('?? new.txt')
 
   await page.getByRole('button', { name: /^main\b.*, Switch branch$/ }).click()
+  // This one opens a second picker, which starts empty and stays open.
+  await page.getByRole('option', { name: '+ Create new branch…' }).click()
+  await expect(page.getByRole('combobox', { name: 'Type a name for the new branch' })).toHaveValue('')
+  await expect(page.getByRole('option')).toHaveText(['Type a name first'])
   await page.getByRole('combobox').fill('feat/one')
+  await expect(page.getByRole('option')).toHaveText(['Create "feat/one"'])
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: /^feat\/one\b.*, Switch branch$/ })).toBeVisible()
 

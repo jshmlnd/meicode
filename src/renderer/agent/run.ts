@@ -3,6 +3,8 @@ import {
   type TextUIPart
 } from 'ai'
 import { errorText } from '../errors'
+import { useStore } from '../store'
+import { notify } from '../ui/toast'
 import { type AgentMessage, EMPTY, loadChanges, useAgent } from './state'
 import { languageModel, type ModelRef, useChoice } from './models'
 import { systemPrompt } from './prompt'
@@ -11,6 +13,7 @@ import { agentTools, type Asked } from './tools'
 const MAX_STEPS = 100
 const MAX_TEXT = 200_000
 const MAX_FILE = 10_000_000
+const tooLarge = (name: string) => new Error(`${name} could not be attached: it is larger than 10 MB.`)
 
 const { getState: get, setState: set } = useAgent
 
@@ -37,6 +40,7 @@ function ask(callId: string, asked: Asked, signal: AbortSignal): Promise<string>
       resolve(reply)
     })
     set({ asked: { ...get().asked, [callId]: asked } })
+    tell('The AI needs your answer', asked.kind === 'command' ? asked.command : asked.question)
   })
 }
 
@@ -50,19 +54,31 @@ export function newChat(): void {
 }
 
 /** Resolves once the run has started; rejects, with nothing sent, if it cannot. */
-export async function send(text: string, files: FileUIPart[]): Promise<void> {
+export const send = (text: string, files: FileUIPart[]): Promise<void> =>
+  begin(get().messages, () => [...(text ? [{ type: 'text' as const, text }] : []), ...files.map(attachment)])
+
+/** Asks the question of this message, or the one it answers, once more. What came after it leaves the chat; files stay as they are. */
+export async function again(id: string, text?: string): Promise<void> {
+  const { messages } = get()
+  const at = messages.findLastIndex((m, i) => m.role === 'user' && i <= messages.findIndex((one) => one.id === id))
+  if (at < 0) return
+  const { parts } = messages[at]!
+  await begin(messages.slice(0, at), () => (text === undefined ? parts : [{ type: 'text', text }, ...parts.slice(parts[0]?.type === 'text' ? 1 : 0)]))
+}
+
+async function begin(before: AgentMessage[], content: () => AgentMessage['parts']): Promise<void> {
   if (get().running) throw new Error('The agent is still working.')
   const model = useChoice.getState().agent
   if (!model) throw new Error('Pick a model first.')
   const run = (current = new AbortController())
   set({ running: true, error: null, status: 'Saving a checkpoint…' })
   try {
-    const parts = [...(text ? [{ type: 'text' as const, text }] : []), ...files.map(attachment)]
+    const parts = content()
     const checkpoint = await window.meicode.agent.begin()
     run.signal.throwIfAborted()
     const message: AgentMessage = { id: crypto.randomUUID(), role: 'user', parts }
     set({
-      messages: [...get().messages, message],
+      messages: [...before, message],
       checkpoints: { ...get().checkpoints, [message.id]: checkpoint },
       status: 'Working…',
       changes: null
@@ -116,8 +132,18 @@ async function work(run: AbortController, model: ModelRef, checkpoint: string): 
     status: null,
     error: run.signal.aborted ? null : error
   })
+  if (!run.signal.aborted) tell(error ? 'The AI stopped' : 'The AI is done', error ?? lastText(get().messages))
   void loadChanges(checkpoint)
 }
+
+/** Tells it behind the bell, unless the chat is in view. */
+function tell(title: string, text?: string): void {
+  const { rightOpen, rightTab, showRight } = useStore.getState()
+  if (rightOpen && rightTab === 'agent' && document.hasFocus()) return
+  notify(title, { text: text?.slice(0, 200), open: () => showRight('agent') })
+}
+
+const lastText = (messages: AgentMessage[]) => messages.at(-1)?.parts.findLast((p) => p.type === 'text')?.text
 
 async function ending(result: { finishReason: PromiseLike<string>; steps: PromiseLike<unknown[]> }): Promise<string | null> {
   const reason = await result.finishReason
@@ -144,11 +170,23 @@ function describe(e: unknown): string {
   return cause instanceof Error ? errorText(cause) : String(cause)
 }
 
+/** As `send` wants it. Its size is checked first, so a huge one is never read. */
+export async function toPart(file: File): Promise<FileUIPart> {
+  if (file.size > MAX_FILE) throw tooLarge(file.name)
+  const url = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(new Error(`${file.name} could not be read.`))
+    reader.readAsDataURL(file)
+  })
+  return { type: 'file', filename: file.name, mediaType: file.type || 'application/octet-stream', url }
+}
+
 function attachment(file: FileUIPart): FileUIPart | TextUIPart {
   const name = file.filename ?? 'file'
   const data = file.url.slice(file.url.indexOf(',') + 1)
   const size = file.url.startsWith('data:') ? (data.length * 3) / 4 - (/=*$/.exec(data)?.[0].length ?? 0) : Infinity
-  if (size > MAX_FILE) throw new Error(`${name} could not be attached: it is larger than 10 MB.`)
+  if (size > MAX_FILE) throw tooLarge(name)
   if ((file.mediaType.startsWith('image/') && file.mediaType !== 'image/svg+xml') || file.mediaType === 'application/pdf') return file
   const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
   let text: string

@@ -316,7 +316,7 @@ test('a Markdown file previews; its links open files here and web pages in the b
   await app.evaluate(({ shell }) => {
     shell.openExternal = async (url) => void ((globalThis as { opened?: string }).opened = url)
   })
-  const toggle = page.getByRole('button', { name: 'Toggle Markdown preview' })
+  const toggle = page.getByRole('button', { name: 'Preview', exact: true })
   const preview = page.locator('.markdown-preview')
   await page.getByRole('treeitem', { name: 'a.ts' }).click()
   await expect(page.locator('.view-lines')).toContainText('code')
@@ -340,5 +340,22 @@ test('a Markdown file previews; its links open files here and web pages in the b
   await page.locator('.search-match').first().click()
   await expect(preview).toBeHidden()
   await expect(page.locator('.view-lines')).toContainText('Title')
+
+  // From the file tree it opens as a preview, and stays one when asked again.
+  const inMenu = page.getByRole('menuitem', { name: 'Preview' })
+  await page.keyboard.press('Control+Shift+E')
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('treeitem', { name: 'README.md' }).click({ button: 'right' })
+    await inMenu.click()
+    await expect(preview.getByRole('heading', { name: 'Title' })).toBeVisible()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  }
+  for (const name of ['a.ts', 'docs']) {
+    await page.getByRole('treeitem', { name, exact: true }).click({ button: 'right' })
+    await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible()
+    await expect(inMenu).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+  }
   await app.close()
 })

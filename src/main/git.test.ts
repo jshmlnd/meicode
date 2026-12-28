@@ -232,6 +232,22 @@ test('blame names the commit of each line, and the uncommitted ones', async () =
   expect(await git.blame('untracked.txt')).toEqual([])
 })
 
+test('the history has the newest commits first, with their whole message', async () => {
+  const dir = tempRepo({ 'a.txt': 'one' })
+  put(dir, { 'a.txt': 'two' })
+  gitIn(dir, 'commit', '-qam', 'second: "quoted"', '-m', 'Why.\n\nMore of it.')
+  const git = open(dir)
+  const all = await git.history(10)
+  expect(all.map((c) => [c.subject, c.body, c.author])).toEqual([['second: "quoted"', 'Why.\n\nMore of it.', 'Test'], ['init', '', 'Test']])
+  expect(all[0]!.sha).toMatch(/^[0-9a-f]{40}$/)
+  expect(Math.abs(all[0]!.time - Date.now() / 1000)).toBeLessThan(120)
+  expect(await git.history(1)).toEqual([all[0]])
+
+  const empty = tempFolder()
+  gitIn(empty, 'init', '-q')
+  expect(await open(empty).history(10)).toEqual([])
+})
+
 test('a pull without an upstream says so too', async () => {
   const bare = tempFolder()
   gitIn(bare, 'init', '--bare', '-b', 'main')

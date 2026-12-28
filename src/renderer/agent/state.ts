@@ -14,8 +14,8 @@ export interface AgentChat {
   running: boolean
   status: string | null
   error: string | null
-  /** The settings show instead of the chat. */
-  settings: boolean
+  /** What shows instead of the chat. */
+  page: 'settings' | 'history' | null
   /** What tool calls wait for, by call id. */
   asked: Record<string, Asked>
   /** By the id of the message that started the run. */
@@ -25,7 +25,7 @@ export interface AgentChat {
 }
 
 export const EMPTY: AgentChat = {
-  messages: [], running: false, status: null, error: null, asked: {}, checkpoints: {}, changes: null, settings: false
+  messages: [], running: false, status: null, error: null, asked: {}, checkpoints: {}, changes: null, page: null
 }
 export const useAgent = create<AgentChat>()(() => EMPTY)
 

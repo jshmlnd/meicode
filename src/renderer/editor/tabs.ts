@@ -1,4 +1,5 @@
 import { languageForPath } from '../../shared/languages'
+import { mediaType } from '../../shared/media'
 
 export type Tab =
   | { kind: 'file'; path: string }
@@ -8,6 +9,10 @@ export type Tab =
   | { kind: 'settings' }
   | { kind: 'preferences' }
   | { kind: 'help'; page: HelpPage }
+  /** Every TODO of every repository. */
+  | { kind: 'board' }
+  /** The commits of the branch. */
+  | { kind: 'history' }
   /** Text that has no file yet. */
   | { kind: 'untitled'; id: number }
   | { kind: 'note'; id: number }
@@ -17,7 +22,7 @@ export interface Group {
   id: string
   tabs: Tab[]
   active: string | null
-  /** Notes and Markdown files in this group show as a preview. */
+  /** What can be previewed in this group shows as a preview: notes, Markdown, JSON, tables and SVG. */
   preview?: boolean
 }
 export interface EditorState {
@@ -34,7 +39,7 @@ export const untitledDoc = (id: number): string => `:untitled/${id}`
 export const isUntitled = (doc: string): boolean => doc.startsWith(':untitled/')
 
 export function tabKey(t: Tab): string {
-  if (t.kind === 'settings' || t.kind === 'workflow' || t.kind === 'preferences') return t.kind
+  if (t.kind === 'settings' || t.kind === 'workflow' || t.kind === 'preferences' || t.kind === 'board' || t.kind === 'history') return t.kind
   if (t.kind === 'help') return `help:${t.page}`
   if (t.kind === 'untitled') return `untitled:${t.id}`
   if (t.kind === 'note') return `note:${t.id}`
@@ -46,7 +51,7 @@ export function docKey(t: Tab): string | null {
   if (t.kind === 'settings') return SETTINGS_DOC
   if (t.kind === 'note') return noteDoc(t.id)
   if (t.kind === 'untitled') return untitledDoc(t.id)
-  if (t.kind === 'preferences' || t.kind === 'help') return null
+  if (t.kind === 'preferences' || t.kind === 'help' || t.kind === 'board' || t.kind === 'history') return null
   return t.kind === 'diff' && t.staged ? null : t.path
 }
 
@@ -115,8 +120,19 @@ export function splitRight(s: EditorState, groupId: string): EditorState {
   return { groups: s.groups.toSpliced(at + 1, 0, { id, tabs: [tab], active: tabKey(tab) }), activeGroup: id }
 }
 
-export const canPreview = (t: Tab | undefined): boolean =>
-  t?.kind === 'note' || (t?.kind === 'file' && languageForPath(t.path) === 'markdown')
+const isSvg = (path: string) => /\.svg$/i.test(path)
+/** Whether a tab is an image or a video, which has no text to edit. An SVG has, so its picture is a preview. */
+export const isMedia = (t: Tab): boolean => t.kind === 'file' && mediaType(t.path) !== null && !isSvg(t.path)
+
+export function previewOf(t: Tab | undefined): 'markdown' | 'json' | 'table' | 'image' | null {
+  if (t?.kind === 'note') return 'markdown'
+  if (t?.kind !== 'file') return null
+  if (/\.(csv|tsv)$/i.test(t.path)) return 'table'
+  if (isSvg(t.path)) return 'image'
+  const language = languageForPath(t.path)
+  return language === 'markdown' || language === 'json' ? language : null
+}
+export const canPreview = (t: Tab | undefined): boolean => previewOf(t) !== null
 
 export const togglePreview = (s: EditorState): EditorState =>
   updateGroup(s, s.activeGroup, (g) => ({ ...g, preview: !g.preview }))

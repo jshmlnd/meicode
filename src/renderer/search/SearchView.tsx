@@ -92,7 +92,6 @@ export function SearchView() {
     <div className="column">
       <div className="search-form">
         <Search
-          variant="gooey"
           id={INPUT_ID}
           placeholder="Search (Enter)"
           value={query}
@@ -101,7 +100,6 @@ export function SearchView() {
           className="max-w-none"
         />
         <ToggleGroup
-          variant="gooey"
           type="multiple"
           label="Search options"
           items={[{ value: 'case', label: 'Match case' }, { value: 'regex', label: 'Regex' }, { value: 'replace', label: 'Replace' }]}
@@ -120,9 +118,8 @@ export function SearchView() {
       <p className="search-message" role="status">
         {message}
       </p>
-      <Scrollbar variant="gooey" autoHide label="Search results" className="fill">
+      <Scrollbar autoHide label="Search results" className="fill">
         <List
-          variant="gooey"
           className="px-2 pb-2"
           value={paths.filter((p) => !closed.includes(p))}
           onValueChange={(open) => setClosed(paths.filter((p) => !open.includes(p)))}

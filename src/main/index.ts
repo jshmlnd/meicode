@@ -1,7 +1,8 @@
 import { resolve } from 'node:path'
 import { app, type BrowserWindow, ipcMain, Menu } from 'electron'
 import { registerIpc } from './ipc'
-import { checkForUpdates } from './updates'
+import { allowMedia, serveMedia } from './media'
+import { checkForUpdates, updatesAtStart } from './updates'
 import { contextFor, createWindow } from './windows'
 
 function folderArg(): string | null {
@@ -10,8 +11,10 @@ function folderArg(): string | null {
   return value ? resolve(value) : null
 }
 
+allowMedia()
 void app.whenReady().then(() => {
   registerIpc()
+  serveMedia()
   const onWindow = (name: string, run: (win: BrowserWindow) => unknown) =>
     ipcMain.handle(`window:${name}`, (e) => run(contextFor(e.sender).win))
   onWindow('minimize', (win) => win.minimize())
@@ -25,6 +28,7 @@ void app.whenReady().then(() => {
   })
   ipcMain.handle('app:quit', () => app.quit())
   ipcMain.handle('app:checkForUpdates', () => checkForUpdates())
+  ipcMain.handle('app:updatesAtStart', () => updatesAtStart())
   // The page draws the menus and handles their keys. These two must work even if the page does not.
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'View', submenu: [{ role: 'toggleDevTools' }, { role: 'togglefullscreen' }] }]))
   createWindow(folderArg())

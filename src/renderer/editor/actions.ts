@@ -22,11 +22,17 @@ export function open(tab: tabs.Tab, at?: { line: number; column: number }): void
   setEditor(tabs.openTab(state().editor, state().editor.activeGroup, tab))
 }
 
+const previews = (): boolean => !!state().editor.groups.find((g) => g.id === state().editor.activeGroup)?.preview
+
 /** Opens it ready to type in, not as a preview. */
 export function openText(tab: tabs.Tab, at?: { line: number; column: number }): void {
   open(tab, at)
-  const { groups, activeGroup } = state().editor
-  if (groups.find((g) => g.id === activeGroup)?.preview) togglePreview()
+  if (previews()) togglePreview()
+}
+
+export function openPreview(tab: tabs.Tab): void {
+  open(tab)
+  if (!previews()) togglePreview()
 }
 
 export async function saveDoc(doc: string): Promise<boolean> {

@@ -1,6 +1,7 @@
 // @ts-nocheck: MeiUI is written without noUncheckedIndexedAccess.
 // Changed for meicode: shows any content below the tabs instead of loading its own Monaco, and its owner keeps the text,
-// the order and what is unsaved. Files take a label and a title, and the strip takes actions.
+// the order and what is unsaved. Files take a label and a title, the strip takes actions, and
+// something else can stand where no file is open.
 "use client";
 
 import { X } from "lucide-react";
@@ -43,6 +44,8 @@ export type EditorTabProps = {
   onOrderChange?: (names: string[]) => void;
   /** Placed at the end of the tabs. */
   actions?: React.ReactNode;
+  /** Shown while no file is open. */
+  empty?: React.ReactNode;
   /** The open file. */
   children?: React.ReactNode;
   variant?: EditorTabVariant;
@@ -56,7 +59,7 @@ const still = { duration: 0 };
 const ears = "before:absolute before:right-full before:bottom-0 before:size-2.5 before:bg-[radial-gradient(circle_at_0_0,transparent_10px,var(--card)_10.5px)] after:absolute after:bottom-0 after:left-full after:size-2.5 after:bg-[radial-gradient(circle_at_100%_0,transparent_10px,var(--card)_10.5px)]";
 
 /** Tabs of files over the one that is open. */
-export function EditorTab({ files, value, defaultValue, onValueChange, onClose, onOrderChange, actions, children, variant = "default", color, className }: EditorTabProps) {
+export function EditorTab({ files, value, defaultValue, onValueChange, onClose, onOrderChange, actions, empty = "No file is open", children, variant = "default", color, className }: EditorTabProps) {
   const reduce = useReducedMotion();
   const id = useId().replace(/[^a-z\d]/gi, "");
   const tabs = useRef<HTMLDivElement>(null);
@@ -206,7 +209,7 @@ export function EditorTab({ files, value, defaultValue, onValueChange, onClose, 
         {file ? (
           <div ref={code} className="absolute inset-0">{children}</div>
         ) : (
-          <p className="grid h-full place-items-center text-muted-foreground">No file is open</p>
+          <div className="grid h-full place-items-center text-muted-foreground">{empty}</div>
         )}
       </div>
     </div>

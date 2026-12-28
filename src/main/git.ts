@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs'
-import type { BlameLine, GitResult, GitStatus } from '../shared/api'
-import { parseBlamePorcelain, parseStatusV2 } from './git-parse'
+import type { BlameLine, Commit, GitResult, GitStatus } from '../shared/api'
+import { parseBlamePorcelain, parseLog, parseStatusV2 } from './git-parse'
 import type { ChildProcess } from 'node:child_process'
 import { execHost, type ExecResult, killTree } from './spawn'
 
@@ -14,6 +14,9 @@ const ENV = {
   GIT_CONFIG_KEY_0: 'safe.bareRepository',
   GIT_CONFIG_VALUE_0: 'explicit'
 }
+
+// The fields parseLog reads, each ended by a zero byte, which no message can hold.
+const LOG_FORMAT = '%H%x00%an%x00%at%x00%s%x00%b'
 
 const editorText = (raw: string) => raw.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n')
 
@@ -140,6 +143,13 @@ export class Git {
   async blame(rel: string): Promise<BlameLine[]> {
     const { code, stdout } = await this.read(['blame', '--porcelain', '--', rel])
     return code === 0 ? parseBlamePorcelain(stdout) : []
+  }
+
+  async history(count: number): Promise<Commit[]> {
+    const { code, stdout, stderr } = await this.read(['log', '-z', '--no-show-signature', `--max-count=${Math.max(1, Math.trunc(count))}`, `--format=${LOG_FORMAT}`])
+    if (code === 0) return parseLog(stdout)
+    if (/does not have any commits yet/.test(stderr)) return []
+    throw new Error(stderr.trim())
   }
 
   // Literal, so [id].tsx is a name and not a pattern. Not set globally: it breaks `git stash -u`.
