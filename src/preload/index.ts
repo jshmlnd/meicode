@@ -165,6 +165,24 @@ const api: MeicodeApi = {
     gone: call('history:gone'),
     onChange: on('history:change')
   },
+  github: {
+    state: call('github:state'),
+    signIn: call('github:signIn'),
+    cancelSignIn: () => ipcRenderer.send('github:cancelSignIn'),
+    signOut: call('github:signOut'),
+    onChange: on('github:change'),
+    overview: call('github:overview'),
+    repos: call('github:repos'),
+    draftPull: call('github:draftPull'),
+    createPull: call('github:createPull'),
+    clone: call('github:clone'),
+    cancelClone: () => ipcRenderer.send('github:cancelClone')
+  },
+  review: {
+    choices: call('review:choices'),
+    diff: call('review:diff'),
+    show: call('review:show')
+  },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),

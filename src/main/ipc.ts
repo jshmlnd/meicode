@@ -6,15 +6,18 @@ import { registerAgentIpc } from './agent'
 import { registerAiIpc } from './ai'
 import { registerDebugIpc } from './debug'
 import { registerExtensionsIpc } from './extensions'
+import { registerCloneIpc } from './clone'
 import * as files from './fs'
 import { registerFormatIpc } from './formatters'
 import { Git } from './git'
+import { registerGitHubIpc } from './github'
 import { mediaUrl } from './media'
 import { kept, noteRename, noteVersion, registerHistoryIpc } from './history'
 import { registerLspIpc } from './lsp'
 import { registerNotesIpc } from './notes'
 import { log } from './output'
 import { createPty, registerPtyEvents } from './pty'
+import { registerReviewIpc } from './review'
 import { registerSkillsIpc } from './skills'
 import { canonicalRel, realPath, resolveInWorkspace, toRel } from './paths'
 import { listFiles, replaceText, searchText } from './search'
@@ -133,6 +136,9 @@ export function registerIpc(): void {
   registerLspIpc()
   registerFormatIpc()
   registerHistoryIpc()
+  registerGitHubIpc()
+  registerCloneIpc()
+  registerReviewIpc()
 
   handle('search:text', (ctx, query: string, opts: SearchOptions) => searchText(rootOf(ctx), query, opts))
   handle('search:replace', (ctx, query: string, replacement: string, opts: SearchOptions) =>

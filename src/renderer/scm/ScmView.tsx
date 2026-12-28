@@ -13,7 +13,7 @@ import { Icon } from '../ui/Icon'
 import { attempt, cancel, isChanged, isConflict, isStaged, pickBranch, publish, report } from './git'
 
 const STATUS: Partial<Record<StatusCode, SourceChange['status']>> = { A: 'added', C: 'added', D: 'deleted', R: 'renamed', '?': 'untracked' }
-const CANCELLABLE = ['Pull', 'Push', 'Publish', 'Commit', 'Finish']
+const CANCELLABLE = ['Pull', 'Push', 'Publish', 'Commit', 'Finish', 'Open Pull Request']
 
 function toChanges(files: GitFileStatus[]): SourceChange[] {
   const change = ({ path }: GitFileStatus, status: SourceChange['status'], staged = false): SourceChange => ({

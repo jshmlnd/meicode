@@ -6,6 +6,7 @@ import { closeActive, cycle, newText, open, saveActive, saveActiveAs, split, tog
 import { formatActive } from './editor/format'
 import { type HelpPage } from './editor/tabs'
 import { newFile, revealActive } from './explorer/Explorer'
+import { cancelClone, pickClone } from './github/clone'
 import { clearHistory, pickDeleted } from './history/history'
 import { edit, find } from './layout/menuFocus'
 import { startTour } from './layout/Tour'
@@ -59,6 +60,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'view.search', title: 'View: Show Search', keybinding: 'Ctrl+Shift+F', run: showSearch },
     { id: 'view.scm', title: 'View: Show Source Control', keybinding: 'Ctrl+Shift+G', run: () => state().showSideView('scm') },
     { id: 'view.debug', title: 'View: Show Run and Debug', keybinding: 'Ctrl+Shift+D', run: () => state().showSideView('debug') },
+    { id: 'view.github', title: 'View: Show GitHub', run: () => state().showSideView('github') },
     { id: 'view.right', title: 'View: Toggle Secondary Side Bar', keybinding: 'Ctrl+Alt+B', run: () => morph(state().toggleRight) },
     { id: 'view.agent', title: 'View: Show AI', keybinding: 'Ctrl+Alt+I', run: () => state().showRight('agent') },
     { id: 'view.notes', title: 'View: Show Notes', run: () => state().showRight('notes') },
@@ -75,6 +77,8 @@ export function registerDefaultCommands(): () => void {
     { id: 'git.push', title: 'Git: Push', run: () => void push() },
     { id: 'git.publish', title: 'Git: Publish Branch', run: () => void publish() },
     { id: 'git.stash', title: 'Git: Stash', run: () => void stash() },
+    { id: 'git.clone', title: 'Git: Clone…', run: () => void pickClone() },
+    { id: 'git.cancelClone', title: 'Git: Cancel Clone', run: cancelClone },
     { id: 'git.popStash', title: 'Git: Pop Stash', run: () => void popStash() },
     { id: 'workflow.open', title: 'Workflow: Open', run: openWorkflow },
     { id: 'workflow.start', title: 'Workflow: Start Branch…', run: () => void startBranch() },

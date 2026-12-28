@@ -61,7 +61,11 @@ export async function report(what: string, run: () => Promise<GitResult>): Promi
     const result = await run()
     ok = result.ok
     useStore.setState({ needsPublish: !result.ok && result.code === 'noUpstream' })
-    if (result.ok) result.warnings?.forEach((w) => toast(w))
+    if (result.ok) {
+      result.warnings?.forEach((w) => toast(w))
+      // Its place is GitHub, in the owner's browser.
+      if (result.url) window.open(result.url)
+    }
     else if (result.code !== 'cancelled') {
       toast(result.code === 'noUpstream' ? 'This branch has no upstream yet' : `${what} failed`, {
         description:

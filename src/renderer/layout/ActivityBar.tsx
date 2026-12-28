@@ -9,6 +9,7 @@ const ITEMS = [
   { id: 'search', label: 'Search', icon: <Icon name="search" /> },
   { id: 'scm', label: 'Source Control', icon: <Icon name="branch" /> },
   { id: 'debug', label: 'Run and Debug', icon: <Icon name="debug" /> },
+  { id: 'github', label: 'GitHub', icon: <Icon name="github" /> },
   { id: 'workflow', label: 'Workflow', icon: <Icon name="workflow" />, end: true },
   { id: 'right', label: 'AI, Notes and TODO (Ctrl+Alt+B)', icon: <Icon name="todo" /> }
 ]

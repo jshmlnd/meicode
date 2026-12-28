@@ -41,6 +41,14 @@ Find in Files looks through the open folder, except files that git ignores. Turn
 
 **Commit history**, beside the branch, lists the commits of the branch with their whole message. It shows them, it does not change them.
 
+## GitHub
+
+**GitHub** in the activity bar shows the pull requests, issues and Actions runs of the repository that `origin` belongs to, and opens them in your browser.
+
+- To sign in, register an OAuth App on GitHub once (**Settings > Developer settings > OAuth Apps**), turn on **Device Flow**, and put its Client ID in **Settings > Preferences > GitHub Client ID**. Meicode then shows a code to type on GitHub. The sign-in is kept encrypted on this computer.
+- **Create Pull Request** pushes your branch, with the push steps of the workflow, and opens a pull request of it. **Workflow: Finish** offers that too.
+- **Clone Repository**, shown while no folder is open, or **Git: Clone** in the command palette, takes one of your repositories, `owner/name`, or an https or ssh address.
+
 ## Notes and TODO
 
 **Open the board**, beside the TODO box, shows the TODOs of every repository, a column for each. Drag one to another column to move it. Click cards to pick them, then tick, move or delete all of them at once. With the keyboard, Space picks a card up and the arrow keys move it.

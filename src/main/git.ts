@@ -28,7 +28,7 @@ const ENV = {
   ...config(SAFE)
 }
 /** For what the owner did not ask for: no hook runs. */
-const QUIET = { ...ENV, ...config({ ...SAFE, 'core.hooksPath': '/dev/null' }) }
+export const QUIET = { ...ENV, ...config({ ...SAFE, 'core.hooksPath': '/dev/null' }) }
 
 // The fields parseLog reads, each ended by a zero byte, which no message can hold.
 const LOG_FORMAT = '%H%x00%an%x00%at%x00%s%x00%b'
@@ -138,7 +138,7 @@ export class Git {
   }
 
   /** Output as bytes; throws on failure. */
-  async raw(args: string[], opts: { cwd: string; env?: Record<string, string>; input?: string }): Promise<Buffer> {
+  async raw(args: string[], opts: { cwd: string; env?: Record<string, string>; input?: string; maxBuffer?: number }): Promise<Buffer> {
     const result = await execHost('git', args, { ...opts, env: { ...QUIET, ...opts.env }, encoding: 'latin1' })
     const bytes = (text: string) => Buffer.from(text, 'latin1')
     if (result.code !== 0) throw new Error(bytes(result.stderr || result.stdout).toString().trim())
@@ -163,6 +163,43 @@ export class Git {
   async show(ref: 'HEAD' | 'INDEX', rel: string): Promise<string | null> {
     const raw = await this.blob(ref, rel)
     return raw === null ? null : editorText(raw)
+  }
+
+  /** A file as it was in a commit. */
+  async showAt(commit: string, rel: string): Promise<string | null> {
+    if (!/^[0-9a-f]{40,64}$/.test(commit)) throw new Error('Not a commit.')
+    const { code, stdout } = await this.read(['show', `${commit}:./${rel}`])
+    return code === 0 ? editorText(stdout) : null
+  }
+
+  async commitOf(ref: string): Promise<string | null> {
+    const { code, stdout } = await this.read(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
+    return code === 0 ? stdout.trim() : null
+  }
+
+  /** Of a local branch, or a remote one like origin/main. */
+  async branchCommit(name: string): Promise<string | null> {
+    // As git itself limits names; anything else would be read as an expression.
+    if (typeof name !== 'string' || !name || /[\s~^:?*[\\]|\.\.|@\{|^-/.test(name)) return null
+    return (await this.commitOf(`refs/heads/${name}`)) ?? (await this.commitOf(`refs/remotes/${name}`))
+  }
+
+  async emptyTree(): Promise<string> {
+    return (await this.raw(['hash-object', '-t', 'tree', '--stdin'], { cwd: this.root, input: '' })).toString().trim()
+  }
+
+  async allBranches(): Promise<string[]> {
+    const out = await this.must(this.read(['for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes']))
+    return out
+      .split(/\r?\n/)
+      .filter((ref) => ref && !ref.endsWith('/HEAD'))
+      .map((ref) => ref.replace(/^refs\/(heads|remotes)\//, ''))
+  }
+
+  /** origin's main branch, as origin/main. */
+  async defaultRemoteBranch(): Promise<string | null> {
+    const { code, stdout } = await this.read(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'])
+    return code === 0 ? stdout.trim() : null
   }
 
   /** Replaces a file's staged content, keeping its line endings, BOM and mode. `expected` is the text it replaces. */
@@ -241,6 +278,24 @@ export class Git {
 
   private async currentBranch(): Promise<string> {
     return (await this.read(['branch', '--show-current'])).stdout.trim()
+  }
+
+  /** Where the current branch is pushed to. */
+  async upstream(): Promise<{ remote: string; branch: string } | null> {
+    const branch = await this.currentBranch()
+    if (!branch) return null
+    const format = '--format=%(upstream:remotename)%0a%(upstream:remoteref)'
+    const [remote, ref] = (await this.must(this.read(['for-each-ref', format, `refs/heads/${branch}`]))).split(/\r?\n/)
+    return remote && ref ? { remote, branch: ref.replace('refs/heads/', '') } : null
+  }
+
+  /** The subjects of the commits that are here and not on `base`, newest first; as origin has it, if it does. */
+  async subjects(base: string): Promise<string[]> {
+    const refs = [`refs/remotes/origin/${base}`, `refs/heads/${base}`]
+    const found = await Promise.all(refs.map((ref) => this.read(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])))
+    const commit = found.find((r) => r.code === 0)?.stdout.trim()
+    if (!commit) throw new Error(`There is no branch ${base} here.`)
+    return (await this.must(this.read(['log', '--format=%s', '-n', '50', `${commit}..HEAD`, '--']))).split(/\r?\n/).filter(Boolean)
   }
 
   async cannotFinish(target: string): Promise<string | null> {

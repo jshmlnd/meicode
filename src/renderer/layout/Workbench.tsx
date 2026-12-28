@@ -3,6 +3,7 @@ import { Group, Panel, type PanelImperativeHandle, Separator, useDefaultLayout }
 import { DebugView } from '../debug/DebugView'
 import { EditorArea } from '../editor/EditorArea'
 import { Explorer } from '../explorer/Explorer'
+import { GitHubView } from '../github/GitHubView'
 import { RightBar } from '../notes/RightBar'
 import { BottomPanel } from '../panel/Panel'
 import { SearchView } from '../search/SearchView'
@@ -13,7 +14,7 @@ import { TitleBar } from './TitleBar'
 import { StatusBar } from './StatusBar'
 import { Welcome } from './Welcome'
 
-const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', debug: 'Run and Debug' }
+const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', debug: 'Run and Debug', github: 'GitHub' }
 
 export function Workbench() {
   const root = useStore((s) => s.root)
@@ -64,8 +65,11 @@ export function Workbench() {
                   </div>
                 </>
               ) : (
-                <Welcome />
+                sideView !== 'github' && <Welcome />
               )}
+              <div className="column" hidden={sideView !== 'github'}>
+                <GitHubView />
+              </div>
             </aside>
           </Panel>
           <Separator className="sash" />

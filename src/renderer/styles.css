@@ -119,6 +119,13 @@
 .search-form { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 4px 12px 8px; }
 .search-message { margin: 0; padding: 0 12px 4px; color: var(--fg-muted); overflow-wrap: anywhere; }
 .search-match { display: block; width: 100%; padding: 1px 6px; border-radius: 4px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: pre; font: 12px/1.6 Consolas, monospace; }
+.github-row { display: block; width: 100%; padding: 4px 8px; border-radius: 8px; text-align: left; }
+.github-row:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.github-row > :is(span, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.github-row small { color: var(--fg-muted); }
+.run-ok { color: var(--added); }
+.run-failed { color: var(--deleted); }
+.run-running { color: var(--modified); }
 .terminals, .terminal-hosts { height: 100%; }
 .terminal-hosts { display: flex; }
 .terminal-host { flex: 1; min-width: 0; margin: 4px 0; padding-left: 12px; overflow: hidden; }

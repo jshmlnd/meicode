@@ -7,6 +7,7 @@ import { autosave, reconcile } from './editor/actions'
 import { dirtyKeys, hasDirty, onDirtyChange } from './editor/models'
 import { refreshExtensions } from './extensions/state'
 import { refreshRecent } from './explorer/recent'
+import { connectGitHub } from './github/github'
 import { trackFocus } from './layout/menuFocus'
 import { Tour } from './layout/Tour'
 import { connectLsp } from './lsp/connect'
@@ -78,6 +79,7 @@ function connect(): () => void {
     trackFocus(),
     trackOrigin(),
     connectLsp(),
+    connectGitHub(),
     api.output.onAppend((channel, text) => useStore.getState().appendOutput(channel, text)),
     api.settings.onChange((settings) => {
       applySettings(settings)

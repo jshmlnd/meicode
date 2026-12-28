@@ -1,4 +1,6 @@
 import type { ProviderId } from './ai'
+import type { ReviewFile } from './diff'
+import type { Issue, NewPull, Pull, PullDraft, RepoName, RepoRef, Run } from './github'
 import type { ServerId } from './servers'
 import type { Flow } from './workflow'
 
@@ -29,6 +31,7 @@ export interface Settings {
   'explorer.iconTheme': string | null
   keybindings: Record<string, string | null>  // by command id; null = no shortcut
   snippets: Record<string, Snippet>           // by name
+  'github.clientId': string | null // of the owner's OAuth App; not a secret
 }
 export interface Snippet { prefix: string; body: string; language?: string } // language: missing = all
 export interface SearchOptions { regex: boolean; caseSensitive: boolean }
@@ -39,7 +42,7 @@ export interface GitStatus { head: string | null; branch: string | null; upstrea
 export interface BlameLine { line: number; sha: string; author: string; authorTime: number; summary: string } // line 1-based
 export interface Commit { sha: string; author: string; time: number; subject: string; body: string } // time: seconds
 export type GitResult =
-  | { ok: true; output: string; warnings?: string[] }
+  | { ok: true; output: string; warnings?: string[]; url?: string } // url: the pull request that was opened
   | { ok: false; code: 'noUpstream' | 'failed' | 'cancelled'; output: string }
 /** Where an item was written. `name` is the folder's name. */
 export interface Repo { id: number; name: string; path: string }
@@ -82,6 +85,9 @@ export type DebugEvent =
 /** A version of a file. before: as it was on disk before meicode wrote it. auto: by Autosave. */
 export interface Version { id: number; time: number; size: number; source: 'before' | 'save' | 'auto' | 'agent' | 'restore' }
 
+export type ReviewScope = { kind: 'working' } | { kind: 'branch'; branch: string; base: string }
+/** base, head: commits. Without a head: the files on disk. */
+export interface ReviewDiff { base: string; head: string | null; files: ReviewFile[] }
 /** path: workspace-relative */
 export interface Change { path: string; status: 'added' | 'modified' | 'deleted' }
 export interface Skill { name: string; description: string; source: 'bundled' | 'user' | 'repo'; alwaysOn: boolean }
@@ -237,6 +243,21 @@ export interface MeicodeApi {
     forget(path: string): Promise<void>; clear(): Promise<void>
     gone(): Promise<{ path: string; time: number }[]> // files with versions that are not there
     onChange(cb: () => void): Unsubscribe
+  }
+  github: {
+    state(): Promise<{ signedIn: boolean; repo: RepoName | null; configured: boolean }> // nothing ever returns the token
+    signIn(): Promise<{ code: string; url: string }>; cancelSignIn(): void; signOut(): Promise<void>
+    onChange(cb: (error: string | null) => void): Unsubscribe // signed in or out, or why a sign-in of this window failed
+    overview(): Promise<{ login: string; pulls: Pull[]; issues: Issue[]; runs: Run[] }>
+    repos(): Promise<RepoRef[]>
+    draftPull(): Promise<PullDraft>
+    createPull(p: NewPull): Promise<GitResult>
+    clone(typed: string): Promise<GitResult>; cancelClone(): void // asks for the folder
+  }
+  review: {
+    choices(): Promise<{ branch: string | null; base: string | null; branches: string[] }>
+    diff(scope: ReviewScope): Promise<ReviewDiff>
+    show(commit: string, path: string): Promise<string | null>
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }
