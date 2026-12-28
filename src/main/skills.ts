@@ -5,10 +5,11 @@ import type { Skill } from '../shared/api'
 import { gitOf, handle } from './ipc'
 import { repoOf, store } from './notes'
 import { agentPath, toRel } from './paths'
+import { home, install, logo, look, originOf, remove, search } from './skillStore'
 import type { WindowContext } from './windows'
 
-const MAX_SIZE = 200_000
-const MAX_FILES = 200
+export const MAX_SIZE = 200_000
+export const MAX_FILES = 200
 const PACKS = ['ponytail', 'superpowers']
 const ALWAYS_ON = ['ponytail:ponytail', 'superpowers:using-superpowers']
 
@@ -37,7 +38,10 @@ export function frontmatter(text: string): { name: string; description: string }
   return name && description ? { name, description } : null
 }
 
-interface Found { name: string; description: string; dir: string }
+/** About. Every provider counts in its own way. */
+export const tokensOf = (text: string): number => Math.round(text.length / 4)
+
+interface Found { name: string; description: string; dir: string; tokens: number }
 
 /** Skills are named by their folder: it is unique, and it is what packs refer to. */
 export function findSkills(dir: string, pack?: string): Found[] {
@@ -45,8 +49,10 @@ export function findSkills(dir: string, pack?: string): Found[] {
   for (const name of folders(dir)) {
     try {
       const file = join(dir, name, 'SKILL.md')
-      const head = statSync(file).size <= MAX_SIZE && frontmatter(readFileSync(file, 'utf8'))
-      if (head) found.push({ name: pack ? `${pack}:${name}` : name, description: head.description, dir: join(dir, name) })
+      if (statSync(file).size > MAX_SIZE) continue
+      const text = readFileSync(file, 'utf8')
+      const head = frontmatter(text)
+      if (head) found.push({ name: pack ? `${pack}:${name}` : name, description: head.description, dir: join(dir, name), tokens: tokensOf(text) })
     } catch {
       // Not a skill.
     }
@@ -77,10 +83,11 @@ async function all(ctx: WindowContext): Promise<Located[]> {
   const located = (found: Found[], source: Skill['source']): Located[] =>
     found.map((s) => {
       const key = source === 'repo' ? `repo:${repo}:${s.name}` : `${source}:${s.name}`
-      return { ...s, source, key, alwaysOn: store().alwaysOn(key) ?? onByDefault(source, s.name) }
+      const byDefault = onByDefault(source, s.name)
+      return { ...s, source, key, byDefault, alwaysOn: store().alwaysOn(key) ?? byDefault, from: source === 'user' ? originOf(s.dir) : null }
     })
   const skills = PACKS.flatMap((pack) => located(findSkills(join(bundled, pack, 'skills'), pack), 'bundled'))
-  skills.push(...located(findSkills(join(app.getPath('userData'), 'skills')), 'user'))
+  skills.push(...located(findSkills(home()), 'user'))
   if (ctx.root) {
     const { root } = await gitOf(ctx).identity()
     for (const s of located(findSkills(join(root, '.meicode', 'skills')), 'repo')) {
@@ -108,9 +115,32 @@ async function named(ctx: WindowContext, name: string): Promise<Located> {
 
 export function registerSkillsIpc(): void {
   handle('skills:list', async (ctx): Promise<Skill[]> =>
-    (await all(ctx)).map(({ name, description, source, alwaysOn }) => ({ name, description, source, alwaysOn }))
+    (await all(ctx)).map(({ dir: _dir, key: _key, ...skill }) => skill)
   )
-  handle('skills:setAlwaysOn', async (ctx, name: string, on: boolean) => store().setAlwaysOn((await named(ctx, name)).key, on))
+  // One at a time: the next one goes by what the last one left.
+  let queue: Promise<unknown> = Promise.resolve()
+  const change = (run: () => Promise<void>): Promise<void> => {
+    const result = queue.then(run)
+    queue = result.catch(() => {})
+    return result
+  }
+  handle('skills:setAlwaysOn', (ctx, name: string, on: boolean) => change(async () => store().setAlwaysOn((await named(ctx, name)).key, on)))
+  handle('skills:reset', (ctx) =>
+    change(async () => {
+      for (const s of await all(ctx)) if (s.alwaysOn !== s.byDefault) store().setAlwaysOn(s.key, s.byDefault)
+    })
+  )
+  handle('skills:search', (_ctx, query: string) => search(query))
+  handle('skills:look', (_ctx, id: string) => look(id))
+  handle('skills:install', (_ctx, id: string, hash: string) => change(() => install(id, hash)))
+  handle('skills:remove', (_ctx, name: string) =>
+    change(async () => {
+      await remove(name)
+      // Another one of that name must not start in every message.
+      store().setAlwaysOn(`user:${name}`, false)
+    })
+  )
+  handle('skills:logo', (_ctx, owner: string) => logo(owner))
   handle('skills:load', async (ctx, name: string) => {
     const { dir } = await named(ctx, name)
     const files = readdirSync(dir, { withFileTypes: true, recursive: true })

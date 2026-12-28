@@ -175,7 +175,12 @@
 .settings-command { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 12px/1.6 Consolas, monospace; }
 .ai-settings { padding: 0 12px 12px; }
 .ai-skill { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
-.ai-skill small { margin-left: auto; color: var(--fg-muted); }
+.skills { padding: 0 12px 12px; }
+.skills [role='tabpanel'] { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; }
+.skills [role='tabpanel'][hidden] { display: none; }
+.skills .empty { padding: 0; }
+.skills .empty:empty { display: none; }
+.skill-rows { display: flex; flex-direction: column; gap: 12px; }
 .ai-settings .empty { padding: 0 0 8px; }
 .usage { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; }
 .usage .empty { padding: 0; }

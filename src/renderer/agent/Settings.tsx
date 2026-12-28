@@ -4,7 +4,6 @@ import { Button } from '@/components/button'
 import { Switch } from '@/components/switch'
 import { toast } from '../ui/toast'
 import { provider, type ProviderId } from '../../shared/ai'
-import type { Skill } from '../../shared/api'
 import { errorText } from '../errors'
 import { toggleCompletions } from './completions'
 import { connect, failed, finishSignIn, signIn, signOut, useCopilot } from './copilot'
@@ -38,7 +37,6 @@ export function Settings() {
       <p className="empty">Keys are encrypted on this computer. Ollama needs none; its address is in Settings, under Preferences.</p>
       <Copilot />
       <Completions />
-      <Skills />
     </div>
   )
 }
@@ -98,37 +96,6 @@ function Completions() {
         <Switch size="sm" label="Complete while typing" disabled={!model} checked={on} onCheckedChange={toggleCompletions} />
         <ModelPicker label="Completion model" use="completions" value={model} onPick={(completions) => useChoice.setState({ completions })} />
       </div>
-    </>
-  )
-}
-
-function Skills() {
-  const [skills, setSkills] = useState<Skill[]>([])
-  const failed = (e: unknown) => void toast('Could not change the skills', { description: errorText(e) })
-  const load = () => window.meicode.skills.list().then(setSkills, failed)
-  useEffect(() => void load(), [])
-  return (
-    <>
-      <h3>Skills</h3>
-      <p className="empty">The agent loads a skill when it fits. Skills that are on are part of every request, and of its cost.</p>
-      {skills.map((s) => (
-        <div key={s.name} className="ai-skill" title={s.description}>
-          <Switch
-            size="sm"
-            label={s.name}
-            checked={s.alwaysOn}
-            onCheckedChange={(alwaysOn) => {
-              setSkills((now) => now.map((x) => (x.name === s.name ? { ...x, alwaysOn } : x)))
-              // Only then: a list from before the next click would flip that switch back.
-              window.meicode.skills.setAlwaysOn(s.name, alwaysOn).catch((e: unknown) => {
-                failed(e)
-                return load()
-              })
-            }}
-          />
-          <small>{s.source === 'bundled' ? '' : s.source === 'user' ? 'yours' : 'this repository'}</small>
-        </div>
-      ))}
     </>
   )
 }

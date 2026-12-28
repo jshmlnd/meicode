@@ -90,7 +90,17 @@ export type ReviewScope = { kind: 'working' } | { kind: 'branch'; branch: string
 export interface ReviewDiff { base: string; head: string | null; files: ReviewFile[] }
 /** path: workspace-relative */
 export interface Change { path: string; status: 'added' | 'modified' | 'deleted' }
-export interface Skill { name: string; description: string; source: 'bundled' | 'user' | 'repo'; alwaysOn: boolean }
+/** tokens: about how many it takes. byDefault: always on unless the user says otherwise. from: its id in the store. */
+export interface Skill { name: string; description: string; source: 'bundled' | 'user' | 'repo'; alwaysOn: boolean; tokens: number; byDefault: boolean; from: string | null }
+/** id: owner/repo/name, source: owner/repo */
+export interface FoundSkill { id: string; name: string; source: string; installs: number }
+/** All of a skill in the store. hash: names exactly this content. */
+export interface SkillPreview {
+  id: string; name: string; source: string; description: string; text: string; tokens: number
+  files: string[] // without SKILL.md
+  audits: { by: string; risk: 'safe' | 'low' | 'medium' | 'high' | 'critical' }[]
+  hash: string
+}
 export interface AiRequest {
   id: string // chosen by the page, so it can listen before it asks
   provider: ProviderId
@@ -198,6 +208,12 @@ export interface MeicodeApi {
   skills: {
     list(): Promise<Skill[]>
     setAlwaysOn(name: string, on: boolean): Promise<void>
+    reset(): Promise<void> // always on: only what is so by default
+    search(query: string): Promise<FoundSkill[]>
+    look(id: string): Promise<SkillPreview>
+    install(id: string, hash: string): Promise<void>
+    remove(name: string): Promise<void>
+    logo(owner: string): Promise<string | null>
     load(name: string): Promise<{ text: string; dir: string; files: string[] }> // files: the other files of the skill
     file(name: string, path: string): Promise<string>
   }

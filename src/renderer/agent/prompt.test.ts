@@ -5,8 +5,8 @@ test('names the workspace, the rules, the skills and the always-on text, in that
   const text = systemPrompt({
     root: 'E:\\repo',
     skills: [
-      { name: 'pack:one', description: 'First', source: 'bundled', alwaysOn: true },
-      { name: 'two', description: 'Second', source: 'repo', alwaysOn: false }
+      { name: 'pack:one', description: 'First', source: 'bundled', alwaysOn: true, byDefault: true, tokens: 1, from: null },
+      { name: 'two', description: 'Second', source: 'repo', alwaysOn: false, byDefault: false, tokens: 1, from: null }
     ],
     alwaysOn: [{ name: 'pack:one', text: 'ALWAYS THIS' }]
   })

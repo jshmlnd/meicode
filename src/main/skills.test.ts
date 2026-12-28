@@ -30,7 +30,7 @@ test('finds skills by folder, skips broken ones, and names pack skills by their 
     'empty/README.md': '',
     'plugin.json': '{}'
   })
-  expect(findSkills(dir)).toEqual([{ name: 'one', description: 'First', dir: join(dir, 'one') }])
+  expect(findSkills(dir)).toEqual([{ name: 'one', description: 'First', dir: join(dir, 'one'), tokens: 13 }])
   expect(findSkills(dir, 'pack').map((s) => s.name)).toEqual(['pack:one'])
   expect(findSkills(join(dir, 'missing'))).toEqual([])
 })

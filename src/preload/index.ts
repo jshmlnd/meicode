@@ -120,6 +120,12 @@ const api: MeicodeApi = {
   skills: {
     list: call('skills:list'),
     setAlwaysOn: call('skills:setAlwaysOn'),
+    reset: call('skills:reset'),
+    search: call('skills:search'),
+    look: call('skills:look'),
+    install: call('skills:install'),
+    remove: call('skills:remove'),
+    logo: call('skills:logo'),
     load: call('skills:load'),
     file: call('skills:file')
   },

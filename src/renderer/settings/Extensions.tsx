@@ -20,7 +20,7 @@ const contents = (e: Extension): string =>
   ].filter(Boolean).join(', ')
 
 /** Its logo, or its initials where it has none. */
-function Logo({ name, from, load }: { name: string; from: string; load: () => Promise<string | null | undefined> }) {
+export function Logo({ name, from, load }: { name: string; from: string; load: () => Promise<string | null | undefined> }) {
   const [src, setSrc] = useState<string>()
   useEffect(() => {
     let stale = false
