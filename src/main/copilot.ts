@@ -16,10 +16,13 @@ const server = () =>
 // shortcut: a process for each window that uses Copilot; share one if its memory (about 150 MB) becomes a problem
 const running = new WeakMap<WindowContext, ChildProcess>()
 
+/** Always a new one: a page that loaded anew has to begin from the start, and a program begins only once. */
 function start(ctx: WindowContext): void {
-  if (running.has(ctx)) return
   const main = server()
   if (!existsSync(main)) throw new Error('GitHub Copilot is missing. Install Meicode again.')
+  const before = running.get(ctx)
+  running.delete(ctx)
+  if (before) killTree(before)
   // Not in the opened folder: nothing in there may change what the program does.
   const child = spawnServer(main, ['--stdio'], dirname(main))
   running.set(ctx, child)

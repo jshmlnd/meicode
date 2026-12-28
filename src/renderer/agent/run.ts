@@ -77,7 +77,7 @@ async function begin(before: AgentMessage[], content: () => AgentMessage['parts'
     const parts = content()
     const checkpoint = await window.meicode.agent.begin()
     run.signal.throwIfAborted()
-    const message: AgentMessage = { id: crypto.randomUUID(), role: 'user', parts }
+    const message: AgentMessage = { id: crypto.randomUUID(), role: 'user', parts, metadata: { at: Date.now() } }
     set({
       messages: [...before, message],
       checkpoints: { ...get().checkpoints, [message.id]: checkpoint },
@@ -122,7 +122,10 @@ async function work(run: AbortController, model: ModelRef, checkpoint: string): 
     })
     const stream = result.toUIMessageStream<AgentMessage>({
       generateMessageId: () => crypto.randomUUID(),
-      messageMetadata: ({ part }) => (part.type === 'finish-step' ? { usage: part.usage } : undefined),
+      messageMetadata: ({ part }) => {
+        if (part.type === 'start') return { at: Date.now(), model: model.name ?? model.id, skills: Math.round(alwaysOn.reduce((n, s) => n + s.text.length, 0) / 4) }
+        if (part.type === 'finish-step') return { usage: part.usage, context: part.providerMetadata?.['copilot']?.['context'] as number | undefined }
+      },
       onError: describe
     })
     for await (const message of readUIMessageStream<AgentMessage>({ stream })) {

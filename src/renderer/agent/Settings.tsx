@@ -68,7 +68,7 @@ function Copilot() {
         </>
       ) : user ? (
         <>
-          <p className="empty">Signed in as {user}. {problem ?? 'Pick a Copilot model at the top of this panel for chat, and below for completions.'}</p>
+          <p className="empty">Signed in as {user}. {problem ?? 'Pick a Copilot model in the message box for chat, and below for completions.'}</p>
           <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => run('Signing out…', 'Could not sign out', signOut)}>
             Sign Out
           </Button>

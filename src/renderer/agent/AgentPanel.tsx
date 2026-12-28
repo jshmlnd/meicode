@@ -4,10 +4,8 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/button'
 import { Scrollbar } from '@/components/scrollbar'
 import { Tooltip } from '@/components/tooltip'
-import { Chat } from './Chat'
+import { asked, Chat } from './Chat'
 import { History } from './History'
-import { ModelPicker } from './ModelPicker'
-import { useChoice } from './models'
 import { newChat } from './run'
 import { Settings } from './Settings'
 import { useAgent } from './state'
@@ -25,15 +23,22 @@ function Tool({ label, icon, pressed, className, onClick }: { label: string; ico
   )
 }
 
+const PAGES = { settings: 'AI settings', history: 'Checkpoints', usage: 'Usage' }
+
+/** The page, or what the chat began with. */
+function Title() {
+  const title = useAgent((s) => (s.page ? PAGES[s.page] : (s.messages[0] && asked(s.messages[0])) || 'New chat'))
+  return <h2 className="agent-title" title={title}>{title}</h2>
+}
+
 export default function AgentPanel() {
   const page = useAgent((s) => s.page)
-  const model = useChoice((s) => s.agent)
   return (
     <TooltipProvider>
       <div className="column agent">
         <header className="view-actions">
-          <ModelPicker label="Agent model" use="agent" value={model} onPick={(agent) => useChoice.setState({ agent })} />
-          <Tool label="New chat" className="push" icon={<SquarePen />} onClick={newChat} />
+          <Title />
+          <Tool label="New chat" icon={<SquarePen />} onClick={newChat} />
           <Tool label="Checkpoints" icon={<HistoryIcon />} pressed={page === 'history'} onClick={() => show('history')} />
           <Tool label="Usage" icon={<ChartNoAxesColumn />} pressed={page === 'usage'} onClick={() => show('usage')} />
           <Tool label="AI settings" icon={<SlidersHorizontal />} pressed={page === 'settings'} onClick={() => show('settings')} />

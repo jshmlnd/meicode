@@ -28,7 +28,7 @@ const stateFile = () => join(app.getPath('userData'), 'state.json')
 /** `terminal`: a window with nothing but terminals. */
 export function createWindow(folder: string | null, terminal = false): WindowContext {
   const win = new BrowserWindow({
-    title: 'meicode',
+    title: 'Meicode',
     // Once installed, a window has the icon of the program.
     icon: app.isPackaged ? undefined : join(import.meta.dirname, '../../resources/meicode-logo-kit/icons/app-icon.ico'),
     width: terminal ? 900 : 1280,
@@ -74,7 +74,7 @@ export function createWindow(folder: string | null, terminal = false): WindowCon
     // Another folder is not in that folder's container.
     if (ctx.container?.root !== ctx.root) ctx.container = undefined
     if (ctx.root && !terminal) ctx.disposers.push(watchFolder(ctx.root, (events) => send(ctx, 'fs:event', events)))
-    win.setTitle(ctx.root ? `${basename(ctx.root)}${ctx.container ? ` [Dev Container: ${ctx.container.name}]` : ''} - meicode` : 'meicode')
+    win.setTitle(ctx.root ? `${basename(ctx.root)}${ctx.container ? ` [Dev Container: ${ctx.container.name}]` : ''} - Meicode` : 'Meicode')
   })
   // The page is an app, not a browser: a dropped file or stray link must not replace it.
   win.webContents.on('will-navigate', (e) => e.preventDefault())

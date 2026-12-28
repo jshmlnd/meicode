@@ -36,6 +36,7 @@ export function ModelPicker(props: { label: string; use: Use; value: ModelRef | 
     <div className="min-w-0" onClickCapture={(e) => e.currentTarget.contains(e.target as Node) && setOpened((n) => n + 1)}>
       <AIModelPicker
         label={label}
+        className={use === 'agent' ? 'h-8 gap-1.5 px-2 text-xs' : undefined}
         models={models}
         value={value ? idOf(value) : ''}
         onValueChange={(id) => {

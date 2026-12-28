@@ -1,5 +1,7 @@
 appId: tech.zjkm.meicode
-productName: meicode
+# The name in Task Manager. The file, and with it every shortcut, stays meicode.exe.
+productName: Meicode
+executableName: meicode
 directories:
   output: dist
 files:

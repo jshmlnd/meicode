@@ -62,6 +62,7 @@ class Turn {
   private wake: (() => void) | null = null
   private waiting = new Map<string, (reply: Reply) => void>()
   private used = 0
+  private context: number | undefined
   private written: number | undefined
   private cancel: () => void
 
@@ -95,6 +96,7 @@ class Turn {
 
   private hear(p: Progress): void {
     this.used = p.contextSize?.totalUsedTokens ?? this.used
+    this.context = p.contextSize?.totalTokenLimit ?? this.context
     this.written = p.tokenUsage?.completionTokens ?? this.written
     const text = (p.reply ?? '') + (p.editAgentRounds ?? []).map((r) => r.reply ?? '').join('')
     if (text) this.push({ text })
@@ -142,6 +144,7 @@ class Turn {
         c.enqueue({
           type: 'finish',
           finishReason: { unified, raw: unified },
+          ...(this.context && { providerMetadata: { copilot: { context: this.context } } }),
           usage: {
             inputTokens: { total: this.used, noCache: undefined, cacheRead: undefined, cacheWrite: undefined },
             outputTokens: { total: this.written, text: undefined, reasoning: undefined }

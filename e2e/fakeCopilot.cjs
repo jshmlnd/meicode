@@ -3,6 +3,7 @@ const { appendFileSync } = require('node:fs')
 const out = process.env.MEICODE_FAKE_COPILOT
 let id = 1
 let user = null
+let greeted = false
 const waiting = new Map()
 const send = (m) => {
   const s = JSON.stringify({ jsonrpc: '2.0', ...m })
@@ -27,7 +28,7 @@ async function chat({ workDoneToken: token, turns, tools }) {
     const run = (name, input) => ask('conversation/invokeClientTool', { name: `meicode_${name}`, input, conversationId, turnId, roundId: 1, toolCallId: `call${id}` })
     await run('edit_file', { path: 'a.ts', find: 'before = 1', replace: 'before = 2' })
     const [{ content }] = await run('run_command', { command: 'echo hi' })
-    say({ kind: 'report', editAgentRounds: [{ roundId: 2, reply: `The command said: ${content[0].value}` }], contextSize: { totalUsedTokens: 1200 } })
+    say({ kind: 'report', editAgentRounds: [{ roundId: 2, reply: `The command said: ${content[0].value}` }], contextSize: { totalUsedTokens: 12000, totalTokenLimit: 48000 } })
     say({ kind: 'report', tokenUsage: { promptTokens: 2300, completionTokens: 100 } })
     say({ kind: 'end' })
   }
@@ -83,6 +84,12 @@ process.stdin.on('data', (chunk) => {
     }
     if (out) appendFileSync(out, `${JSON.stringify({ method: m.method, params: m.params })}\n`)
     if (m.id === undefined) continue
+    // The real one is as strict.
+    if (m.method === 'initialize' && greeted) {
+      send({ id: m.id, error: { code: -32600, message: 'initialize request sent after initialized notification' } })
+      continue
+    }
+    greeted = true
     void Promise.resolve((answers[m.method] ?? (() => null))(m.params)).then((result) => send({ id: m.id, result }))
   }
 })

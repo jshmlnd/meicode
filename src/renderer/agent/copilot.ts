@@ -195,7 +195,7 @@ export interface Progress {
   conversationId?: string
   reply?: string
   editAgentRounds?: { reply?: string }[]
-  contextSize?: { totalUsedTokens?: number }
+  contextSize?: { totalUsedTokens?: number; totalTokenLimit?: number }
   /** Of the whole question, once at its end. */
   tokenUsage?: { promptTokens?: number; completionTokens?: number }
   error?: { message?: string }

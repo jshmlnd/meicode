@@ -96,6 +96,23 @@ test('a key is saved encrypted, and nothing shows or returns it', async () => {
   expect(await again.page.evaluate(async () => JSON.stringify(await window.meicode.ai.providers()))).toContain('{"id":"anthropic","ready":false}')
 })
 
+test('reads in a row are one line, which opens to all of them', async () => {
+  const read = (path: string) => ({ tool: 'read_file', args: { path } })
+  const fake = await model({ tool: 'list_files', args: {} }, { tools: [read('a.txt'), read('b.txt')] }, read('gone.txt'), { tool: 'edit_file', args: { path: 'a.txt', find: 'a', replace: 'A' } }, { text: 'I looked.' })
+  const { page } = await launch(tempRepo({ 'a.txt': 'a', 'b.txt': 'b' }), fake.profile)
+  await pickModel(page)
+  const box = bar(page).getByRole('combobox', { name: 'Message' })
+  await box.fill('Look around')
+  await box.press('Enter')
+  await expect(bar(page).getByText('I looked.')).toBeVisible()
+  const line = bar(page).getByRole('button', { name: /Explore/ })
+  await expect(line).toContainText('3 files, 1 file list')
+  await expect(bar(page).getByText('b.txt')).toHaveCount(0)
+  await expect(bar(page).getByRole('button', { name: /Edit.*a\.txt/ })).toBeVisible()
+  await line.click()
+  await expect(bar(page).getByRole('button', { name: /Read.*b\.txt/ })).toBeVisible()
+})
+
 test('a request stays with its provider', async () => {
   const other = await model()
   const fake = await model({ redirect: `${other.url}/v1/stolen` })
@@ -143,7 +160,7 @@ test('the agent writes a file, and answers in Markdown without loading pictures'
   expect(readFileSync(join(repo, 'a.txt'), 'utf8')).toBe('new\n')
   await expect(page.locator('.view-lines')).toContainText('new')
   await expect(bar(page).getByRole('button', { name: /Write\s*a\.txt/ })).toBeVisible()
-  expect(await bar(page).locator('img').count()).toBe(0)
+  expect(await bar(page).locator('img:not(.agent-by img)').count()).toBe(0)
   await idle(page)
   await expect(bar(page)).toContainText('1,234 tokens')
   expect(fake.requests[0]!.headers['authorization']).toBeUndefined()
@@ -571,7 +588,7 @@ test('how full the context is shows when the model says how much fits', async ()
   await say(page, 'go')
   await expect(bar(page)).toContainText('Hello.')
   await bar(page).getByRole('button', { name: /^Context: 77% used, 1\.2K of 1\.6K/ }).click()
-  await expect(page.getByRole('dialog', { name: 'Context' })).toContainText('Input')
+  await expect(page.getByRole('dialog', { name: 'Context' })).toContainText('Chat, files and tools')
 })
 
 test('a file that tools run is changed only after a yes', async () => {

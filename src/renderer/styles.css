@@ -182,8 +182,15 @@
 .agent-body { flex: 1; height: auto; }
 .agent-chat { flex: 1; min-height: 0; gap: 0; }
 .agent-answer { display: flex; flex-direction: column; gap: 10px; }
+.agent-title { flex: 1; min-width: 0; margin: 0; padding-left: 6px; overflow: hidden; color: var(--fg-strong); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+/* In line with the title above. */
+.agent-chat [role='log'] > div { padding-inline: 14px; }
+.agent-by { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--fg-muted); font-size: 12px; }
+.agent-by img { width: 16px; height: 16px; }
+/* Pink is for what is active. What was said is not. */
+.agent-chat article[aria-label='You'] { --tint: var(--bg-active); --tint-ink: var(--fg-strong); }
 .agent-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .agent-status { margin: 0; color: var(--fg-muted); }
-.agent-used { padding: 0 6px; color: var(--fg-muted); font-size: 12px; white-space: nowrap; }
-.agent-input { flex: none; padding: 8px; }
+.agent-used { margin-left: auto; padding: 0 6px; color: var(--fg-muted); font-size: 12px; white-space: nowrap; }
+.agent-input { flex: none; width: auto; margin: 8px; }
 .agent-changes { padding: 10px 12px; border-radius: 16px; background: var(--muted); }

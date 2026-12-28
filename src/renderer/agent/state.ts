@@ -7,7 +7,18 @@ import type { Asked } from './tools'
 
 // Apart from run.ts, so that commands can be registered without loading the AI SDK.
 
-export type AgentMessage = UIMessage<{ usage?: LanguageModelUsage }>
+export interface About {
+  /** When it was sent, or began. */
+  at?: number
+  /** Which model answered. */
+  model?: string
+  usage?: LanguageModelUsage
+  /** How many tokens fit, if only the answer says. */
+  context?: number
+  /** About how many tokens the skills that are always on take in every request. */
+  skills?: number
+}
+export type AgentMessage = UIMessage<About>
 
 export interface AgentChat {
   messages: AgentMessage[]
