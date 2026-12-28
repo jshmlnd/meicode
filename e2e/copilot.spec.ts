@@ -58,6 +58,14 @@ test('sign in, chat with Meicode\'s own tools and questions, sign out', async ()
   // Only the chat was used, so it was told of no file.
   expect(of('textDocument/didOpen')).toEqual([])
 
+  await bar(page).getByRole('button', { name: 'Usage' }).click()
+  await expect(bar(page).getByRole('meter', { name: 'Premium requests' })).toHaveAttribute('aria-valuetext', '59 of 200')
+  await expect(bar(page).getByRole('meter', { name: 'Completions' })).toHaveAttribute('aria-valuetext', '500 of 2,000')
+  await expect(bar(page).getByText('GitHub Copilot, starts over on January 1')).toBeVisible()
+  await expect(bar(page).getByText('2,400 tokens in 7 days')).toBeVisible()
+  await page.screenshot({ path: 'test-results/usage.png' })
+  await bar(page).getByRole('button', { name: 'Usage' }).click()
+
   await box.fill('no-quota')
   await box.press('Enter')
   await expect(bar(page).getByText('You have no premium requests left.')).toBeVisible()

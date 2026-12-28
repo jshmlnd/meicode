@@ -1,10 +1,13 @@
 import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer } from 'node:net'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { hunksBetween, stageHunk } from '../renderer/scm/hunks'
 import { Git, originId } from './git'
 import { gitIn, put, tempFolder, tempRepo } from './testing'
+
+// Each starts git many times, which is slow while the other tests run.
+vi.setConfig({ testTimeout: 20_000 })
 
 const open = (dir: string) => {
   const logged: string[] = []

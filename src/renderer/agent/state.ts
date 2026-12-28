@@ -15,7 +15,7 @@ export interface AgentChat {
   status: string | null
   error: string | null
   /** What shows instead of the chat. */
-  page: 'settings' | 'history' | null
+  page: 'settings' | 'history' | 'usage' | null
   /** What tool calls wait for, by call id. */
   asked: Record<string, Asked>
   /** By the id of the message that started the run. */

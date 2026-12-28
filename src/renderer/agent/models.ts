@@ -87,11 +87,25 @@ export async function listModels(use: Use): Promise<{ provider: ProviderId; mode
 /** The main process puts the real key in. */
 const apiKey = 'held-by-the-main-process'
 
-export async function languageModel({ provider, id }: ModelRef): Promise<Exclude<LanguageModel, string>> {
-  if (provider === 'copilot') {
-    const [{ copilotModel }, { converse }] = await Promise.all([import('./copilotModel'), import('./copilot')])
-    return copilotModel(id, converse)
-  }
+/** Everything that asks a model gets it here, so here is where tokens are counted. */
+export async function languageModel(ref: ModelRef): Promise<Exclude<LanguageModel, string>> {
+  const { counted, countTokens } = await import('./tokens')
+  const name = ref.name ?? ref.id
+  if (ref.provider !== 'copilot') return counted(await modelOf(ref), name)
+  const [{ copilotModel }, { converse }] = await Promise.all([import('./copilotModel'), import('./copilot')])
+  // It reports the tokens of a question once, not for each step.
+  return copilotModel(ref.id, (question, talk) =>
+    converse(question, {
+      ...talk,
+      progress(p) {
+        countTokens(name, p.tokenUsage?.promptTokens, p.tokenUsage?.completionTokens)
+        talk.progress(p)
+      }
+    })
+  )
+}
+
+async function modelOf({ provider, id }: ModelRef) {
   const options = { apiKey, baseURL: base(provider), fetch: proxyFetch(provider) }
   switch (provider) {
     case 'anthropic':

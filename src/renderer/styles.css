@@ -177,6 +177,8 @@
 .ai-skill { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
 .ai-skill small { margin-left: auto; color: var(--fg-muted); }
 .ai-settings .empty { padding: 0 0 8px; }
+.usage { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; }
+.usage .empty { padding: 0; }
 .agent-body { flex: 1; height: auto; }
 .agent-chat { flex: 1; min-height: 0; gap: 0; }
 .agent-answer { display: flex; flex-direction: column; gap: 10px; }

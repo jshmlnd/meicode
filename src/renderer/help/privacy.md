@@ -4,7 +4,7 @@ Meicode has no telemetry and no advertising. It works without an account. Its ma
 
 ## What stays on this computer
 
-Your settings, recent folders, notes, TODOs, breakpoints, allowed commands, extensions, debuggers, AI keys, GitHub sign-in and the versions of Local History are kept in Meicode's folder in your Windows profile. AI keys and the GitHub sign-in are encrypted with Windows' own protection. Checkpoints of the agent's work are kept in the repository's hidden `.git` folder. In a folder without git they are only in memory.
+Your settings, recent folders, notes, TODOs, breakpoints, allowed commands, extensions, debuggers, AI keys, GitHub sign-in, how many AI tokens you used and the versions of Local History are kept in Meicode's folder in your Windows profile. AI keys and the GitHub sign-in are encrypted with Windows' own protection. Checkpoints of the agent's work are kept in the repository's hidden `.git` folder. In a folder without git they are only in memory.
 
 AI chats are not saved. They are gone when the window closes.
 

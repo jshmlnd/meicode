@@ -10,6 +10,7 @@
 - Extensions have their own tab below GitHub, and show their logos.
 - AI review of your changes or a branch, with comments under the lines and a Fix button that hands them to the agent.
 - GitHub Copilot is built in: sign in with your account in the AI settings, for completions while you type and for chat, agent work and reviews in the AI panel.
+- Usage in the AI panel: what is left of your Copilot plan, and the tokens used by day and by model.
 - Dev containers: a folder with a `devcontainer.json` can be reopened in its container. Terminals, tasks, language tools, formatters, the agent's commands and Python debugging then run in there. You need Docker and the Dev Containers CLI for it.
 - A push stops when one of its steps switched the branch, so nothing else is published by mistake.
 - The agent asks before it changes a file that can make your tools run something, such as `package.json`.

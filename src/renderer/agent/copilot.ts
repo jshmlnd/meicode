@@ -130,6 +130,26 @@ export async function copilotModels(): Promise<{ id: string; name: string }[]> {
   return (list ?? []).filter((m) => m.scopes?.includes('agent-panel')).map((m) => ({ id: m.id, name: m.modelName }))
 }
 
+interface Quota { percentRemaining: number; unlimited: boolean; entitlement: number }
+/** Without a limit, it is unlimited. */
+export interface Limits { resets: string | null; usage: { id: string; label: string; used: number; limit?: number }[] }
+
+export async function copilotLimits(): Promise<Limits> {
+  type Answer = { chat?: Quota; completions?: Quota; premiumInteractions?: Quota; resetDateUtc?: string; tokenBasedBillingEnabled?: boolean }
+  const all = await (await ready()).request<Answer>('checkQuota', {})
+  if (!all) throw new Error('It gave no answer.')
+  const usage: Limits['usage'] = []
+  const add = (id: string, label: string, q?: Quota) => {
+    if (q?.unlimited) usage.push({ id, label, used: 0 })
+    else if (q && q.entitlement > 0) usage.push({ id, label, used: q.entitlement * (1 - q.percentRemaining / 100), limit: q.entitlement })
+  }
+  add('premium', all.tokenBasedBillingEnabled ? 'Credits' : 'Premium requests', all.premiumInteractions)
+  add('chat', 'Chat', all.chat)
+  add('completions', 'Completions', all.completions)
+  const resets = all.resetDateUtc ? new Date(all.resetDateUtc).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }) : null
+  return { resets, usage }
+}
+
 function hear(method: string, params: unknown): void {
   if (method === '$/progress') {
     const { token, value } = params as { token: string; value: Progress }
@@ -176,7 +196,8 @@ export interface Progress {
   reply?: string
   editAgentRounds?: { reply?: string }[]
   contextSize?: { totalUsedTokens?: number }
-  tokenUsage?: { completionTokens?: number }
+  /** Of the whole question, once at its end. */
+  tokenUsage?: { promptTokens?: number; completionTokens?: number }
   error?: { message?: string }
 }
 export interface ToolCall { name: string; input: unknown; conversationId: string; toolCallId: string }

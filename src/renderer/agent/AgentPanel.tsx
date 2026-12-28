@@ -1,5 +1,5 @@
 import { TooltipProvider } from 'zjkm-ui-ai-elements/ui/tooltip'
-import { History as HistoryIcon, SlidersHorizontal, SquarePen } from 'lucide-react'
+import { ChartNoAxesColumn, History as HistoryIcon, SlidersHorizontal, SquarePen } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/button'
 import { Scrollbar } from '@/components/scrollbar'
@@ -11,8 +11,9 @@ import { useChoice } from './models'
 import { newChat } from './run'
 import { Settings } from './Settings'
 import { useAgent } from './state'
+import { Usage } from './Usage'
 
-const show = (page: 'settings' | 'history') => useAgent.setState((s) => ({ page: s.page === page ? null : page }))
+const show = (page: 'settings' | 'history' | 'usage') => useAgent.setState((s) => ({ page: s.page === page ? null : page }))
 
 function Tool({ label, icon, pressed, className, onClick }: { label: string; icon: ReactNode; pressed?: boolean; className?: string; onClick: () => void }) {
   return (
@@ -34,11 +35,17 @@ export default function AgentPanel() {
           <ModelPicker label="Agent model" use="agent" value={model} onPick={(agent) => useChoice.setState({ agent })} />
           <Tool label="New chat" className="push" icon={<SquarePen />} onClick={newChat} />
           <Tool label="Checkpoints" icon={<HistoryIcon />} pressed={page === 'history'} onClick={() => show('history')} />
+          <Tool label="Usage" icon={<ChartNoAxesColumn />} pressed={page === 'usage'} onClick={() => show('usage')} />
           <Tool label="AI settings" icon={<SlidersHorizontal />} pressed={page === 'settings'} onClick={() => show('settings')} />
         </header>
         {page === 'settings' && (
           <Scrollbar autoHide label="AI settings" className="fill">
             <Settings />
+          </Scrollbar>
+        )}
+        {page === 'usage' && (
+          <Scrollbar autoHide label="Usage" className="fill">
+            <Usage />
           </Scrollbar>
         )}
         {page === 'history' && (

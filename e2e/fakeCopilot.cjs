@@ -28,6 +28,7 @@ async function chat({ workDoneToken: token, turns, tools }) {
     await run('edit_file', { path: 'a.ts', find: 'before = 1', replace: 'before = 2' })
     const [{ content }] = await run('run_command', { command: 'echo hi' })
     say({ kind: 'report', editAgentRounds: [{ roundId: 2, reply: `The command said: ${content[0].value}` }], contextSize: { totalUsedTokens: 1200 } })
+    say({ kind: 'report', tokenUsage: { promptTokens: 2300, completionTokens: 100 } })
     say({ kind: 'end' })
   }
   return { conversationId, turnId }
@@ -49,6 +50,12 @@ const answers = {
     user = 'octo'
     return status()
   },
+  checkQuota: () => ({
+    chat: { percentRemaining: 100, unlimited: true, entitlement: 0 },
+    completions: { percentRemaining: 75, unlimited: false, entitlement: 2000 },
+    premiumInteractions: { percentRemaining: 70.5, unlimited: false, entitlement: 200 },
+    resetDateUtc: '2027-01-01T00:00:00.000Z'
+  }),
   'conversation/registerTools': ({ tools }) => [...tools, { name: 'read_file' }, { name: 'list_dir' }],
   'conversation/create': chat,
   'textDocument/inlineCompletion': ({ position: { line, character } }) => ({
