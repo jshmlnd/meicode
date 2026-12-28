@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { History, ScanSearch } from 'lucide-react'
+import { History, Sparkles } from 'lucide-react'
 import { Button } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
 import { type SourceChange, SourceControl } from '@/components/source-control'
@@ -73,7 +73,7 @@ export function ScmView() {
           <>
             <Tooltip label="Review with AI">
               <Button variant="ghost" size="sm" className="w-8 px-0" aria-label="Review…" onClick={() => void pickReview()}>
-                <ScanSearch />
+                <Sparkles />
               </Button>
             </Tooltip>
             <Tooltip label="Commit history">

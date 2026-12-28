@@ -3,40 +3,54 @@
     {
       "name": "feature/*",
       "protected": false,
-      "x": 2,
-      "y": -67
+      "x": -42,
+      "y": -111
     },
     {
       "name": "bugfix/*",
       "protected": false,
-      "x": 0,
-      "y": 120
+      "x": -39,
+      "y": 155
     },
     {
       "name": "master",
       "protected": true,
-      "x": 535,
-      "y": 9
+      "x": 737,
+      "y": 5
     },
     {
       "name": "dev/*",
       "protected": false,
-      "x": 275,
+      "x": 180,
       "y": 7
+    },
+    {
+      "name": "staging",
+      "protected": false,
+      "x": 482,
+      "y": 10
     }
   ],
   "edges": [
-    {
-      "from": "bugfix/*",
-      "to": "dev/*"
-    },
     {
       "from": "feature/*",
       "to": "dev/*"
     },
     {
-      "from": "dev/*",
+      "from": "staging",
       "to": "master"
+    },
+    {
+      "from": "dev/*",
+      "to": "staging"
+    },
+    {
+      "from": "bugfix/*",
+      "to": "staging"
+    },
+    {
+      "from": "bugfix/*",
+      "to": "dev/*"
     }
   ],
   "steps": [
