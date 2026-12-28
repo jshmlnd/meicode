@@ -6,6 +6,7 @@ import { closeActive, cycle, newText, open, saveActive, saveActiveAs, split, tog
 import { formatActive } from './editor/format'
 import { type HelpPage } from './editor/tabs'
 import { newFile, revealActive } from './explorer/Explorer'
+import { askForCode, leave, startSharing } from './liveshare/share'
 import { cancelClone, pickClone } from './github/clone'
 import { clearHistory, pickDeleted } from './history/history'
 import { edit, find } from './layout/menuFocus'
@@ -73,6 +74,10 @@ export function registerDefaultCommands(): () => void {
     { id: 'view.history', title: 'View: Show Local History', run: () => state().showRight('history') },
     { id: 'history.deleted', title: 'Local History: Restore Deleted File…', run: () => void pickDeleted() },
     { id: 'history.clear', title: 'Local History: Clear All…', run: () => void clearHistory() },
+    { id: 'view.share', title: 'View: Show LiveShare', run: () => state().showSideView('share') },
+    { id: 'liveshare.share', title: 'LiveShare: Share This Folder', run: () => void startSharing() },
+    { id: 'liveshare.join', title: 'LiveShare: Join Session…', run: askForCode },
+    { id: 'liveshare.stop', title: 'LiveShare: Stop Sharing or Leave', run: () => void leave() },
     { id: 'git.branch', title: 'Git: Switch or Create Branch…', run: () => void pickBranch() },
     { id: 'git.pull', title: 'Git: Pull', run: () => void pull() },
     { id: 'git.push', title: 'Git: Push', run: () => void push() },

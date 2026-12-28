@@ -26,7 +26,9 @@ test('missing file gives the defaults', () => {
     keybindings: {},
     snippets: {},
     'editor.formatOnSave': false,
-    'github.clientId': null
+    'github.clientId': null,
+    'liveshare.server': null,
+    'liveshare.name': null
   })
 })
 
@@ -53,7 +55,9 @@ test.each([
   '{"keybindings": []}',
   '{"snippets": {"a": {"prefix": "x"}}}',
   '{"editor.formatOnSave": 1}',
-  '{"github.clientId": 5}'
+  '{"github.clientId": 5}',
+  '{"liveshare.server": 5}',
+  '{"liveshare.name": false}'
 ])('wrongly typed %s falls back to the default', (text) => {
   expect(loadSettings(file(text))).toEqual(DEFAULT_SETTINGS)
 })

@@ -183,6 +183,16 @@ const api: MeicodeApi = {
     diff: call('review:diff'),
     show: call('review:show')
   },
+  liveshare: {
+    state: call('liveshare:state'),
+    share: call('liveshare:share'),
+    open: call('liveshare:open'),
+    join: call('liveshare:join'),
+    send: (message) => ipcRenderer.send('liveshare:send', message),
+    stop: call('liveshare:stop'),
+    check: call('liveshare:check'),
+    onMessage: on('liveshare:message')
+  },
   pty: {
     create: call('pty:create'),
     write: (id, data) => ipcRenderer.send('pty:write', id, data),

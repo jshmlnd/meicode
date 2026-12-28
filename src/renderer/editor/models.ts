@@ -2,6 +2,7 @@ import type { editor } from 'monaco-editor/editor/editor.api'
 import type { Eol, FileContent, FsEvent } from '../../shared/api'
 import { languageForPath } from '../../shared/languages'
 import { monaco, setupMonaco } from '../monaco/setup'
+import { workspaceFs } from '../workspaceFs'
 import { minimalEdits } from './minimalEdits'
 import { isUntitled, noteId, renamed, SETTINGS_DOC } from './tabs'
 
@@ -53,7 +54,7 @@ async function read(key: string): Promise<FileContent> {
   const note = noteId(key)
   if (note !== null) return window.meicode.notes.read(note)
   if (isUntitled(key)) return { kind: 'text', text: '', eol: '\r\n', bom: false, stamp: '' }
-  if (key !== SETTINGS_DOC) return window.meicode.fs.read(key)
+  if (key !== SETTINGS_DOC) return workspaceFs.read(key)
   const text = await window.meicode.settings.readRaw()
   return { kind: 'text', text, eol: '\n', bom: false, stamp: text }
 }
@@ -132,7 +133,7 @@ export function save(key: string, overwrite = false, auto = false): Promise<'sav
       const path = nameOf(doc) ?? key
       const result =
         note === null
-          ? await window.meicode.fs.write(path, text, doc.eol, doc.bom, expected, auto)
+          ? await workspaceFs.write(path, text, doc.eol, doc.bom, expected, auto)
           : await window.meicode.notes.write(note, text, expected)
       if ('conflict' in result) {
         doc.conflicted = true
@@ -202,9 +203,22 @@ export async function diskChanged(key: string): Promise<'reload' | 'keep-and-war
 export const docFor = (uri: Model['uri']): string | undefined =>
   [...docs].find(([, d]) => d.model.uri.toString() === uri.toString())?.[0]
 
-export function release(key: string): void {
+const held = new Set<string>()
+/** Documents the editor must not let go of while LiveShare guests are editing them. */
+export const hold = (key: string): void => void held.add(key)
+export const unhold = (key: string): void => void held.delete(key)
+
+/** The document is as it is on disk, whatever was done to the model to get it there. */
+export function markSaved(key: string): void {
   const doc = docs.get(key)
   if (!doc) return
+  doc.savedVersion = doc.model.getAlternativeVersionId()
+  changed()
+}
+
+export function release(key: string): void {
+  const doc = docs.get(key)
+  if (!doc || held.has(key)) return
   tell({ type: 'close', doc: key, model: doc.model })
   docs.delete(key)
   doc.model.dispose()

@@ -4,6 +4,7 @@ import { toast } from '../ui/toast'
 import { errorText } from '../errors'
 import { applyEdits } from '../lsp/edits'
 import { clientsFor } from '../lsp/manager'
+import { useShare } from '../liveshare/state'
 import { useStore } from '../store'
 import { minimalEdits } from './minimalEdits'
 import { openDocs } from './models'
@@ -64,6 +65,8 @@ const told = new Set<string>()
 
 /** Whatever happens, the save goes on. */
 export async function formatForSave(doc: string): Promise<void> {
+  // The formatters are in the host's folder.
+  if (useShare.getState().role === 'guest') return
   if (!useStore.getState().settings?.['editor.formatOnSave']) return
   try {
     await formatDoc(doc)

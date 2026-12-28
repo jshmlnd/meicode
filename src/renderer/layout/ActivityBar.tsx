@@ -1,4 +1,5 @@
 import { ActivityBar as Bar } from '@/components/activity-bar'
+import { useGuest } from '../liveshare/state'
 import { type SideView, useStore } from '../store'
 import { openWorkflow } from '../workflow/actions'
 import { Icon } from '../ui/Icon'
@@ -10,17 +11,23 @@ const ITEMS = [
   { id: 'scm', label: 'Source Control', icon: <Icon name="branch" /> },
   { id: 'debug', label: 'Run and Debug', icon: <Icon name="debug" /> },
   { id: 'github', label: 'GitHub', icon: <Icon name="github" /> },
+  { id: 'share', label: 'LiveShare', icon: <Icon name="share" /> },
   { id: 'workflow', label: 'Workflow', icon: <Icon name="workflow" />, end: true },
   { id: 'right', label: 'AI, Notes and TODO (Ctrl+Alt+B)', icon: <Icon name="todo" /> }
 ]
 
+/** What a guest of a LiveShare session can use: the host's files. */
+export const GUEST_VIEWS: readonly string[] = ['explorer', 'share']
+const GUEST_ITEMS = ITEMS.filter(({ id }) => GUEST_VIEWS.includes(id))
+
 export function ActivityBar() {
+  const guest = useGuest()
   const active = useStore((s) => s.sideView)
   const toggle = useStore((s) => s.toggleSideView)
   const toggleRight = useStore((s) => s.toggleRight)
   return (
     <Bar
-      items={ITEMS}
+      items={guest ? GUEST_ITEMS : ITEMS}
       value={active}
       onValueChange={(id) => {
         // The last two are actions: the marked view stays.

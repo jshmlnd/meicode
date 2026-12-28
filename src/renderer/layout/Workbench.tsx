@@ -4,20 +4,26 @@ import { DebugView } from '../debug/DebugView'
 import { EditorArea } from '../editor/EditorArea'
 import { Explorer } from '../explorer/Explorer'
 import { GitHubView } from '../github/GitHubView'
+import { ShareView } from '../liveshare/ShareView'
+import { useGuest, useShare } from '../liveshare/state'
 import { RightBar } from '../notes/RightBar'
 import { BottomPanel } from '../panel/Panel'
 import { SearchView } from '../search/SearchView'
 import { ScmView } from '../scm/ScmView'
 import { useStore } from '../store'
-import { ActivityBar } from './ActivityBar'
+import { ActivityBar, GUEST_VIEWS } from './ActivityBar'
 import { TitleBar } from './TitleBar'
 import { StatusBar } from './StatusBar'
 import { Welcome } from './Welcome'
 
-const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', debug: 'Run and Debug', github: 'GitHub' }
+const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', debug: 'Run and Debug', github: 'GitHub', share: 'LiveShare' }
+/** It works on a folder of this computer. */
+const NOT_HERE = <p className="empty">Not available while you edit another person's folder.</p>
 
 export function Workbench() {
   const root = useStore((s) => s.root)
+  const guest = useGuest()
+  const folder = useShare((s) => s.folder)
   const sideView = useStore((s) => s.sideView)
   const panelOpen = useStore((s) => s.panelOpen)
   const side = useCollapse(sideView !== null)
@@ -48,7 +54,14 @@ export function Workbench() {
           >
             <aside className="side-bar column" inert={sideView === null} aria-label={sideView ? TITLES[sideView] : undefined}>
               <h2>{sideView && TITLES[sideView]}</h2>
-              {root ? (
+              {guest ? (
+                <>
+                  <div className="column" hidden={sideView !== 'explorer'}>
+                    {folder !== null && <Explorer />}
+                  </div>
+                  {sideView && !GUEST_VIEWS.includes(sideView) && NOT_HERE}
+                </>
+              ) : root ? (
                 // Hidden, not unmounted, so each view keeps its state.
                 <>
                   <div className="column" hidden={sideView !== 'explorer'}>
@@ -65,10 +78,15 @@ export function Workbench() {
                   </div>
                 </>
               ) : (
-                sideView !== 'github' && <Welcome />
+                sideView !== 'github' && sideView !== 'share' && <Welcome />
               )}
-              <div className="column" hidden={sideView !== 'github'}>
-                <GitHubView />
+              {!guest && (
+                <div className="column" hidden={sideView !== 'github'}>
+                  <GitHubView />
+                </div>
+              )}
+              <div className="column" hidden={sideView !== 'share'}>
+                <ShareView />
               </div>
             </aside>
           </Panel>
@@ -88,7 +106,7 @@ export function Workbench() {
                 groupResizeBehavior="preserve-pixel-size"
                 onResize={({ inPixels }) => useStore.getState().setPanelOpen(inPixels > 0)}
               >
-                <BottomPanel />
+                {guest ? NOT_HERE : <BottomPanel />}
               </Panel>
             </Group>
           </Panel>
@@ -102,7 +120,7 @@ export function Workbench() {
             groupResizeBehavior="preserve-pixel-size"
             onResize={({ inPixels }) => useStore.getState().setRightOpen(inPixels > 0)}
           >
-            <RightBar />
+            {guest ? NOT_HERE : <RightBar />}
           </Panel>
         </Group>
       </div>

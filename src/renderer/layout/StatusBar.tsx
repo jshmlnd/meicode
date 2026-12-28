@@ -3,6 +3,7 @@ import { toggleCompletions } from '../agent/completions'
 import { useChoice } from '../agent/models'
 import { countProblems, useProblems } from '../lsp/problems'
 import { toggleLanguages, useLanguages } from '../lsp/manager'
+import { useShare } from '../liveshare/state'
 import { pickBranch } from '../scm/git'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
@@ -15,6 +16,9 @@ export function StatusBar() {
   const { errors, warnings } = countProblems(problems)
   const counted = `${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}`
   const completions = useChoice((s) => s.completionsOn)
+  const share = useShare((s) =>
+    s.role === 'host' ? `Sharing ${s.code}` : s.role === 'guest' ? (s.ended || s.error ? 'Session ended' : s.busy ? 'Joining…' : `Live with ${s.hostName}`) : null
+  )
   const items: StatusItem[] = []
   if (git) {
     const moved = (git.ahead > 0 ? ` ↑${git.ahead}` : '') + (git.behind > 0 ? ` ↓${git.behind}` : '')
@@ -29,6 +33,7 @@ export function StatusBar() {
       hint: 'Show problems', onSelect: () => useStore.getState().showPanel('problems')
     })
   }
+  if (share) items.push({ id: 'share', label: share, icon: <Icon name="share" />, hint: 'Show LiveShare', onSelect: () => useStore.getState().showSideView('share') })
   if (cursor) items.push({ id: 'cursor', label: `Ln ${cursor.line}, Col ${cursor.column}`, end: true })
   if (languages.seen) {
     items.push({

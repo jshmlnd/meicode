@@ -3,7 +3,7 @@ import type { GitStatus, NotesList, SearchMatch, Settings } from '../shared/api'
 import type { PaletteState } from './palette/Palette'
 import type { EditorState } from './editor/tabs'
 
-export type SideView = 'explorer' | 'search' | 'scm' | 'debug' | 'github'
+export type SideView = 'explorer' | 'search' | 'scm' | 'debug' | 'github' | 'share'
 export type RightTab = 'agent' | 'notes' | 'todo' | 'outline' | 'history'
 export type SettingsSection = 'preferences' | 'layout' | 'shortcuts' | 'snippets' | 'ai' | 'permissions' | 'updates' | 'extensions'
 export type PanelTab = 'problems' | 'output' | 'debug' | 'terminal'
