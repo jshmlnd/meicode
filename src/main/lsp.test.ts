@@ -122,8 +122,20 @@ test('missing and unneeded ones are not started', async () => {
   const { h } = host(tempFolder(), tempFolder())
   expect(await h.start('python')).toBe('missing')
   expect(await h.start('eslint')).toBe('unneeded')
-  const root = tempFolder({ 'node_modules/eslint/package.json': '{}' })
-  expect(await host(root, tempFolder()).h.start('eslint')).toBe('missing')
+})
+
+test('HTML, CSS, JSON and ESLint come with the app', async () => {
+  const h = new ServerHost(tempFolder({ 'node_modules/eslint/package.json': '{}' }), '', { message: (id, m) => got.set(id, m), exit: (id) => ended.push(id), log: () => {} })
+  const [got, ended] = [new Map<ServerId, unknown>(), [] as ServerId[]]
+  hosts.push(h)
+  const all = ['html', 'css', 'json', 'eslint'] as const
+  for (const id of all) {
+    expect(await h.start(id)).toBe('running')
+    h.send(id, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { processId: null, rootUri: null, capabilities: {}, initializationOptions: { provideFormatter: true } } })
+  }
+  await vi.waitFor(() => expect([...got.keys()].sort()).toEqual([...all].sort()), 20_000)
+  for (const id of all) expect(got.get(id), id).toMatchObject({ id: 1, result: { capabilities: expect.anything() } })
+  expect(ended).toEqual([])
 })
 
 test('TypeScript must be 7 or newer; a repo with an older one uses the one on the path', async () => {

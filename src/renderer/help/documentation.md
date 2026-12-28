@@ -16,7 +16,7 @@ Every command is in **Help > Show All Commands** (Ctrl+Shift+P). Ctrl+P opens a 
 
 ## Languages
 
-Meicode helps with JavaScript, TypeScript, Python, HTML, CSS and JSON, and with ESLint and Tailwind CSS where a folder uses them. It needs a program for each. When one is missing, it says once how to install it.
+Meicode helps with JavaScript, TypeScript, Python, HTML, CSS and JSON, and with ESLint and Tailwind CSS where a folder uses them. HTML, CSS, JSON and ESLint work at once. The others need a program each. When one is missing, Meicode says once how to install it.
 
 - The first time in a folder it asks if you trust it, because these programs run code from the folder, such as ESLint plugins. **Languages on/off** at the bottom of the window changes your answer.
 - Suggestions come as you type. F12 goes to a definition, Shift+F12 lists where a name is used, F2 renames it everywhere, and `Ctrl+.` offers fixes.

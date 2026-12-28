@@ -24,7 +24,9 @@ const clients = new Map<ServerId, Client>()
 const registered = new Map<ServerId, IDisposable>()
 const starting = new Set<ServerId>()
 const deaths = new Map<ServerId, number[]>()
-const told = new Set<string>()
+/** What was missing and told about, in any window. */
+const TOLD = 'languages.told'
+const told = (): string[] => JSON.parse(localStorage.getItem(TOLD) ?? '[]') as string[]
 let root = ''
 let asking: Promise<void> | undefined
 let missed: ReturnType<typeof setTimeout> | undefined
@@ -82,9 +84,11 @@ async function start(info: ServerInfo): Promise<void> {
   starting.add(id)
   try {
     const status = await window.meicode.lsp.start(id)
-    if (status === 'missing' && !told.has(info.install)) {
-      told.add(info.install)
-      toast(`${info.name} language features need a program. Install it ${useContainer.getState().inside ? 'in the container ' : ''}with: ${info.install}`)
+    const { inside } = useContainer.getState()
+    const missing = `${inside ?? ''} ${info.install}`
+    if (status === 'missing' && !told().includes(missing)) {
+      localStorage.setItem(TOLD, JSON.stringify([...told(), missing]))
+      toast(`${info.name} language features need a program. Install it ${inside ? 'in the container ' : ''}with: ${info.install}`)
     }
     if (status !== 'running') return
     const client = new Client(info, root, {
@@ -127,7 +131,7 @@ const ensureAll = () => openDocs().forEach((d) => void ensure(d.doc))
 
 export async function restartServers(): Promise<void> {
   deaths.clear()
-  told.clear()
+  localStorage.removeItem(TOLD)
   const ids = [...clients.keys()]
   ids.forEach(drop)
   await Promise.all(ids.map((id) => window.meicode.lsp.stop(id)))

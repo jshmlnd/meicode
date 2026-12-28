@@ -62,7 +62,8 @@
   },
   "dependencies": {
     "@lydell/node-pty": "^1.2.0-beta.18",
-    "@vscode/ripgrep": "^1.18.0"
+    "@vscode/ripgrep": "^1.18.0",
+    "vscode-langservers-extracted": "4.10.0"
   },
   "overrides": {
     "dompurify": "3.5.2"

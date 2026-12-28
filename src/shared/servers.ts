@@ -8,6 +8,8 @@ export interface ServerInfo {
   commands: string[]
   args: string[]
   install: string
+  /** Comes with Meicode, for when neither the repo nor the computer has one. A file of vscode-langservers-extracted. */
+  builtIn?: string
   /** Not started in a repo without it. */
   needs?: string
   initializationOptions?: object
@@ -30,21 +32,23 @@ export const SERVERS: readonly ServerInfo[] = [
     id: 'python', name: 'Python', languages: ['python'], commands: ['basedpyright-langserver', 'pyright-langserver'], args: STDIO,
     install: 'npm install -g basedpyright', settings: {}
   },
-  { id: 'html', name: 'HTML', languages: ['html'], commands: ['vscode-html-language-server'], ...web, settings: {} },
+  { id: 'html', name: 'HTML', languages: ['html'], commands: ['vscode-html-language-server'], ...web, builtIn: 'html-language-server/node/htmlServerMain.js', settings: {} },
   {
     id: 'css', name: 'CSS', languages: ['css'], commands: ['vscode-css-language-server'], ...web,
+    builtIn: 'css-language-server/node/cssServerMain.js',
     // Tailwind and PostCSS bring rules of their own.
     settings: { css: { validate: true, lint: { unknownAtRules: 'ignore' } } }
   },
   {
     id: 'json', name: 'JSON', languages: ['json', 'jsonc'], commands: ['vscode-json-language-server'], ...web,
+    builtIn: 'json-language-server/node/jsonServerMain.js',
     // Nothing is fetched because a file names an address.
     initializationOptions: { provideFormatter: true, handledSchemaProtocols: [] },
     settings: { json: { validate: { enable: true } } }
   },
   {
     id: 'eslint', name: 'ESLint', languages: JS, commands: ['vscode-eslint-language-server'], args: STDIO, install: WEB,
-    needs: 'node_modules/eslint',
+    builtIn: 'eslint-language-server/eslintServer.js', needs: 'node_modules/eslint',
     settings: {
       '': {
         validate: 'on', run: 'onType', workingDirectory: { mode: 'auto' }, nodePath: null, useFlatConfig: true, experimental: {},

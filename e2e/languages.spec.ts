@@ -141,6 +141,21 @@ test('a missing program is told about, and editing goes on', async () => {
   await expect.poll(() => readFileSync(join(repo, 'a.py'), 'utf8')).toBe('# x = 1\n')
 })
 
+test('JSON, CSS and HTML work with nothing installed', async () => {
+  const files = { 'a.json': '{"a": 1,}\n', 'b.css': 'body { colr: red }\n', 'c.html': '<script>\nlet x = ;\n</script>\n', 'd.html': '<script>\nconst y = document.title\n</script>\n' }
+  const { page } = await start(files, servers({}, []))
+  await page.keyboard.press('Control+`')
+  await panel(page).getByRole('tab', { name: /^Problems/ }).click()
+  for (const [file, shows, says] of [['a.json', '"a"', 'Trailing comma'], ['b.css', 'colr', "Unknown property: 'colr'"], ['c.html', 'let x', 'Expression expected']] as const) {
+    await openFile(page, file, shows)
+    await expect(panel(page)).toContainText(says)
+  }
+  await openFile(page, 'd.html', 'const y')
+  await page.waitForTimeout(1500)
+  await expect(panel(page).getByRole('tab', { name: 'Problems 3' })).toBeVisible()
+  await expect(page.getByText('need a program')).toHaveCount(0)
+})
+
 const at = (line: number, from: number, to: number) => ({ start: { line, character: from }, end: { line, character: to } })
 const command = async (page: Page, name: string) => {
   await page.keyboard.press('Control+Shift+P')

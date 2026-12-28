@@ -166,7 +166,7 @@ export const viaNode = (script: string, args: string[]): { file: string; args: s
 
 /** The command line that starts the program here, or inside the container. */
 function command(program: string, args: string[], cwd: string, inside?: Inside) {
-  if (!inside) return launcher(program, args)
+  if (!inside) return program.endsWith('.js') ? viaNode(program, args) : launcher(program, args)
   const run = execCommand(inside, program, args, { cwd: insideCwd(inside, cwd) })
   return viaNode(run.file, run.args)
 }

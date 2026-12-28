@@ -8,6 +8,12 @@ files:
   - resources/**
   # The page has the logos it needs in out/, and the program its icon.
   - '!resources/meicode-logo-kit/**'
+  # Of the language servers: not the one for Markdown, which Meicode does not use and whose packages have known holes, and
+  # of the old TypeScript that the HTML one loads only its library.
+  - '!**/vscode-langservers-extracted/lib/{markdown-language-server,*/browser,*/test}/**'
+  - '!**/node_modules/{vscode-markdown-languageservice,node-html-parser,css-select,css-what,domutils,domhandler,domelementtype,dom-serializer,entities,boolbase,nth-check,he,picomatch}/**'
+  - '!**/node_modules/typescript/{bin,lib/*}/**'
+  - '!**/node_modules/typescript/lib/{tsserver,tsserverlibrary,typescriptServices,typingsInstaller,tsc}.js'
 # Programs and native modules cannot run from inside the archive.
 asarUnpack:
   - resources/skills/**

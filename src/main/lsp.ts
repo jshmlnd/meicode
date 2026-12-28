@@ -1,6 +1,7 @@
 import type { ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
-import { delimiter, isAbsolute, join } from 'node:path'
+import { createRequire } from 'node:module'
+import { delimiter, dirname, isAbsolute, join } from 'node:path'
 import { ipcMain } from 'electron'
 import { SERVERS, type ServerId, type ServerInfo } from '../shared/servers'
 import type { Inside } from '../shared/container'
@@ -56,6 +57,8 @@ export class Framer {
     return messages
   }
 }
+
+const builtIns = () => join(dirname(createRequire(import.meta.url).resolve('vscode-langservers-extracted/package.json')), 'lib')
 
 const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false
 
@@ -125,11 +128,13 @@ export class ServerHost {
   }
 
   private async launch(info: ServerInfo): Promise<ChildProcess | 'missing'> {
-    const program = this.inside
+    const found = this.inside
       ? info.id === 'typescript'
         ? await findTypeScript(this.root, info.commands, this.path, this.inside)
         : await findInside(this.inside, info.commands)
       : await (info.id === 'typescript' ? findTypeScript : findProgram)(this.root, info.commands, this.path)
+    // What comes with Meicode is on this computer, not in a container.
+    const program = found ?? (info.builtIn && !this.inside ? join(builtIns(), info.builtIn) : null)
     if (!program) return 'missing'
     this.hooks.log(`> ${program} ${info.args.join(' ')}`)
     const child = spawnServer(program, info.args, this.root, this.inside)

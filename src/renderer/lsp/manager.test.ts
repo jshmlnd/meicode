@@ -24,6 +24,7 @@ let models: typeof import('../editor/models')
 
 beforeEach(async () => {
   vi.resetModules()
+  localStorage.clear()
   vi.useFakeTimers({ now: 1_000_000 })
   started.length = stopped.length = questions.length = toasts.length = 0
   trusted = true
@@ -87,6 +88,16 @@ test('a missing program is told once', async () => {
     'HTML language features need a program. Install it with: npm install -g vscode-langservers-extracted',
     'Python language features need a program. Install it with: npm install -g basedpyright'
   ])
+  // Another window does not say it again; restarting the servers does.
+  vi.resetModules()
+  m = await import('./manager')
+  models = await import('../editor/models')
+  m.connectLanguages()
+  await open('c.py')
+  expect(toasts).toHaveLength(2)
+  await m.restartServers()
+  await vi.advanceTimersByTimeAsync(10)
+  expect(toasts).toHaveLength(3)
 })
 
 test('an unknown repo asks once, and starts nothing before the yes', async () => {
