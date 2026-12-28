@@ -249,6 +249,8 @@ test('the logo is in the title bar, the empty editor and About; the license is s
   await page.getByRole('menuitem', { name: 'About' }).click()
   await width(page.locator('.markdown-preview img'))
   await expect(page.getByRole('img', { name: 'Meicode', exact: true })).toHaveCount(0)
+  // A menu that is still fading out closes the one opened in its place.
+  await expect(page.getByRole('menu')).toHaveCount(0)
   await page.getByRole('menubar').getByRole('menuitem', { name: 'Help' }).click()
   await page.getByRole('menuitem', { name: 'View License' }).click()
   await expect(page.locator('.markdown-preview')).toContainText('Permission is hereby granted, free of charge')

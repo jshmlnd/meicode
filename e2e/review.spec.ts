@@ -260,10 +260,11 @@ test('findings on a branch that is not checked out', async () => {
   await list(page).getByText('On feat').click()
   await expect(page.getByRole('tab', { name: 'moved.ts (Review)', selected: true })).toBeVisible()
   await expect(comment(page, 'On feat')).toBeVisible()
-  await expect(page.locator('.monaco-diff-editor')).toContainText('// on feat')
+  await expect(page.locator('.editor.modified .view-line').filter({ hasText: '// on feat' })).toBeInViewport()
   await comment(page, 'On feat').getByRole('button', { name: 'Fix' }).click()
   await expect(page.getByText('Switch to feat first.').first()).toBeVisible()
-  await page.locator('.editor.modified .view-line').first().click()
+  // The click on Fix may have scrolled a little.
+  await page.locator('.editor.modified .view-line').filter({ hasText: 'line105 =' }).click()
   await page.keyboard.type('typed')
   await expect(page.locator('.monaco-diff-editor')).not.toContainText('typed')
 
