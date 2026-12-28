@@ -1,18 +1,20 @@
 // @ts-nocheck: MeiUI is written without noUncheckedIndexedAccess.
 // Changed for meicode: the graph belongs to its owner, who also undoes, adds and renames. It says which node is picked, and
-// a drag is one change, at its end.
+// a drag is one change, at its end. The default lines take the sides that keep them clear of the rest, end in an arrow, and
+// have the color only while they are picked or pointed at. The points show on the node that is pointed at.
 "use client";
 
 import { Maximize, Minus, Trash2, ZoomIn } from "lucide-react";
 import { animate, AnimatePresence, motion, useMotionTemplate, useMotionValue, useTransform } from "motion/react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Goo } from "@/components/goo";
+import { routes } from "@/components/node-graph-routes";
 import { useReducedMotion } from "@/components/use-reduced-motion";
 import { scaleOf, sized, tint, type Size } from "@/components/tint";
 
 /**
- * default: cards joined by curves that draw themselves.
+ * default: cards joined by curves with an arrow, on the sides that keep them clear.
  * flow: dots run along the lines.
  * gooey: lines and nodes melt into one shape.
  * step: lines with straight corners.
@@ -108,6 +110,14 @@ const route = (a: Point, b: Point, square: boolean) => {
     return `${path}L${cut(last)}Q${stop.x} ${stop.y} ${cut(next)}`;
   }, "");
 };
+
+/** Where a line starts, and the arrow at its end. */
+const Ends = ({ start, tip, turn }: { start: Point; tip: Point; turn: number }) => (
+  <g fill="currentColor">
+    <circle cx={start.x} cy={start.y} r="2" strokeWidth="2" />
+    <path d="M-7.5 -4L-1.5 0L-7.5 4Z" strokeWidth="2" strokeLinejoin="round" transform={`translate(${tip.x} ${tip.y}) rotate(${turn})`} />
+  </g>
+);
 
 /** Nodes joined by lines, to look at or to edit: drag, join and delete. */
 export function NodeGraph({ value, onValueChange, selected, onSelect, onRename, editable = true, onAdd, canConnect, label = "Node graph", variant = "default", size = "md", color, className }: NodeGraphProps) {
@@ -304,11 +314,13 @@ export function NodeGraph({ value, onValueChange, selected, onSelect, onRename, 
     e.preventDefault();
   };
 
-  const lines = edges.flatMap((edge) => {
+  const plain = variant === "default";
+  const routed = useMemo(() => (plain ? routes(new Map(nodes.map((node) => [node.id, { x: node.x, y: node.y, width: broad, height: tall(node) }])), edges) : []), [plain, value, held, broad]);
+  const lines = edges.flatMap((edge, i) => {
     const from = find(edge.from), to = find(edge.to);
     if (!from || !to) return [];
     const key = keyOf(edge);
-    return { key, from, to, path: route(spot(from, "out", edge.fromPort), spot(to, "in", edge.toPort), variant === "step"), lit: picked?.edge === key || (!!picked?.node && (picked.node === edge.from || picked.node === edge.to)) };
+    return { key, from, to, arrow: routed[i], path: routed[i]?.path ?? route(spot(from, "out", edge.fromPort), spot(to, "in", edge.toPort), variant === "step"), lit: picked?.edge === key || (!!picked?.node && (picked.node === edge.from || picked.node === edge.to)) };
   });
   const linkFrom = link && find(link.node);
   const start = linkFrom && spot(linkFrom, link.side, link.at);
@@ -354,7 +366,7 @@ export function NodeGraph({ value, onValueChange, selected, onSelect, onRename, 
             </g>
           )}
           <AnimatePresence initial={!reduce}>
-            {lines.map(({ key, from, to, path, lit }) => (
+            {lines.map(({ key, from, to, path, arrow, lit }) => (
               <motion.g
                 key={key}
                 data-edge={key}
@@ -363,14 +375,22 @@ export function NodeGraph({ value, onValueChange, selected, onSelect, onRename, 
                 aria-label={`Line from ${from.title} to ${to.title}`}
                 onFocus={() => setPicked({ edge: key })}
                 exit={{ opacity: 0, transition: { duration: reduce ? 0 : 0.15 } }}
-                className={cn("cursor-pointer outline-none transition-[stroke]", lit ? "stroke-(--tint,var(--foreground))" : "stroke-[color-mix(in_oklab,var(--tint,var(--foreground))_45%,var(--background))]")}
+                className={cn("cursor-pointer outline-none transition-[stroke]", plain ? "stroke-current text-[color-mix(in_oklab,var(--foreground)_46%,var(--background))] hover:text-(--tint,var(--foreground)) focus-visible:text-(--tint,var(--foreground))" : lit ? "stroke-(--tint,var(--foreground))" : "stroke-[color-mix(in_oklab,var(--tint,var(--foreground))_45%,var(--background))]")}
               >
                 <path d={path} stroke="transparent" strokeWidth="16" />
-                {blue ? <motion.path d={path} strokeWidth={lit ? 2.5 : 1.5} strokeDasharray="6 5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={move} /> : <motion.path d={path} strokeWidth={lit ? 3 : 2} strokeLinecap="round" initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: gooey && !lit ? 0 : 1 }} transition={reduce ? still : { duration: 0.6, ease: [0.3, 0, 0.1, 1], opacity: { duration: 0.1 } }} />}
+                {blue ? <motion.path d={path} strokeWidth={lit ? 2.5 : 1.5} strokeDasharray="6 5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={move} /> : <motion.path d={path} strokeWidth={lit && !plain ? 3 : 2} strokeLinecap="round" initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: gooey && !lit ? 0 : 1 }} transition={reduce ? still : { duration: 0.6, ease: [0.3, 0, 0.1, 1], opacity: { duration: 0.1 } }} />}
+                {arrow && <Ends {...arrow} />}
                 {variant === "flow" && !reduce && [0, 1].map((i) => <circle key={i} r="3.5" stroke="none" className="fill-(--tint,var(--foreground))"><animateMotion dur="2.4s" begin={`${i * -1.2}s`} repeatCount="indefinite" path={path} /></circle>)}
               </motion.g>
             ))}
           </AnimatePresence>
+          {/* on top of the others, which may share its ends; moving the line itself there would take its focus */}
+          {plain && lines.filter(({ lit }) => lit).map(({ key, path, arrow }) => (
+            <motion.g key={key} aria-hidden className="pointer-events-none stroke-current text-(--tint,var(--foreground))" initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }}>
+              <motion.path d={path} strokeWidth="2.5" strokeLinecap="round" initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.35, ease: [0.3, 0, 0.1, 1] }} />
+              {arrow && <Ends {...arrow} />}
+            </motion.g>
+          ))}
           {start && link && <path aria-hidden d={link.side === "out" ? route(start, link.to, variant === "step") : route(link.to, start, variant === "step")} strokeWidth="2" strokeDasharray="5 5" strokeLinecap="round" className="stroke-(--tint,var(--foreground))" />}
         </svg>
         <AnimatePresence initial={false}>
@@ -396,7 +416,7 @@ export function NodeGraph({ value, onValueChange, selected, onSelect, onRename, 
                 transition={move}
                 style={{ left: node.x, top: node.y, width: broad, height: tall(node), zIndex: on ? 1 : 0 }}
                 className={cn(
-                  "absolute rounded-[20px] outline-none transition-shadow",
+                  "group/node absolute rounded-[20px] outline-none transition-shadow",
                   editable && "cursor-move",
                   !gooey && !blue && "border border-border bg-card shadow-lg shadow-black/10",
                   blue && "rounded-md border border-[color-mix(in_oklab,var(--tint,var(--foreground))_60%,transparent)] bg-background/80",
@@ -432,7 +452,7 @@ export function NodeGraph({ value, onValueChange, selected, onSelect, onRename, 
                             if (link && link.side !== side) join(link, port);
                             else setLink(held ? undefined : { ...port, to: spot(node, side, at) });
                           }}
-                          className="group/port pointer-events-auto grid size-6 place-items-center rounded-full outline-none enabled:cursor-crosshair focus-visible:ring-2 focus-visible:ring-ring"
+                          className={cn("group/port pointer-events-auto grid size-6 place-items-center rounded-full outline-none enabled:cursor-crosshair focus-visible:ring-2 focus-visible:ring-ring", plain && !on && !held && !open && "opacity-0 transition-opacity group-hover/node:opacity-100 focus-visible:opacity-100")}
                         >
                           <span className={cn("size-2.5 rounded-full border-2 border-[color-mix(in_oklab,var(--tint,var(--foreground))_60%,var(--background))] bg-background transition duration-200 group-enabled/port:group-hover/port:scale-150", (held || open) && "scale-150 border-(--tint,var(--foreground))", held && "bg-(--tint,var(--foreground))")} />
                         </button>

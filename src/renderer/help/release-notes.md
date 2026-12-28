@@ -1,5 +1,9 @@
 # Release Notes
 
+## Unreleased
+
+- The lines of a workflow show where work goes, and stay clear of the branches and of each other.
+
 ## 0.2.0 Beta 3
 
 GitHub, GitHub Copilot and language features are built in.
