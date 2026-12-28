@@ -29,6 +29,12 @@
       "protected": false,
       "x": 482,
       "y": 10
+    },
+    {
+      "name": "hotfix/*",
+      "protected": false,
+      "x": 587,
+      "y": 163
     }
   ],
   "edges": [
@@ -46,11 +52,19 @@
     },
     {
       "from": "bugfix/*",
-      "to": "staging"
+      "to": "dev"
     },
     {
-      "from": "bugfix/*",
+      "from": "hotfix/*",
+      "to": "master"
+    },
+    {
+      "from": "hotfix/*",
       "to": "dev"
+    },
+    {
+      "from": "master",
+      "to": "hotfix/*"
     }
   ],
   "steps": [
