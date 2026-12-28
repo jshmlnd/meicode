@@ -1,4 +1,5 @@
 // @ts-nocheck: MeiUI is written without noUncheckedIndexedAccess.
+// Changed for meicode: a restore that was called off does not say "It is back".
 "use client";
 
 import { Check, History, Pause, Play, RotateCcw } from "lucide-react";
@@ -40,7 +41,7 @@ export type VersionHistoryProps = {
   /** The id of the one that shows. Without it, the newest. */
   defaultValue?: string;
   onValueChange?: (id: string) => void;
-  /** Shows a button that brings an older one back. Return a promise to keep it busy until that is done. */
+  /** Shows a button that brings an older one back. Return a promise to keep it busy until that is done, and false if it was not. */
   onRestore?: (id: string) => unknown;
   restoreLabel?: string;
   /** Milliseconds each version shows while the history plays. */
@@ -94,7 +95,7 @@ export function VersionHistory({ versions, value, defaultValue, onValueChange, o
     setBusy(true);
     setPlaying(false);
     try {
-      await onRestore?.(shown.id);
+      if ((await onRestore?.(shown.id)) === false) return;
       setBack(shown.id);
       setTimeout(() => setBack(undefined), 1600);
     } finally {

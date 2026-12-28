@@ -16,6 +16,7 @@ import { useExtensions } from '../extensions/state'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
 import { NameInput } from '../ui/NameInput'
+import { showHistory } from '../history/history'
 import { FolderSwitcher } from './FolderSwitcher'
 import { fileIcon, folderIcon, iconUrl } from './icons'
 import { MediaPeek } from './MediaPeek'
@@ -215,7 +216,8 @@ export function Explorer() {
     ...(menu
       ? [
           { label: 'Rename', shortcut: 'F2', onSelect: () => setEditing({ kind: 'rename', path: menu.id }) },
-          { label: 'Delete', shortcut: 'Del', danger: true, onSelect: () => setDeleting(menu.id) }
+          { label: 'Delete', shortcut: 'Del', danger: true, onSelect: () => setDeleting(menu.id) },
+          ...(menu.children ? [] : [{ label: 'Show History', onSelect: () => showHistory(menu.id) }])
         ]
       : []),
     { label: 'Reveal in File Explorer', onSelect: () => void window.meicode.workspace.reveal(menu?.id ?? '') }

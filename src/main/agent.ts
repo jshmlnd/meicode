@@ -2,10 +2,11 @@ import { realpathSync } from 'node:fs'
 import { mkdir, stat, unlink } from 'node:fs/promises'
 import { dirname, sep } from 'node:path'
 import { ipcMain } from 'electron'
-import type { FileContent } from '../shared/api'
+import type { FileContent, Version } from '../shared/api'
 import { HIDDEN } from '../shared/workflow'
 import { type Checkpoint, Checkpoints } from './checkpoints'
 import * as files from './fs'
+import { kept } from './history'
 import { gitOf, handle, rootOf } from './ipc'
 import { repoOf, store } from './notes'
 import { agentPath, canonicalRel, toRel } from './paths'
@@ -109,6 +110,8 @@ async function run(ctx: WindowContext, command: string, ms: number) {
 const repo = async (ctx: WindowContext) => (await repoOf(ctx))!
 
 export function registerAgentIpc(): void {
+  const versioned = <T>(ctx: WindowContext, path: string, source: Version['source'], run: () => Promise<T>): Promise<T> =>
+    kept(ctx, agentPath(rootOf(ctx), path), source, run)
   const checkpoints = (ctx: WindowContext) => new Checkpoints(rootOf(ctx), gitOf(ctx))
   const at = (ctx: WindowContext, id: string) => checkpoints(ctx).get(id)
 
@@ -120,8 +123,7 @@ export function registerAgentIpc(): void {
     return bytes && files.decode(bytes, '')
   })
   handle('agent:revert', async (ctx, id: string, path: string) => {
-    agentPath(rootOf(ctx), path)
-    await (await at(ctx, id)).revert(path)
+    await versioned(ctx, path, 'restore', async () => (await at(ctx, id)).revert(path))
   })
   handle('agent:restore', async (ctx, id: string) => (await at(ctx, id)).restore())
 
@@ -136,11 +138,18 @@ export function registerAgentIpc(): void {
     requireOpen(agentPath(rootOf(ctx), path), await gitOf(ctx).closed())
     return at(ctx, id)
   }
-  handle('agent:write', async (ctx, id: string, path: string, text: string) => writeFile(rootOf(ctx), await changing(ctx, id, path), path, text))
-  handle('agent:edit', async (ctx, id: string, path: string, find: string, replace: string) =>
-    editFile(rootOf(ctx), await changing(ctx, id, path), path, find, replace)
-  )
-  handle('agent:remove', async (ctx, id: string, path: string) => removeFile(rootOf(ctx), await changing(ctx, id, path), path))
+  handle('agent:write', async (ctx, id: string, path: string, text: string) => {
+    const checkpoint = await changing(ctx, id, path)
+    return versioned(ctx, path, 'agent', () => writeFile(rootOf(ctx), checkpoint, path, text))
+  })
+  handle('agent:edit', async (ctx, id: string, path: string, find: string, replace: string) => {
+    const checkpoint = await changing(ctx, id, path)
+    return versioned(ctx, path, 'agent', () => editFile(rootOf(ctx), checkpoint, path, find, replace))
+  })
+  handle('agent:remove', async (ctx, id: string, path: string) => {
+    const checkpoint = await changing(ctx, id, path)
+    return versioned(ctx, path, 'agent', () => removeFile(rootOf(ctx), checkpoint, path))
+  })
 
   handle('agent:command', async (ctx, command: string) => {
     const problem = commandProblem(command)

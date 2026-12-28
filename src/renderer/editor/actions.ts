@@ -99,7 +99,7 @@ export async function autosave(): Promise<void> {
   for (const doc of dirtyKeys()) {
     if (doc === tabs.SETTINGS_DOC || tabs.isUntitled(doc) || isConflicted(doc)) continue
     try {
-      if ((await save(doc)) === 'conflict') toast(`${docName(doc)} changed ${changedWhere(doc)}. It was not saved.`)
+      if ((await save(doc, false, true)) === 'conflict') toast(`${docName(doc)} changed ${changedWhere(doc)}. It was not saved.`)
     } catch (e) {
       toast(`Could not save ${docName(doc)}`, { description: errorText(e) })
     }

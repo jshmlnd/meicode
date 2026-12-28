@@ -583,7 +583,8 @@ test('a file that tools run is changed only after a yes', async () => {
   const prompt = bar(page).getByRole('alert')
   await expect(prompt).toContainText('Change package.json?')
   expect(textOf(repo, 'src/a.ts')).toBe('b')
-  await expect(prompt.locator('pre')).toHaveText(content)
+  // Each line is an element of its own.
+  await expect(prompt.locator('pre')).toHaveText(content.replaceAll('\n', ''))
   await expect(prompt.getByRole('button', { name: 'Change', exact: true })).toBeDisabled()
   await expect(prompt.getByRole('button', { name: 'Always allow' })).toHaveCount(0)
   await prompt.getByRole('button', { name: "Don't change" }).click()

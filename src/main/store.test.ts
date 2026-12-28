@@ -24,6 +24,21 @@ test('items survive reopening, oldest first', () => {
   })
 })
 
+test('a file from before there was a history keeps what is in it', () => {
+  const f = file()
+  let s = new Store(f)
+  const repo = s.repoId('E:\\code\\app', null)
+  s.add('todo', repo, 'first')
+  s.allow(repo, 'npm test')
+  s.rows('DROP TABLE history')
+  s.close()
+  s = new Store(f)
+  expect(s.list().items.map((i) => i.text)).toEqual(['first'])
+  expect(s.isAllowed(repo, 'npm test')).toBe(true)
+  expect(s.rows('SELECT * FROM history')).toEqual([])
+  s.close()
+})
+
 test('an item can be renamed, moved and removed', () => {
   const s = new Store(file())
   const repo = s.repoId('E:\\a', null)
@@ -111,7 +126,10 @@ test('a damaged file is reported and left alone', () => {
 test('a file with one bad page is reported and left alone', () => {
   const f = file()
   const s = new Store(f)
-  for (let i = 0; i < 200; i++) s.add('todo', null, `item ${i} ${'x'.repeat(100)}`)
+  // One write to the disk instead of 200.
+  s.transaction(() => {
+    for (let i = 0; i < 200; i++) s.add('todo', null, `item ${i} ${'x'.repeat(100)}`)
+  })
   s.close()
   const bytes = readFileSync(f)
   bytes.fill(0xff, bytes.length - 4096, bytes.length - 4000)
@@ -219,4 +237,19 @@ test('trust is unknown until it is given or refused, and does not move', () => {
   s.setTrusted(moved, true)
   rmSync(before, { recursive: true })
   expect(s.trusted(s.repoId(after, 'o'))).toBeNull()
+})
+
+test('a transaction is all or nothing', () => {
+  const f = file()
+  const s = new Store(f)
+  expect(s.transaction(() => s.add('todo', null, 'kept'))).toBeGreaterThan(0)
+  expect(() =>
+    s.transaction(() => {
+      s.add('todo', null, 'not kept')
+      throw new Error('stop')
+    })
+  ).toThrow('stop')
+  expect(s.list().items.map((i) => i.text)).toEqual(['kept'])
+  s.transaction(() => s.add('todo', null, 'works again'))
+  expect(new Store(f).list().items).toHaveLength(2)
 })

@@ -10,12 +10,13 @@ import * as files from './fs'
 import { registerFormatIpc } from './formatters'
 import { Git } from './git'
 import { mediaUrl } from './media'
+import { kept, noteRename, noteVersion, registerHistoryIpc } from './history'
 import { registerLspIpc } from './lsp'
 import { registerNotesIpc } from './notes'
 import { log } from './output'
 import { createPty, registerPtyEvents } from './pty'
 import { registerSkillsIpc } from './skills'
-import { canonicalRel, resolveInWorkspace, toRel } from './paths'
+import { canonicalRel, realPath, resolveInWorkspace, toRel } from './paths'
 import { listFiles, replaceText, searchText } from './search'
 import { cancelSteps } from './steps'
 import { DEFAULT_SETTINGS, loadSettings, setSetting, watchSettings } from './settings'
@@ -131,19 +132,26 @@ export function registerIpc(): void {
   registerDebugIpc()
   registerLspIpc()
   registerFormatIpc()
+  registerHistoryIpc()
 
   handle('search:text', (ctx, query: string, opts: SearchOptions) => searchText(rootOf(ctx), query, opts))
   handle('search:replace', (ctx, query: string, replacement: string, opts: SearchOptions) =>
-    replaceText(rootOf(ctx), query, replacement, opts, noteSave)
+    replaceText(rootOf(ctx), query, replacement, opts, (abs, write) => {
+      noteSave(abs)
+      return kept(ctx, abs, 'save', write)
+    })
   )
   handle('search:files', (ctx) => listFiles(rootOf(ctx)))
 
   handle('fs:read', (ctx, rel: string) => files.readFile(inside(ctx, rel)))
   handle('fs:mediaUrl', (ctx, rel: string) => mediaUrl(inside(ctx, rel)))
-  handle('fs:write', (ctx, rel: string, text: string, eol: Eol, bom: boolean, expectedStamp?: string) => {
+  handle('fs:write', async (ctx, rel: string, text: string, eol: Eol, bom: boolean, expectedStamp?: string, auto?: boolean) => {
     const abs = inside(ctx, rel)
     noteSave(abs)
-    return files.writeFile(abs, text, eol, bom, expectedStamp)
+    await noteVersion(ctx, abs, 'before')
+    const result = await files.writeFile(abs, text, eol, bom, expectedStamp)
+    if ('stamp' in result) await noteVersion(ctx, abs, auto ? 'auto' : 'save')
+    return result
   })
   // Only the dialog names the file, so this may write outside the folder.
   handle('fs:saveAs', async (ctx, name: string, text: string, eol: Eol, bom: boolean): Promise<SavedAs | null> => {
@@ -156,7 +164,8 @@ export function registerIpc(): void {
       // Outside the folder.
     }
     noteSave(file)
-    await files.writeFile(file, text, eol, bom)
+    const write = () => files.writeFile(file, text, eol, bom)
+    await (path ? kept(ctx, file, 'save', write) : write())
     return { path: path && (await canonicalRel(ctx.root!, join(ctx.root!, path))), file }
   })
   handle('fs:readDir', (ctx, rel: string) => files.readDir(inside(ctx, rel), rel))
@@ -168,7 +177,21 @@ export function registerIpc(): void {
   handle('fs:createFile', (ctx, rel: string) => named(ctx, rel, files.createFile))
   handle('fs:createDir', (ctx, rel: string) => named(ctx, rel, files.createDir))
   handle('fs:rename', (ctx, from: string, to: string) =>
-    named(ctx, to, (abs) => files.rename(insideNotRoot(ctx, from), abs))
+    named(ctx, to, async (abs) => {
+      const old = insideNotRoot(ctx, from)
+      let real = old
+      try {
+        real = realPath(old)
+      } catch {
+        // A broken link has no versions.
+      }
+      await files.rename(old, abs)
+      await noteRename(ctx, real, abs)
+    })
   )
-  handle('fs:trash', (ctx, rel: string) => shell.trashItem(insideNotRoot(ctx, rel)))
+  handle('fs:trash', async (ctx, rel: string) => {
+    const abs = insideNotRoot(ctx, rel)
+    await noteVersion(ctx, abs, 'before')
+    await shell.trashItem(abs)
+  })
 }

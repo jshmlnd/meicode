@@ -1,10 +1,11 @@
 import { languageForPath } from '../../shared/languages'
 import { mediaType } from '../../shared/media'
 
+export interface DiffVersion { id: number; time: number }
 export type Tab =
   | { kind: 'file'; path: string }
-  /** With a checkpoint: what changed since then. */
-  | { kind: 'diff'; path: string; staged: boolean; checkpoint?: string }
+  /** With a checkpoint: what changed since then. With a version of Local History: since that one. */
+  | { kind: 'diff'; path: string; staged: boolean; checkpoint?: string; version?: DiffVersion }
   /** settings.json as text; 'preferences' is the page for it. */
   | { kind: 'settings' }
   | { kind: 'preferences' }
@@ -43,6 +44,7 @@ export function tabKey(t: Tab): string {
   if (t.kind === 'help') return `help:${t.page}`
   if (t.kind === 'untitled') return `untitled:${t.id}`
   if (t.kind === 'note') return `note:${t.id}`
+  if (t.kind === 'diff' && t.version) return `version:${t.version.id}:${t.path}`
   return t.kind === 'file' ? `file:${t.path}` : `diff:${t.checkpoint ?? t.staged}:${t.path}`
 }
 

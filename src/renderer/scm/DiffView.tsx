@@ -4,6 +4,7 @@ import { toast } from '../ui/toast'
 import { languageForPath } from '../../shared/languages'
 import { watchFocus } from '../editor/focus'
 import { editorOptions } from '../editor/CodeView'
+import type { DiffVersion } from '../editor/tabs'
 import { getModel } from '../editor/models'
 import { errorText } from '../errors'
 import { monaco, setupMonaco } from '../monaco/setup'
@@ -25,8 +26,10 @@ const problem = (text: string) =>
  * Unstaged: the staged version against the live, editable file.
  * Staged: the last commit against the staged version, read-only.
  * With a checkpoint: the file as it was then against the live file.
+ * With a version: the file as Local History has it against the live file.
  */
-export function DiffView({ path, staged, checkpoint }: { path: string; staged: boolean; checkpoint?: string }) {
+export function DiffView(props: { path: string; staged: boolean; checkpoint?: string; version?: DiffVersion }) {
+  const { path, staged, checkpoint, version } = props
   const host = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState<string>()
   const [refresh, setRefresh] = useState<() => Promise<void>>()
@@ -44,8 +47,8 @@ export function DiffView({ path, staged, checkpoint }: { path: string; staged: b
       const before = () =>
         useStore.getState().git?.files.find((f) => f.path === path && f.origPath)?.origPath ?? path
       const readBase = async () => {
-        if (!checkpoint) return staged ? git.show('HEAD', before()) : git.show('INDEX', path)
-        const content = await window.meicode.agent.original(checkpoint, path)
+        if (!checkpoint && !version) return staged ? git.show('HEAD', before()) : git.show('INDEX', path)
+        const content = version ? await window.meicode.history.content(path, version.id) : await window.meicode.agent.original(checkpoint!, path)
         if (content && content.kind !== 'text') throw new Error('This file is not text, so its changes cannot be shown.')
         return content?.text ?? null
       }
@@ -57,7 +60,7 @@ export function DiffView({ path, staged, checkpoint }: { path: string; staged: b
       if (staged) {
         current = monaco.editor.createModel((await git.show('INDEX', path)) ?? '', language)
       } else {
-        const deleted = checkpoint || useStore.getState().git?.files.some((f) => f.path === path && f.worktree === 'D')
+        const deleted = checkpoint || version || useStore.getState().git?.files.some((f) => f.path === path && f.worktree === 'D')
         const model = deleted ? await getModel(path).catch(() => null) : await getModel(path)
         if (typeof model === 'string') throw new Error('This file is not text, so its changes cannot be shown.')
         // A deleted file is compared with nothing.
@@ -97,7 +100,7 @@ export function DiffView({ path, staged, checkpoint }: { path: string; staged: b
           run: async () => void (await run())
         })
 
-      if (checkpoint) {
+      if (checkpoint || version) {
         // Hunks are staged and reverted against git's index, which this is not.
       } else if (staged) {
         add(
@@ -130,6 +133,9 @@ export function DiffView({ path, staged, checkpoint }: { path: string; staged: b
         )
       }
 
+
+      // Versions do not change.
+      if (version) return
       setRefresh(() => async () => {
         const [newBase, newCurrent] = await Promise.all([readBase(), staged ? git.show('INDEX', path) : null])
         if (base.isDisposed()) return
@@ -142,7 +148,7 @@ export function DiffView({ path, staged, checkpoint }: { path: string; staged: b
       gone = true
       cleanup()
     }
-  }, [path, staged, checkpoint])
+  }, [path, staged, checkpoint, version?.id])
 
   useEffect(() => void refresh?.(), [refresh, gitVersion])
 

@@ -77,7 +77,8 @@ export async function replaceText(
   query: string,
   replacement: string,
   opts: SearchOptions,
-  onWrite: (abs: string) => void = () => {}
+  /** Runs each write. */
+  around: (abs: string, write: () => Promise<void>) => Promise<void> = (_, write) => write()
 ): Promise<{ changed: string[]; skipped: string[] }> {
   // ripgrep reads $1 in the replacement even when the search is plain text.
   const { code, stdout, stderr } = await search(root, query, opts, ['-r', opts.regex ? replacement : replacement.replaceAll('$', '$$$$')])
@@ -113,8 +114,8 @@ export async function replaceText(
       skipped.push(toRel(root, abs))
       continue
     }
-    onWrite(abs)
-    await writeFile(abs, Buffer.concat([...parts, bytes.subarray(from)]))
+    const all = Buffer.concat([...parts, bytes.subarray(from)])
+    await around(abs, () => writeFile(abs, all))
     changed.push(toRel(root, abs))
   }
   return { changed, skipped }

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { Tabs } from '@/components/tabs'
+import { HistoryList } from '../history/HistoryList'
 import { Outline } from '../outline/Outline'
 import { type RightTab, useStore } from '../store'
 import { ItemList } from './ItemList'
@@ -11,7 +12,8 @@ const TABS = [
   { value: 'agent', label: 'AI', content: null },
   { value: 'notes', label: 'Notes', content: null },
   { value: 'todo', label: 'TODO', content: null },
-  { value: 'outline', label: 'Outline', content: null }
+  { value: 'outline', label: 'Outline', content: null },
+  { value: 'history', label: 'History', content: null }
 ]
 
 export function RightBar() {
@@ -25,8 +27,8 @@ export function RightBar() {
     <aside className="right-bar column" aria-label="AI, Notes and TODO" inert={!open}>
       {/* Ends where the tabs of the editor do. */}
       <header className="shrink-0 pt-1">
-        {/* The open tab has the color of what is below it. */}
-        <Tabs variant="folder" color="var(--bg-side)" label="AI, Notes and TODO" items={TABS} value={tab} onValueChange={(v) => show(v as RightTab)} panelClassName="hidden" />
+        {/* The open tab has the color of what is below it. Narrower tabs than usual, so that all five fit. */}
+        <Tabs variant="folder" color="var(--bg-side)" label="AI, Notes and TODO" items={TABS} value={tab} onValueChange={(v) => show(v as RightTab)} className="**:[[role=tab]]:px-2.5" panelClassName="hidden" />
       </header>
       <div className="column rounded-t-xl bg-(--bg-side) pt-2">
         {/* Hidden, not unmounted, so each list keeps its state. */}
@@ -41,6 +43,9 @@ export function RightBar() {
         </div>
         <div className="column" hidden={tab !== 'outline'}>
           <Outline />
+        </div>
+        <div className="column" hidden={tab !== 'history'}>
+          <HistoryList />
         </div>
       </div>
     </aside>

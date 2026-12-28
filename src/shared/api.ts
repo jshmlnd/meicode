@@ -79,6 +79,9 @@ export type DebugEvent =
   | { type: 'output'; text: string; error: boolean }
   | { type: 'ended' }
 
+/** A version of a file. before: as it was on disk before meicode wrote it. auto: by Autosave. */
+export interface Version { id: number; time: number; size: number; source: 'before' | 'save' | 'auto' | 'agent' | 'restore' }
+
 /** path: workspace-relative */
 export interface Change { path: string; status: 'added' | 'modified' | 'deleted' }
 export interface Skill { name: string; description: string; source: 'bundled' | 'user' | 'repo'; alwaysOn: boolean }
@@ -113,7 +116,7 @@ export interface MeicodeApi {
     /** An address for <img> and <video>, which is another one once the file has changed. */
     mediaUrl(rel: string): Promise<string>
     /** With `expectedStamp`, refuses to overwrite a file that changed since. */
-    write(rel: string, text: string, eol: Eol, bom: boolean, expectedStamp?: string): Promise<WriteResult>
+    write(rel: string, text: string, eol: Eol, bom: boolean, expectedStamp?: string, auto?: boolean): Promise<WriteResult>
     /** Asks where to; null if that was cancelled. */
     saveAs(name: string, text: string, eol: Eol, bom: boolean): Promise<SavedAs | null>
     readDir(rel: string): Promise<DirEntry[]>
@@ -225,6 +228,15 @@ export interface MeicodeApi {
   format: {
     /** By a program of the repo or the computer. `serverCan`: a language server formats it. Null: no program is for it here. */
     with(path: string, text: string, serverCan: boolean): Promise<{ text: string } | { missing: string } | null>
+  }
+  history: {
+    /** tooLarge: the file gets no versions. */
+    list(path: string): Promise<{ versions: Version[]; tooLarge: boolean }>
+    content(path: string, id: number): Promise<FileContent>
+    restore(path: string, id: number): Promise<void>
+    forget(path: string): Promise<void>; clear(): Promise<void>
+    gone(): Promise<{ path: string; time: number }[]> // files with versions that are not there
+    onChange(cb: () => void): Unsubscribe
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }

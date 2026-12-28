@@ -24,6 +24,15 @@ Meicode helps with JavaScript, TypeScript, Python, HTML, CSS and JSON, and with 
 - **Outline** in the right side bar lists what is in the open file.
 - Shift+Alt+F formats the file, with Prettier or Ruff if the folder uses them. **Format on save** in **Settings > Preferences** does it each time you save. Autosave does not format.
 
+## Local history
+
+Every save keeps a version of the file, in Meicode's own data on this computer. **History** in the right side bar lists those of the open file, with or without git.
+
+- Click a version to see what changed since then. **Open in Editor** shows the two side by side, and **Restore** puts it back. What was there before is a version too, so you can undo that.
+- What the AI writes, **Replace**, renaming and deleting count as well. Of Autosave, only the last text of every five minutes is kept.
+- **Local History: Restore Deleted File** in the command palette brings back a file that is gone.
+- Versions are kept for 30 days, up to 1 GB in all, of files up to 10 MB. **Delete History** forgets one file, and **Local History: Clear All** everything.
+
 ## Search and replace
 
 Find in Files looks through the open folder, except files that git ignores. Turn on **Replace** below the search box to change every match. With **Regex** on, `$1` stands for the first group. Save your edits first: files with unsaved edits are not changed.

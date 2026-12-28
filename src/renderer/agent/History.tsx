@@ -27,7 +27,11 @@ export function History() {
         ...checkpoints.map(({ id, time }) => ({ id, title: 'Checkpoint', when: when(time), content: <Since checkpoint={id} /> }))
       ]}
       // Says itself whether it worked, or was called off.
-      onRestore={(id) => restore(id).then(load)}
+      onRestore={async (id) => {
+        const done = await restore(id)
+        await load()
+        return done
+      }}
     />
   )
 }

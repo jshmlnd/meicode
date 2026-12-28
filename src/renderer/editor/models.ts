@@ -112,8 +112,8 @@ export const affectedBy = ({ type, path }: FsEvent): string[] =>
       (type !== 'change' && key.startsWith(path + '/'))
   )
 
-/** 'conflict' means the file changed on disk and was not written; pass `overwrite` to write anyway. */
-export function save(key: string, overwrite = false): Promise<'saved' | 'conflict'> {
+/** 'conflict' means the file changed on disk and was not written; pass `overwrite` to write anyway. `auto`: by Autosave. */
+export function save(key: string, overwrite = false, auto = false): Promise<'saved' | 'conflict'> {
   const doc = docs.get(key)
   if (!doc) return Promise.resolve('saved')
   const run = async (): Promise<'saved' | 'conflict'> => {
@@ -131,7 +131,7 @@ export function save(key: string, overwrite = false): Promise<'saved' | 'conflic
       const path = nameOf(doc) ?? key
       const result =
         note === null
-          ? await window.meicode.fs.write(path, text, doc.eol, doc.bom, expected)
+          ? await window.meicode.fs.write(path, text, doc.eol, doc.bom, expected, auto)
           : await window.meicode.notes.write(note, text, expected)
       if ('conflict' in result) {
         doc.conflicted = true

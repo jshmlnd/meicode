@@ -59,7 +59,7 @@ test('editing makes it dirty, saving keeps line endings and BOM and makes it cle
   type(model, 'X')
   expect([m.isDirty('a.txt'), m.hasDirty()]).toEqual([true, true])
   await m.save('a.txt')
-  expect(write).toHaveBeenCalledExactlyOnceWith('a.txt', 'Xone\ntwo\n', '\r\n', true, '1')
+  expect(write).toHaveBeenCalledExactlyOnceWith('a.txt', 'Xone\ntwo\n', '\r\n', true, '1', false)
   expect([m.isDirty('a.txt'), m.hasDirty()]).toEqual([false, false])
 })
 
@@ -105,7 +105,7 @@ test('a clean document reloads when the file changes on disk', async () => {
   expect(m.isDirty('a.txt')).toBe(false)
   type(model, 'X')
   await m.save('a.txt')
-  expect(write).toHaveBeenLastCalledWith('a.txt', 'Xnew\n', '\n', false, '50')
+  expect(write).toHaveBeenLastCalledWith('a.txt', 'Xnew\n', '\n', false, '50', false)
 })
 
 test('a dirty document keeps its edits and is marked as conflicting until saved', async () => {
@@ -149,7 +149,7 @@ test('a renamed document keeps its edits under the new path', async () => {
   m.renameDocs('a.txt', 'b.ts')
   expect([m.isDirty('a.txt'), m.isDirty('b.ts')]).toEqual([false, true])
   await m.save('b.ts')
-  expect(write).toHaveBeenCalledExactlyOnceWith('b.ts', 'Xone\ntwo\n', '\r\n', true, '1')
+  expect(write).toHaveBeenCalledExactlyOnceWith('b.ts', 'Xone\ntwo\n', '\r\n', true, '1', false)
 })
 
 test('binary and oversized files have no model', async () => {

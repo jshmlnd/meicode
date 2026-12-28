@@ -201,6 +201,12 @@ The flow is drawn on the node canvas and saved to `.meicode/workflow.json` (comm
 - Every save stores a snapshot of the file under `userData/history/`, with metadata in the database. Identical content is stored only once.
 - Browse a file's versions in a timeline, diff any version against the current file, and restore.
 - **Retention:** keep 30 days, or 1 GB in total, whichever comes first (builder may tune).
+- **Decided while building (2026-11-25):**
+  - A save also keeps what was on disk before it, when that is new. The agent's writes and deletes, per-file reverts, and files before they go to the Recycle Bin are kept too.
+  - Files over 10 MB, notes and settings.json have no history. Ignored files do, `.env` too, in plain text in the profile folder.
+  - The timeline is the History tab of the right bar. A version opens as a diff against the live file. Restore brings back the exact bytes, keeps the present state first, and refuses a file with unsaved edits.
+  - Renames made in meicode take the history along. Deleted files come back by a command.
+  - A history that fails never stops a save.
 
 ### M9 — Debugger
 - Uses the Debug Adapter Protocol: breakpoints (including conditional ones), step, the call stack, variables, watch, and a Debug Console REPL.

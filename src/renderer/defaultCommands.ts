@@ -6,6 +6,7 @@ import { closeActive, cycle, newText, open, saveActive, saveActiveAs, split, tog
 import { formatActive } from './editor/format'
 import { type HelpPage } from './editor/tabs'
 import { newFile, revealActive } from './explorer/Explorer'
+import { clearHistory, pickDeleted } from './history/history'
 import { edit, find } from './layout/menuFocus'
 import { startTour } from './layout/Tour'
 import { restartServers } from './lsp/manager'
@@ -66,6 +67,9 @@ export function registerDefaultCommands(): () => void {
     { id: 'todo.board', title: 'View: TODO Board', run: () => open({ kind: 'board' }) },
     { id: 'git.history', title: 'Git: Show Commit History', run: inFolder(() => open({ kind: 'history' })) },
     { id: 'view.outline', title: 'View: Show Outline', run: () => state().showRight('outline') },
+    { id: 'view.history', title: 'View: Show Local History', run: () => state().showRight('history') },
+    { id: 'history.deleted', title: 'Local History: Restore Deleted File…', run: () => void pickDeleted() },
+    { id: 'history.clear', title: 'Local History: Clear All…', run: () => void clearHistory() },
     { id: 'git.branch', title: 'Git: Switch or Create Branch…', run: () => void pickBranch() },
     { id: 'git.pull', title: 'Git: Pull', run: () => void pull() },
     { id: 'git.push', title: 'Git: Push', run: () => void push() },
