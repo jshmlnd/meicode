@@ -81,6 +81,25 @@ export const branchOf = (flow: Flow, branch: string): FlowBranch | undefined =>
 
 export const targetsOf = (flow: Flow, name: string): string[] => flow.edges.filter((e) => e.from === name).map((e) => e.to)
 
+/** The branches that work reaches from `name`, the nearest first. */
+export function leadsTo(flow: Flow, name: string): string[] {
+  const found = new Set([name])
+  for (const at of found) targetsOf(flow, at).forEach((to) => found.add(to))
+  return [...found].filter((n) => n !== name && !n.includes('*'))
+}
+
+/** What a new branch of `pattern` can start from. Where a pattern has no branches yet, it is where those would start. */
+export function startsFrom(flow: Flow, pattern: string, branches: string[]): string[] {
+  const asked = new Set([pattern])
+  for (let names = basesOf(flow, pattern); names.length > 0; ) {
+    const found = names.flatMap((n) => (n.includes('*') ? branches.filter((b) => matches(n, b)) : [n]))
+    if (found.length > 0) return [...new Set(found)]
+    names = [...new Set(names.flatMap((n) => basesOf(flow, n)))].filter((n) => !asked.has(n))
+    names.forEach((n) => asked.add(n))
+  }
+  return []
+}
+
 /** Where a branch starts: the exact branch that flows into it, else where it goes. */
 export function basesOf(flow: Flow, pattern: string): string[] {
   // Never a pattern: new work does not start from someone's feature.

@@ -27,6 +27,8 @@ export interface DocEvent {
   doc: string
   model: Model
   changes?: editor.IModelContentChange[]
+  /** Saved by autosave. */
+  auto?: boolean
 }
 const docListeners = new Set<(e: DocEvent) => void>()
 const tell = (e: DocEvent) => docListeners.forEach((l) => l(e))
@@ -143,7 +145,7 @@ export function save(key: string, overwrite = false, auto = false): Promise<'sav
     doc.savedVersion = version
     doc.conflicted = false
     changed()
-    tell({ type: 'save', doc: nameOf(doc) ?? key, model: doc.model })
+    tell({ type: 'save', doc: nameOf(doc) ?? key, model: doc.model, auto })
     return 'saved'
   }
   const result = doc.saving.then(run)

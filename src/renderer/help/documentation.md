@@ -54,6 +54,7 @@ The button beside the branch asks the model of the AI panel to look for problems
 
 - **Sign In** opens your browser, where you allow Meicode to use your repositories. The sign-in is kept encrypted on this computer. **Sign Out** forgets it here. To take the access back, remove Meicode on GitHub under **Settings > Applications**.
 - **Create Pull Request** pushes your branch, with the push steps of the workflow, and opens a pull request of it. **Workflow: Finish** offers that too.
+- A new branch is made on GitHub too, when `origin` is there: from the branch list, from **Workflow: Start Branch**, and from **Add Branch** in the workflow, once you press Enter or save. What you committed on the branch before goes along, after the push steps. Without a connection the branch is only made here, and **Publish Branch** puts it on GitHub later. Removing a branch from the workflow deletes nothing.
 - **Clone Repository**, shown while no folder is open, or **Git: Clone** in the command palette, takes one of your repositories, `owner/name`, or an https or ssh address.
 
 ## Notes and TODO
@@ -86,7 +87,7 @@ A folder with a `.devcontainer/devcontainer.json` can be worked on inside its co
 
 ## Extensions
 
-**Settings > Extensions** finds and installs themes, file icons, snippets and languages from Open VSX. Choose the theme and the icons at the top of that page. A theme changes the editor, not the rest of Meicode. An extension's own program is never kept or run, so extensions that are programs cannot be installed. Languages that Meicode already colors keep their colors, and icons that are a font are not shown.
+**Extensions** in the activity bar, below GitHub, and **Settings > Extensions** find, install and remove themes, file icons, snippets and languages from Open VSX. Choose the theme and the icons at the top. A theme changes the editor, not the rest of Meicode. An extension's own program is never kept or run, so extensions that are programs cannot be installed. Languages that Meicode already colors keep their colors, and icons that are a font are not shown.
 
 ## AI
 

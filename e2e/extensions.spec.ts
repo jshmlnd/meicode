@@ -8,7 +8,7 @@ import { command, launch, tempRepo } from './fixtures'
 
 const svg = (color: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" fill="${color}"/></svg>`
 const manifest = {
-  publisher: 'Demo', name: 'Pack', version: '1.2.0', displayName: 'Demo Pack', main: './main.js',
+  publisher: 'Demo', name: 'Pack', icon: 'img/a.svg', version: '1.2.0', displayName: 'Demo Pack', main: './main.js',
   contributes: {
     themes: [{ label: 'Demo Night', uiTheme: 'vs-dark', path: './themes/night.tmTheme' }],
     iconThemes: [{ id: 'demo-icons', label: 'Demo Icons', path: './icons/icons.json' }],
@@ -39,8 +39,9 @@ async function fakeRegistry(app: Awaited<ReturnType<typeof launch>>['app'], zip:
     const at = 'https://open-vsx.org/files/'
     net.fetch = (async (url: string) => {
       asked.push(url)
-      if (url.includes('/-/search')) return Response.json({ extensions: [{ namespace: 'Demo', name: 'Pack', displayName: 'Demo Pack', version: '1.2.0', description: 'For tests', downloadCount: 1234 }] })
+      if (url.includes('/-/search')) return Response.json({ extensions: [{ namespace: 'Demo', name: 'Pack', displayName: 'Demo Pack', version: '1.2.0', description: 'For tests', downloadCount: 1234, files: { icon: `${at}logo.svg` } }, { namespace: 'Demo', name: 'Evil', displayName: 'Evil Pack', version: '1.0.0', description: 'Its logo is elsewhere', downloadCount: 1, files: { icon: 'https://example.com/logo.png' } }] })
       if (url.endsWith('/api/demo/pack')) return Response.json({ files: { download: `${at}pack.vsix`, sha256: `${at}pack.sha256` } })
+      if (url.endsWith('logo.svg')) return new Response('<svg xmlns="http://www.w3.org/2000/svg"/>')
       if (url.endsWith('.sha256')) return new Response(sum)
       if (url.endsWith('.vsix')) return new Response(Uint8Array.from(atob(zip), (c) => c.charCodeAt(0)))
       return new Response('', { status: 404 })
@@ -48,11 +49,16 @@ async function fakeRegistry(app: Awaited<ReturnType<typeof launch>>['app'], zip:
   }, { zip: zip.toString('base64'), sum })
 }
 
+/** The page in Settings and the tab at the side both have the box. */
+const search = async (page: Page) => {
+  const box = page.getByPlaceholder(/^Search extensions/).filter({ visible: true })
+  await box.fill('demo')
+  await box.press('Enter')
+}
 const openPage = async (page: Page) => {
   await expect(page.getByRole('tree')).toBeVisible()
   await command(page, 'Preferences: Extensions')
-  await page.getByPlaceholder(/^Search extensions/).fill('demo')
-  await page.getByPlaceholder(/^Search extensions/).press('Enter')
+  await search(page)
 }
 const inEditor = (page: Page, text: string) =>
   page.locator('.view-line span span').filter({ hasText: new RegExp(`^${text}$`) }).first().evaluate((e) => getComputedStyle(e).color)
@@ -110,12 +116,38 @@ test('install an extension, use all it has, and remove it', async () => {
   await use()
   await command(page, 'Preferences: Extensions')
   await page.getByRole('group', { name: 'Demo Pack' }).getByRole('button', { name: 'Remove' }).click()
-  await expect(page.getByText('None.', { exact: true })).toBeVisible()
+  await expect(page.getByText('None.', { exact: true }).filter({ visible: true })).toBeVisible()
   expect(readdirSync(home)).toEqual([])
   await expect(page.getByRole('treeitem', { name: 'b.ts' }).locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml,/)
   await page.getByRole('treeitem', { name: 'a.toy' }).dblclick()
   await expect.poll(() => page.locator('.monaco-editor-background').first().evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe('rgb(16, 32, 48)')
   await expect(page.locator('.view-line').first()).toContainText('make it')
+  await app.close()
+})
+
+test('the Extensions tab finds, installs and removes, with logos', async () => {
+  const { app, page } = await launch(tempRepo({ 'a.txt': 'x' }), mkdtempSync(join(tmpdir(), 'meicode-profile-')))
+  await fakeRegistry(app, vsix())
+  const views = page.getByRole('navigation', { name: 'Views' })
+  await expect(views.getByRole('button', { name: 'Extensions' })).toBeVisible()
+  const names = await views.getByRole('button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')))
+  expect(names[names.indexOf('GitHub') + 1]).toBe('Extensions')
+  await expect(page.getByRole('tree')).toBeVisible()
+  await page.keyboard.press('Control+Shift+X')
+  const tab = page.getByRole('complementary', { name: 'Extensions' })
+  await expect(tab.getByText('None.', { exact: true })).toBeVisible()
+  await search(page)
+  const pack = tab.getByRole('group', { name: 'Demo Pack' })
+  await expect(pack.locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/)
+  // Only Open VSX is asked for logos.
+  await expect(tab.getByRole('group', { name: 'Evil Pack' }).getByRole('img', { name: 'Evil Pack' })).toHaveText('EP')
+  expect(await app.evaluate(() => (globalThis as unknown as { asked: string[] }).asked.filter((url) => url.endsWith('logo.png')))).toEqual([])
+  await pack.getByRole('button', { name: 'Install' }).click()
+  await expect(pack.first().getByRole('button', { name: 'Remove' })).toBeVisible()
+  await expect(pack.first().locator('img')).toHaveAttribute('src', `data:image/svg+xml;base64,${Buffer.from(svg('red')).toString('base64')}`)
+  await page.screenshot({ path: 'test-results/extensions-tab.png' })
+  await pack.first().getByRole('button', { name: 'Remove' }).click()
+  await expect(tab.getByText('None.', { exact: true })).toBeVisible()
   await app.close()
 })
 

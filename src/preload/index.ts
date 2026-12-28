@@ -86,6 +86,7 @@ const api: MeicodeApi = {
   workflow: {
     load: call('workflow:load'),
     start: call('workflow:start'),
+    addBranches: call('workflow:addBranches'),
     finish: call('workflow:finish'),
     onRun: on('workflow:run')
   },
@@ -129,6 +130,7 @@ const api: MeicodeApi = {
     remove: call('extensions:remove'),
     read: call('extensions:read'),
     images: call('extensions:images'),
+    icon: call('extensions:icon'),
     onChange: on('extensions:change')
   },
   debug: {

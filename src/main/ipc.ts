@@ -27,7 +27,7 @@ import { DEFAULT_SETTINGS, loadSettings, setSetting, watchSettings } from './set
 import {
   allWindows, contextFor, createWindow, forgetFolder, openFolderDialog, recentFolders, requireFolder, send, setRoot, type WindowContext
 } from './windows'
-import { ask, commit, noteSave, push, registerWorkflowIpc } from './workflow'
+import { ask, checkout, commit, noteSave, push, registerWorkflowIpc } from './workflow'
 
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 export const currentSettings = (): Settings => loadSettings(settingsFile())
@@ -122,7 +122,7 @@ export function registerIpc(): void {
     gitOf(ctx).cancel()
   })
   handle('git:branches', (ctx) => gitOf(ctx).branches())
-  handle('git:checkout', (ctx, name: string, create: boolean) => gitOf(ctx).checkout(name, create))
+  handle('git:checkout', (ctx, name: string, create: boolean) => checkout(ctx, name, create))
   handle('git:pull', (ctx) => gitOf(ctx).pull())
   handle('git:push', (ctx, setUpstream: boolean) => push(ctx, setUpstream))
   handle('git:stash', (ctx, action: 'push' | 'pop') => gitOf(ctx).stash(action))

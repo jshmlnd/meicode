@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import {
-  basesOf, branchOf, type Flow, formatFlow, matches, nameProblem, parseFlow, removeBranch, renameBranch, setEdge, starterFlow, stepsFor, targetsOf
+  basesOf, branchOf, type Flow, formatFlow, leadsTo, matches, nameProblem, parseFlow, removeBranch, renameBranch, setEdge, starterFlow, startsFrom, stepsFor, targetsOf
 } from './workflow'
 
 const flow: Flow = {
@@ -77,6 +77,18 @@ test('where a branch starts and where it goes', () => {
 test('a pattern is never a base: work does not start from someone else\'s feature', () => {
   const f = { ...flow, edges: [{ from: 'feature/*', to: 'release/*' }, { from: 'release/*', to: 'main' }] }
   expect(basesOf(f, 'release/*')).toEqual(['main'])
+})
+
+test('a pattern without branches yet leads on to where those would start', () => {
+  const f = parseFlow(JSON.stringify({
+    branches: ['feature/*', 'dev/*', 'master', 'loop/*'].map((name) => ({ name })),
+    edges: [['feature/*', 'dev/*'], ['dev/*', 'master'], ['loop/*', 'loop/*']].map(([from, to]) => ({ from, to }))
+  }))
+  expect(startsFrom(f, 'feature/*', ['master'])).toEqual(['master'])
+  expect(startsFrom(f, 'feature/*', ['master', 'dev/1', 'dev/2'])).toEqual(['dev/1', 'dev/2'])
+  expect(startsFrom(f, 'loop/*', ['master'])).toEqual([])
+  expect(leadsTo(f, 'feature/*')).toEqual(['master'])
+  expect(leadsTo(f, 'master')).toEqual([])
 })
 
 test('steps for an event', () => {

@@ -271,6 +271,40 @@ export class Git {
     return this.report(this.change(['switch', '-c', branch, '--no-track', local.code === 0 ? base : `origin/${base}`]))
   }
 
+  private async has(ref: string): Promise<boolean> {
+    return (await this.read(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])).code === 0
+  }
+
+  /** Whether origin has every commit of `ref`. */
+  async isPublished(ref = 'HEAD'): Promise<boolean> {
+    return (await this.must(this.read(['rev-list', '--count', ref, '--not', '--remotes=origin']))).trim() === '0'
+  }
+
+  /**
+   * Makes a branch on origin, and here, without switching to it. It starts where origin has the first of `bases` that is
+   * there, so nothing unpublished goes along. Says what was done, or null when origin has the branch already.
+   */
+  async addToOrigin(name: string, bases: string[]): Promise<string | null> {
+    if (name.startsWith('-')) throw new Error(`${name} is not a valid branch name`)
+    if (await this.has(`refs/remotes/origin/${name}`)) return null
+    const local = await this.has(`refs/heads/${name}`)
+    if (local && !(await this.isPublished(`refs/heads/${name}`))) {
+      throw new Error(`${name} has commits that are not on GitHub. Switch to it and use Publish Branch.`)
+    }
+    const main = (await this.read(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'])).stdout.trim().replace(/^origin\//, '')
+    let from = local ? `refs/heads/${name}` : undefined
+    for (const base of [...bases, main, 'main', 'master']) {
+      if (!from && base && (await this.has(`refs/remotes/origin/${base}`))) from = `refs/remotes/origin/${base}`
+    }
+    if (!from) throw new Error(`GitHub has no branch that ${name} could start from. Publish one first.`)
+    // The lease: only if origin has no such branch, whatever was last fetched. A push would move one that is there.
+    const pushed = await this.change(['push', `--force-with-lease=refs/heads/${name}:`, 'origin', `${from}:refs/heads/${name}`], undefined, true)
+    if (/stale info/.test(pushed.stderr)) return null
+    await this.must(Promise.resolve(pushed))
+    await this.must(this.change(local ? ['branch', `--set-upstream-to=origin/${name}`, name] : ['branch', '--track', name, `origin/${name}`]))
+    return local ? `${name} is on GitHub now.` : `${name} was created on GitHub, from ${from.replace('refs/remotes/origin/', '')}.`
+  }
+
   /** Whether tracked files have no uncommitted changes. */
   async isClean(): Promise<boolean> {
     return (await this.must(this.read(['status', '--porcelain', '--untracked-files=no']))).trim() === ''

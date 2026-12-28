@@ -57,6 +57,7 @@ export interface UpdateInfo { current: string; latest: string | null; newer: boo
 export interface Extension {
   id: string // publisher.name, lower case
   name: string; version: string; description: string
+  icon: string | null // path of its logo
   themes: { label: string; path: string; light: boolean }[]
   iconThemes: { label: string; path: string }[]
   snippets: { language: string; path: string }[]
@@ -64,7 +65,7 @@ export interface Extension {
   languages: { id: string; extensions: string[]; filenames: string[]; configuration: string | null }[]
   ignored: boolean // it has more, such as a program, which meicode does not run
 }
-export interface FoundExtension { id: string; name: string; publisher: string; version: string; description: string; downloads: number }
+export interface FoundExtension { id: string; name: string; publisher: string; version: string; description: string; downloads: number; icon: string | null } // icon: the address of its logo
 
 export type DebuggerId = 'js' | 'python'
 export interface DebuggerInfo { id: DebuggerId; name: string; detail: string; version: string; bytes: number; installed: boolean }
@@ -141,7 +142,7 @@ export interface MeicodeApi {
     commit(message: string): Promise<GitResult>
     cancel(): Promise<void> // stops a running pull or push, and workflow steps
     branches(): Promise<{ name: string; current: boolean }[]>
-    checkout(name: string, create: boolean): Promise<GitResult>
+    checkout(name: string, create: boolean): Promise<GitResult> // a new one goes to GitHub too
     pull(): Promise<GitResult>; push(setUpstream: boolean): Promise<GitResult>
     stash(action: 'push' | 'pop'): Promise<GitResult>
     blame(rel: string): Promise<BlameLine[]>
@@ -163,7 +164,8 @@ export interface MeicodeApi {
   workflow: {
     /** flow: null without a file or with a broken one, which `problem` describes. editable: the window shows the repo's top folder. */
     load(): Promise<{ flow: Flow | null; problem: string | null; editable: boolean }>
-    start(branch: string, base: string): Promise<GitResult>
+    start(branch: string, base: string): Promise<GitResult> // on GitHub too, when origin is there
+    addBranches(names: string[]): Promise<GitResult> // those of the saved workflow, on GitHub
     finish(target: string): Promise<GitResult>
     onRun(cb: (id: number) => void): Unsubscribe // steps started; they show in terminal `id`
   }
@@ -205,6 +207,7 @@ export interface MeicodeApi {
     install(id: string): Promise<Extension>; remove(id: string): Promise<void>
     read(id: string, path: string): Promise<string>
     images(id: string, paths: string[]): Promise<Record<string, string | null>> // data addresses
+    icon(url: string): Promise<string | null> // a logo on Open VSX, as a data address
     onChange(cb: () => void): Unsubscribe
   }
   debug: {

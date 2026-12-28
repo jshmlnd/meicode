@@ -7,12 +7,12 @@ import { type Graph, NodeGraph } from '@/components/node-graph'
 import { TextInput } from '@/components/text-input'
 import { Icon } from '../ui/Icon'
 import { toast } from '../ui/toast'
-import { type Flow, formatFlow, nameProblem, parseFlow, removeBranch, renameBranch, setEdge, starterFlow } from '../../shared/workflow'
-import { open } from '../editor/actions'
+import { type Flow, formatFlow, nameProblem, parseFlow, removeBranch, renameBranch, setEdge, starterFlow, WORKFLOW_FILE } from '../../shared/workflow'
+import { open, saveDoc } from '../editor/actions'
 import { getModel } from '../editor/models'
 import { errorText } from '../errors'
 import { useStore } from '../store'
-import { finishBranch, startBranch } from './actions'
+import { finishBranch, noteAdded, noteRenamed, setNaming, startBranch } from './actions'
 import { stepSections } from './Steps'
 
 const LF = 1 // monaco EndOfLinePreference.LF
@@ -135,6 +135,7 @@ function Editor({ path, model }: { path: string; model: Model }) {
     for (let n = 2; nameProblem(flow, name); n++) name = `branch-${n}`
     const y = Math.max(0, ...flow.branches.map((b) => b.y + 90))
     edit((f) => ({ ...f, branches: [...f.branches, { name, protected: false, x: 0, y, ...place }] }))
+    noteAdded(name)
     select(name, true)
   }
 
@@ -211,6 +212,7 @@ function Editor({ path, model }: { path: string; model: Model }) {
                             fresh={!!selected.fresh}
                             onRename={(to) => {
                               setSelected({ ...selected, name: to })
+                              noteRenamed(branch.name, to)
                               edit((f) => renameBranch(f, branch.name, to))
                             }}
                           />
@@ -252,13 +254,23 @@ function BranchName(props: { flow: Flow; name: string; fresh: boolean; onRename:
   const { flow, name, fresh, onRename } = props
   const [text, setText] = useState(name)
   const problem = text === name ? null : nameProblem(flow, text, name)
+  useEffect(() => () => setNaming(false), [])
   return (
     <TextInput
       label="Branch name"
       hideLabel
       error={problem ? `"${text}" ${problem}` : undefined}
       autoFocus={fresh}
-      onFocus={(e) => fresh && e.target.select()}
+      onFocus={(e) => {
+        setNaming(true)
+        if (fresh) e.target.select()
+      }}
+      onBlur={() => setNaming(false)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || problem) return
+        noteRenamed(name, name) // The name it has is the one that is meant.
+        void saveDoc(WORKFLOW_FILE)
+      }}
       value={text}
       onValueChange={(to) => {
         setText(to)

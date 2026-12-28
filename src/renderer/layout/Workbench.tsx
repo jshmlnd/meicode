@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Group, Panel, type PanelImperativeHandle, Separator, useDefaultLayout } from 'react-resizable-panels'
+import { Scrollbar } from '@/components/scrollbar'
 import { DebugView } from '../debug/DebugView'
 import { EditorArea } from '../editor/EditorArea'
 import { Explorer } from '../explorer/Explorer'
@@ -8,16 +9,18 @@ import { RightBar } from '../notes/RightBar'
 import { BottomPanel } from '../panel/Panel'
 import { SearchView } from '../search/SearchView'
 import { ScmView } from '../scm/ScmView'
+import { Extensions } from '../settings/Extensions'
 import { useStore } from '../store'
 import { ActivityBar } from './ActivityBar'
 import { TitleBar } from './TitleBar'
 import { StatusBar } from './StatusBar'
 import { Welcome } from './Welcome'
 
-const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', debug: 'Run and Debug', github: 'GitHub' }
+const TITLES = { explorer: 'Explorer', search: 'Search', scm: 'Source Control', debug: 'Run and Debug', github: 'GitHub', extensions: 'Extensions' }
 
 export function Workbench() {
   const root = useStore((s) => s.root)
+  const settings = useStore((s) => s.settings)
   const sideView = useStore((s) => s.sideView)
   const panelOpen = useStore((s) => s.panelOpen)
   const side = useCollapse(sideView !== null)
@@ -65,10 +68,15 @@ export function Workbench() {
                   </div>
                 </>
               ) : (
-                sideView !== 'github' && <Welcome />
+                sideView !== 'github' && sideView !== 'extensions' && <Welcome />
               )}
               <div className="column" hidden={sideView !== 'github'}>
                 <GitHubView />
+              </div>
+              <div className="column" hidden={sideView !== 'extensions'}>
+                <Scrollbar autoHide label="Extensions" className="fill">
+                  <div className="settings px-3 pb-3">{settings && <Extensions settings={settings} />}</div>
+                </Scrollbar>
               </div>
             </aside>
           </Panel>

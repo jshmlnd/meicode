@@ -5,6 +5,9 @@
 - Language features for JavaScript, TypeScript, Python, HTML, CSS and JSON: suggestions, go to definition, find references, rename, quick fixes, problems, an outline and formatting. HTML, CSS and JSON work with nothing to install.
 - Local history: every save keeps a version of the file, which you can compare and restore, also after the file was deleted.
 - GitHub: sign in to see pull requests, issues and Actions runs, open pull requests, and clone repositories. You sign in in your browser.
+- A new branch is made on GitHub too. A branch you add to the workflow is made there when you press Enter or save.
+- **Workflow: Start Branch** works when the branches it leads to do not exist yet: it starts where those would.
+- Extensions have their own tab below GitHub, and show their logos.
 - AI review of your changes or a branch, with comments under the lines and a Fix button that hands them to the agent.
 - Dev containers: a folder with a `devcontainer.json` can be reopened in its container. Terminals, tasks, language tools, formatters, the agent's commands and Python debugging then run in there. You need Docker and the Dev Containers CLI for it.
 - A push stops when one of its steps switched the branch, so nothing else is published by mistake.

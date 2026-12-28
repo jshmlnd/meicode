@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { Avatar } from '@/components/avatar'
 import { Button } from '@/components/button'
 import { Dropdown } from '@/components/dropdown'
 import { Search } from '@/components/search'
@@ -17,6 +18,20 @@ const contents = (e: Extension): string =>
     e.themes.length && 'theme', e.iconThemes.length && 'file icons', e.snippets.length && 'snippets',
     (e.languages.length || e.grammars.length) && 'language'
   ].filter(Boolean).join(', ')
+
+/** Its logo, or its initials where it has none. */
+function Logo({ name, from, load }: { name: string; from: string; load: () => Promise<string | null | undefined> }) {
+  const [src, setSrc] = useState<string>()
+  useEffect(() => {
+    let stale = false
+    setSrc(undefined)
+    load().then((url) => !stale && setSrc(url ?? undefined), () => {})
+    return () => void (stale = true)
+    // `from` says what `load` would give.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [from])
+  return <Avatar name={name} src={src} className="self-start rounded-md" />
+}
 
 export function Extensions({ settings }: { settings: Settings }) {
   const { list } = useExtensions()
@@ -76,6 +91,7 @@ export function Extensions({ settings }: { settings: Settings }) {
       {list.length === 0 && <p className="empty">None.</p>}
       {list.map((e) => (
         <div key={e.id} className="settings-row" role="group" aria-label={e.name}>
+          <Logo name={e.name} from={`${e.id}/${e.version}`} load={async () => (e.icon ? (await window.meicode.extensions.images(e.id, [e.icon]))[e.icon] : null)} />
           <div className="settings-item">
             <strong>{e.name}</strong>
             <small>{`${e.version}, ${contents(e)}${e.ignored ? '. It also has parts that Meicode does not use.' : ''}`}</small>
@@ -97,6 +113,8 @@ export function Extensions({ settings }: { settings: Settings }) {
       </form>
       <ToggleGroup
         label="Kind"
+        // So that all four fit at the side.
+        className="[&_button]:px-2 [&_button]:text-xs"
         required
         items={KINDS}
         value={kind}
@@ -111,6 +129,7 @@ export function Extensions({ settings }: { settings: Settings }) {
         const update = have && have.version !== e.version
         return (
           <div key={e.id} className="settings-row" role="group" aria-label={e.name}>
+            <Logo name={e.name} from={e.icon ?? ''} load={async () => (e.icon ? window.meicode.extensions.icon(e.icon) : null)} />
             <div className="settings-item">
               <strong>{e.name}</strong>
               <small>{`${e.publisher}, ${e.downloads.toLocaleString()} downloads`}</small>

@@ -60,6 +60,7 @@ export function describe(manifest: unknown, nls: unknown): Extension | null {
     name: say(manifest['displayName']) || text(manifest['name']),
     version: text(manifest['version']),
     description: say(manifest['description']),
+    icon: manifest['icon'] ? path(manifest['icon']) : null,
     themes: list('themes').filter((t) => t['path']).map((t) => ({ label: say(t['label']) || text(t['id']) || path(t['path']), path: path(t['path']), light: /^(vs|hc-light)$/.test(text(t['uiTheme'])) })),
     iconThemes: list('iconThemes').filter((t) => t['path']).map((t) => ({ label: say(t['label']) || text(t['id']), path: path(t['path']) })),
     snippets: list('snippets').filter((s) => s['path']).map((s) => ({ language: text(s['language']), path: path(s['path']) })),
@@ -110,7 +111,8 @@ async function search(query: string, category: string): Promise<FoundExtension[]
     publisher: text(e['namespace']),
     version: text(e['version']),
     description: text(e['description']),
-    downloads: Number(e['downloadCount']) || 0
+    downloads: Number(e['downloadCount']) || 0,
+    icon: (isObject(e['files']) && text(e['files']['icon'])) || null
   }))
 }
 
@@ -145,13 +147,23 @@ function fileOf(id: string, path: string): string {
   return resolveInWorkspace(dir, path)
 }
 
+const imageType = (path: string): string | undefined => IMAGES[posix.extname(path).slice(1).toLowerCase()]
+const dataUrl = (type: string, bytes: Buffer) => `data:${type};base64,${bytes.toString('base64')}`
+
+/** A logo on Open VSX. The page itself may load nothing from the internet. */
+async function icon(url: string): Promise<string | null> {
+  const type = url.startsWith(REGISTRY) && imageType(new URL(url).pathname)
+  if (!type) return null
+  return download(url, MAX_IMAGE).then((bytes) => dataUrl(type, bytes), () => null)
+}
+
 async function image(id: string, path: string): Promise<string | null> {
-  const type = IMAGES[posix.extname(path).slice(1).toLowerCase()]
+  const type = imageType(path)
   if (!type) return null
   try {
     const abs = fileOf(id, path)
     if ((await stat(abs)).size > MAX_IMAGE) return null
-    return `data:${type};base64,${(await readFile(abs)).toString('base64')}`
+    return dataUrl(type, await readFile(abs))
   } catch {
     return null
   }
@@ -174,5 +186,6 @@ export function registerExtensionsIpc(): void {
     if ((await stat(abs)).size > MAX_TEXT) throw new Error('It is too large.')
     return readFile(abs, 'utf8')
   })
+  handle('extensions:icon', (_ctx, url: string) => icon(url))
   handle('extensions:images', async (_ctx, id: string, paths: string[]) => Object.fromEntries(await Promise.all(paths.map(async (p) => [p, await image(id, p)] as const))))
 }

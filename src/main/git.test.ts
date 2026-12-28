@@ -327,6 +327,38 @@ test('start branches off the base, from origin when there is no local one', asyn
   expect(await git.start('z', '--detach')).toMatchObject({ ok: false, code: 'failed' })
 })
 
+test('a branch is added on origin and here, without unpublished commits, and never moves one that is there', async () => {
+  const dir = tempRepo({ 'a.txt': 'x' })
+  const git = open(dir)
+  const bare = tempFolder()
+  gitIn(bare, 'init', '--bare', '-b', 'main')
+  gitIn(dir, 'remote', 'add', 'origin', bare)
+  await expect(git.addToOrigin('dev', ['main'])).rejects.toThrow('Publish one first')
+  gitIn(dir, 'push', 'origin', 'main')
+  gitIn(dir, 'commit', '--allow-empty', '-m', 'private')
+  expect([await git.isPublished(), await git.isPublished('HEAD~')]).toEqual([false, true])
+
+  expect(await git.addToOrigin('dev', ['gone', 'main'])).toBe('dev was created on GitHub, from main.')
+  expect(gitIn(bare, 'log', '--format=%s', 'dev').trim()).toBe('init')
+  expect(gitIn(dir, 'for-each-ref', '--format=%(upstream)', 'refs/heads/dev').trim()).toBe('refs/remotes/origin/dev')
+  expect(gitIn(dir, 'branch', '--show-current').trim()).toBe('main')
+  expect(await git.addToOrigin('dev', ['main'])).toBeNull()
+
+  // Someone else made it, and it was not fetched yet.
+  gitIn(bare, 'branch', 'other', 'main')
+  gitIn(dir, 'push', 'origin', 'main')
+  const before = gitIn(bare, 'rev-parse', 'other')
+  expect(await git.addToOrigin('other', ['main'])).toBeNull()
+  expect(gitIn(bare, 'rev-parse', 'other')).toBe(before)
+
+  gitIn(dir, 'branch', 'mine')
+  expect(await git.addToOrigin('mine', [])).toBe('mine is on GitHub now.')
+  gitIn(dir, 'commit', '--allow-empty', '-m', 'more')
+  gitIn(dir, 'branch', 'ahead')
+  await expect(git.addToOrigin('ahead', [])).rejects.toThrow('ahead has commits that are not on GitHub.')
+  await expect(git.addToOrigin('--all', [])).rejects.toThrow('not a valid branch name')
+})
+
 test('finish merges and leaves you on the target', async () => {
   const dir = tempRepo({ 'a.txt': 'x' })
   gitIn(dir, 'switch', '-c', 'feature/x')

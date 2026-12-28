@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import { dialog } from 'electron'
 import type { GitResult } from '../shared/api'
 import type { NewPull, PullDraft } from '../shared/github'
-import { branchOf, type Flow, parseFlow, type Step, stepsFor, targetsOf, WORKFLOW_FILE } from '../shared/workflow'
+import { branchOf, type Flow, leadsTo, parseFlow, type Step, stepsFor, targetsOf, WORKFLOW_FILE } from '../shared/workflow'
 import * as files from './fs'
 import { github, repoOn, requireRepo, signedIn } from './github'
 import { gitOf, handle, rootOf } from './ipc'
@@ -134,6 +134,40 @@ export async function push(ctx: WindowContext, setUpstream: boolean): Promise<Gi
 
 const failed = (output: string): GitResult => ({ ok: false, code: 'failed', output })
 
+/** A branch that was just made and switched to goes to GitHub too. It is there already here, so a failure is only told. */
+async function toGitHub(ctx: WindowContext, made: GitResult): Promise<GitResult> {
+  if (!made.ok || !(await repoOn(ctx))) return made
+  const git = gitOf(ctx)
+  const status = await git.status()
+  if (!status?.head || !status.branch) return made
+  // Commits GitHub does not have yet pass the push steps, like in any push.
+  const pushed = (await git.isPublished()) ? await git.push(true) : await push(ctx, true)
+  if (pushed.ok) return { ...made, warnings: [...(pushed.warnings ?? []), `${status.branch} was created on GitHub too.`] }
+  const why = pushed.code === 'cancelled' ? '' : ` ${pushed.output.split('\n').slice(-3).join('\n')}`
+  return { ...made, warnings: [`${status.branch} is only on this computer. Use Publish Branch in Source Control to put it on GitHub.${why}`] }
+}
+
+export async function checkout(ctx: WindowContext, name: string, create: boolean): Promise<GitResult> {
+  const done = await gitOf(ctx).checkout(name, create)
+  return create ? toGitHub(ctx, done) : done
+}
+
+/** Branches that were added to the saved workflow are made on GitHub, and here. */
+async function addBranches(ctx: WindowContext, names: string[]): Promise<GitResult> {
+  const flow = await loadFlow(ctx)
+  if (!flow || !(await repoOn(ctx))) return { ok: true, output: '' }
+  const [said, wrong]: [string[], string[]] = [[], []]
+  for (const { name } of flow.branches.filter((b) => names.includes(b.name) && !b.name.includes('*'))) {
+    try {
+      const done = await gitOf(ctx).addToOrigin(name, leadsTo(flow, name))
+      if (done) said.push(done)
+    } catch (e) {
+      wrong.push((e as Error).message)
+    }
+  }
+  return wrong.length > 0 ? failed([...said, ...wrong].join('\n')) : { ok: true, output: '', warnings: said }
+}
+
 /** What a pull request of the current branch into `base` could say. */
 async function pullText(ctx: WindowContext, branch: string, base: string): Promise<{ title: string; body: string }> {
   const subjects = await gitOf(ctx).subjects(base).catch((): string[] => [])
@@ -220,7 +254,8 @@ export function registerWorkflowIpc(): void {
       (e: Error) => ({ flow: null, problem: e.message, editable })
     )
   })
-  handle('workflow:start', (ctx, branch: string, base: string) => gitOf(ctx).start(branch, base))
+  handle('workflow:start', async (ctx, branch: string, base: string) => toGitHub(ctx, await gitOf(ctx).start(branch, base)))
+  handle('workflow:addBranches', addBranches)
   handle('github:draftPull', (ctx) => draftPull(ctx))
   handle('github:createPull', (ctx, p: NewPull) => openPull(ctx, p))
   handle('workflow:finish', (ctx, target: string) => finish(ctx, target))

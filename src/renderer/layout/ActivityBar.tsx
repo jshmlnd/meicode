@@ -1,3 +1,4 @@
+import { Blocks } from 'lucide-react'
 import { ActivityBar as Bar } from '@/components/activity-bar'
 import { type SideView, useStore } from '../store'
 import { openWorkflow } from '../workflow/actions'
@@ -10,6 +11,7 @@ const ITEMS = [
   { id: 'scm', label: 'Source Control', icon: <Icon name="branch" /> },
   { id: 'debug', label: 'Run and Debug', icon: <Icon name="debug" /> },
   { id: 'github', label: 'GitHub', icon: <Icon name="github" /> },
+  { id: 'extensions', label: 'Extensions', icon: <Blocks className="icon" strokeWidth={1.5} /> },
   { id: 'workflow', label: 'Workflow', icon: <Icon name="workflow" />, end: true },
   { id: 'right', label: 'AI, Notes and TODO (Ctrl+Alt+B)', icon: <Icon name="todo" /> }
 ]

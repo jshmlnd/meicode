@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type ElectronApplication, expect as baseExpect, type Page, test } from '@playwright/test'
 import { fakeGitHub, TOKEN } from './fakeGitHub'
-import { launch, quietProfile, tempRepo } from './fixtures'
+import { command, launch, quietProfile, tempRepo } from './fixtures'
 
 test.setTimeout(90_000)
 const expect = baseExpect.configure({ timeout: 15_000 })
@@ -20,6 +20,7 @@ function repoOnGitHub(files: Record<string, string> = { 'a.txt': 'one\n' }) {
   git(repo, 'push', '-q', '-u', 'origin', 'main')
   return { repo, bare }
 }
+const branches = (bare: string) => git(bare, 'branch', '--format=%(refname:short)').split('\n').sort()
 const view = (page: Page) => page.getByRole('complementary', { name: 'GitHub' })
 async function show(page: Page) {
   await page.getByRole('button', { name: 'GitHub', exact: true }).click()
@@ -414,4 +415,47 @@ test('a branch that follows its base is not pushed onto it', async () => {
   expect(remote(bare, 'main')).toBe(main)
   await app.close()
   hub.close()
+})
+
+test('new branches are made on GitHub too: from the list, from Start Branch and from the workflow', async () => {
+  const flow = {
+    branches: [{ name: 'feature/*', x: 0, y: 0 }, { name: 'dev/*', x: 250, y: 0 }, { name: 'main', protected: true, x: 500, y: 0 }],
+    edges: [{ from: 'feature/*', to: 'dev/*' }, { from: 'dev/*', to: 'main' }]
+  }
+  const { repo, bare } = repoOnGitHub({ 'a.txt': 'one\n', '.meicode/workflow.json': JSON.stringify(flow) })
+  const { page } = await launch(repo, quietProfile())
+  await page.getByRole('button', { name: /^main\b.*, Switch branch$/ }).click()
+  await page.getByRole('combobox').fill('topic')
+  await page.getByRole('option', { name: /Create new branch "topic"/ }).click()
+  await expect(page.getByText('topic was created on GitHub too.').first()).toBeVisible()
+  expect(branches(bare)).toEqual(['main', 'topic'])
+  expect(git(repo, 'rev-parse', '--abbrev-ref', 'topic@{upstream}')).toBe('origin/topic')
+
+  // No dev/… branch is there yet, so it starts where one would.
+  await command(page, 'Workflow: Start Branch…')
+  await page.getByRole('option', { name: 'feature/*' }).click()
+  await page.getByRole('combobox').fill('login')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('feature/login was created on GitHub too.').first()).toBeVisible()
+  await command(page, 'Workflow: Finish Branch')
+  await expect(page.getByText('There is no dev/* branch yet for feature/login to go into. Start one first.').first()).toBeVisible()
+
+  await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: 'Workflow' }).click()
+  await page.getByRole('button', { name: 'Add Branch' }).click()
+  const name = page.getByRole('textbox', { name: 'Branch name' })
+  await expect(name).toBeFocused()
+  await page.keyboard.type('staging')
+  expect(branches(bare)).toEqual(['feature/login', 'main', 'topic'])
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('staging was created on GitHub, from main.').first()).toBeVisible()
+  expect(branches(bare)).toEqual(['feature/login', 'main', 'staging', 'topic'])
+  expect(git(repo, 'branch', '--show-current')).toBe('feature/login')
+  // What the workflow already had is left alone, and so is a pattern.
+  await page.getByRole('button', { name: 'Add Branch' }).click()
+  await expect(name).toBeFocused()
+  await page.keyboard.type('hotfix/*')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => readFileSync(join(repo, '.meicode/workflow.json'), 'utf8')).toContain('hotfix/*')
+  await page.waitForTimeout(500)
+  expect(branches(bare)).toEqual(['feature/login', 'main', 'staging', 'topic'])
 })
