@@ -2,10 +2,12 @@ import { languageForPath } from '../../shared/languages'
 import { mediaType } from '../../shared/media'
 
 export interface DiffVersion { id: number; time: number }
+/** oldPath: its name in `base`. */
+export interface DiffRange { base: string; head: string; oldPath?: string }
 export type Tab =
   | { kind: 'file'; path: string }
-  /** With a checkpoint: what changed since then. With a version of Local History: since that one. */
-  | { kind: 'diff'; path: string; staged: boolean; checkpoint?: string; version?: DiffVersion }
+  /** With a checkpoint: what changed since then. With a version of Local History: since that one. With a range: between two commits. */
+  | { kind: 'diff'; path: string; staged: boolean; checkpoint?: string; version?: DiffVersion; range?: DiffRange }
   /** settings.json as text; 'preferences' is the page for it. */
   | { kind: 'settings' }
   | { kind: 'preferences' }
@@ -45,7 +47,7 @@ export function tabKey(t: Tab): string {
   if (t.kind === 'untitled') return `untitled:${t.id}`
   if (t.kind === 'note') return `note:${t.id}`
   if (t.kind === 'diff' && t.version) return `version:${t.version.id}:${t.path}`
-  return t.kind === 'file' ? `file:${t.path}` : `diff:${t.checkpoint ?? t.staged}:${t.path}`
+  return t.kind === 'file' ? `file:${t.path}` : `diff:${t.range ? `${t.range.base}..${t.range.head}` : (t.checkpoint ?? t.staged)}:${t.path}`
 }
 
 /** The document a tab can edit; pages have none, and a staged diff is read-only. */

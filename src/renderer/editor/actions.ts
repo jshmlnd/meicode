@@ -1,6 +1,7 @@
 import { toast } from '../ui/toast'
 import type { FsEvent, SavedAs } from '../../shared/api'
 import { errorText } from '../errors'
+import { renameFindings } from '../review/state'
 import { useStore } from '../store'
 import { formatForSave } from './format'
 import { affectedBy, dirtyKeys, diskChanged, isConflicted, isDirty, release, renameDocs, save, snapshot } from './models'
@@ -173,4 +174,5 @@ export function makeRoomFor(to: string): boolean {
 export function pathRenamed(from: string, to: string): void {
   renameDocs(from, to)
   setEditor(tabs.renamePath(state().editor, from, to))
+  renameFindings(from, to)
 }

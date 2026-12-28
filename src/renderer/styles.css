@@ -126,6 +126,8 @@
 .run-ok { color: var(--added); }
 .run-failed { color: var(--deleted); }
 .run-running { color: var(--modified); }
+/* A comment of a review, below its line. */
+.finding-box { position: absolute; padding: 2px 8px 6px 0; white-space: normal; user-select: text; }
 .terminals, .terminal-hosts { height: 100%; }
 .terminal-hosts { display: flex; }
 .terminal-host { flex: 1; min-width: 0; margin: 4px 0; padding-left: 12px; overflow: hidden; }

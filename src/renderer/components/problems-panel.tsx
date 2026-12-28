@@ -1,7 +1,8 @@
 // @ts-nocheck: MeiUI is written without noUncheckedIndexedAccess.
+// Changed for meicode: `onDismiss`, `actions` and `children`, and an empty `emptyLabel` shows nothing.
 "use client";
 
-import { ChevronRight, CircleX, Info, TriangleAlert, WandSparkles } from "lucide-react";
+import { ChevronRight, CircleX, Info, TriangleAlert, WandSparkles, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useId, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -40,6 +41,12 @@ export type ProblemsPanelProps = {
   /** A problem was pressed: open its file at that line. */
   onSelect?: (problem: Problem) => void;
   onFix?: (problem: Problem) => void;
+  /** Adds a button to each problem that takes it off the list. */
+  onDismiss?: (problem: Problem) => void;
+  /** Buttons at the end of the header. */
+  actions?: React.ReactNode;
+  /** Shown above the problems. */
+  children?: React.ReactNode;
   /** Shown when there are none. */
   emptyLabel?: string;
   /** What it is, shown at the top. */
@@ -60,7 +67,7 @@ const kinds = {
 const order = Object.keys(kinds) as ProblemSeverity[];
 
 /** What is wrong in the code, by file. */
-export function ProblemsPanel({ problems, onSelect, onFix, emptyLabel = "No problems found", title = "Problems", variant = "default", size, color, className }: ProblemsPanelProps) {
+export function ProblemsPanel({ problems, onSelect, onFix, onDismiss, actions, children, emptyLabel = "No problems found", title = "Problems", variant = "default", size, color, className }: ProblemsPanelProps) {
   const id = useId();
   const reduce = useReducedMotion();
   const [off, setOff] = useState<ProblemSeverity[]>([]);
@@ -100,10 +107,12 @@ export function ProblemsPanel({ problems, onSelect, onFix, emptyLabel = "No prob
             );
           })}
         </div>
+        {actions}
       </header>
+      {children}
       <div className={cn("relative min-h-0 flex-1 overflow-y-auto p-1.5", cards && "space-y-2 p-2.5", thinScroll)}>
         <AnimatePresence initial={false}>
-          {!shown.length && (
+          {!shown.length && (problems.length > 0 || emptyLabel) && (
             <motion.div key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: still }} className="grid justify-items-center gap-2 py-10 text-muted-foreground">
               <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="size-9 text-emerald-600 dark:text-emerald-400">
                 <motion.circle cx="12" cy="12" r="9.5" initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.5 }} />
@@ -148,6 +157,7 @@ export function ProblemsPanel({ problems, onSelect, onFix, emptyLabel = "No prob
                               <span className="relative shrink-0 text-xs leading-5 text-muted-foreground tabular-nums"><span className="sr-only">Line </span>{problem.line}{problem.column !== undefined && `:${problem.column}`}</span>
                             </button>
                             {problem.fixable && onFix && <button type="button" aria-label={`Fix: ${problem.message}`} title="Fix" onClick={() => onFix(problem)} className={cn(iconButton, "mx-1")}><WandSparkles /></button>}
+                            {onDismiss && <button type="button" aria-label={`Dismiss: ${problem.message}`} title="Dismiss" onClick={() => onDismiss(problem)} className={iconButton}><X /></button>}
                           </motion.li>
                         );
                       })}

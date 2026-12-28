@@ -41,6 +41,13 @@ Find in Files looks through the open folder, except files that git ignores. Turn
 
 **Commit history**, beside the branch, lists the commits of the branch with their whole message. It shows them, it does not change them.
 
+### Review with AI
+
+The button beside the branch asks the model of the AI panel to look for problems in your uncommitted changes, or in a branch compared with another. What it finds is listed below the changes, and shown under the lines it is about.
+
+- **Fix** hands a finding to the agent, which you can undo like any other run. **Dismiss** takes it off the list.
+- The changed lines and some around them go to the provider of that model, also those of new files that git does not ignore. Lock files, minified and binary files are left out and named. Meicode asks before a large review.
+
 ## GitHub
 
 **GitHub** in the activity bar shows the pull requests, issues and Actions runs of the repository that `origin` belongs to, and opens them in your browser.

@@ -4,7 +4,11 @@ import { toast } from '../ui/toast'
 import { languageForPath } from '../../shared/languages'
 import { watchFocus } from '../editor/focus'
 import { editorOptions } from '../editor/CodeView'
-import type { DiffVersion } from '../editor/tabs'
+import type { DiffRange, DiffVersion } from '../editor/tabs'
+import { isHere } from '../review/open'
+import { useReview } from '../review/state'
+import { useFindings } from '../review/useFindings'
+import { minimalEdits } from '../editor/minimalEdits'
 import { getModel } from '../editor/models'
 import { errorText } from '../errors'
 import { monaco, setupMonaco } from '../monaco/setup'
@@ -15,8 +19,8 @@ import { type Hunk, hunkAtLine, hunksBetween, revertHunk, stageHunk } from './hu
 const LF = 1 // monaco EndOfLinePreference.LF
 
 function setText(model: editor.ITextModel, text: string): void {
-  if (model.getValue(LF) === text) return
-  model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null)
+  const before = model.getValue(LF)
+  if (before !== text) model.pushEditOperations([], minimalEdits(before, text), () => null)
 }
 
 const problem = (text: string) =>
@@ -27,11 +31,15 @@ const problem = (text: string) =>
  * Staged: the last commit against the staged version, read-only.
  * With a checkpoint: the file as it was then against the live file.
  * With a version: the file as Local History has it against the live file.
+ * With a range: the file in two commits, read-only.
  */
-export function DiffView(props: { path: string; staged: boolean; checkpoint?: string; version?: DiffVersion }) {
-  const { path, staged, checkpoint, version } = props
+export function DiffView(props: { path: string; staged: boolean; checkpoint?: string; version?: DiffVersion; range?: DiffRange }) {
+  const { path, staged, checkpoint, version, range } = props
   const host = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState<string>()
+  const [modified, setModified] = useState<editor.ICodeEditor>()
+  const reviewed = useReview((s) => (range ? s.head === range.head : !staged && isHere(s, useStore.getState().git?.branch)))
+  useFindings(modified, reviewed ? path : undefined)
   const [refresh, setRefresh] = useState<() => Promise<void>>()
   const gitVersion = useStore((s) => s.gitVersion)
 
@@ -47,6 +55,7 @@ export function DiffView(props: { path: string; staged: boolean; checkpoint?: st
       const before = () =>
         useStore.getState().git?.files.find((f) => f.path === path && f.origPath)?.origPath ?? path
       const readBase = async () => {
+        if (range) return window.meicode.review.show(range.base, range.oldPath ?? path)
         if (!checkpoint && !version) return staged ? git.show('HEAD', before()) : git.show('INDEX', path)
         const content = version ? await window.meicode.history.content(path, version.id) : await window.meicode.agent.original(checkpoint!, path)
         if (content && content.kind !== 'text') throw new Error('This file is not text, so its changes cannot be shown.')
@@ -58,7 +67,8 @@ export function DiffView(props: { path: string; staged: boolean; checkpoint?: st
       let current: editor.ITextModel
       let ownCurrent = true
       if (staged) {
-        current = monaco.editor.createModel((await git.show('INDEX', path)) ?? '', language)
+        const text = range ? window.meicode.review.show(range.head, path) : git.show('INDEX', path)
+        current = monaco.editor.createModel((await text) ?? '', language)
       } else {
         const deleted = checkpoint || version || useStore.getState().git?.files.some((f) => f.path === path && f.worktree === 'D')
         const model = deleted ? await getModel(path).catch(() => null) : await getModel(path)
@@ -75,6 +85,7 @@ export function DiffView(props: { path: string; staged: boolean; checkpoint?: st
             originalEditable: false
           })
       cleanup = () => {
+        setModified(undefined)
         diff?.dispose()
         base.dispose()
         if (ownCurrent) current.dispose()
@@ -83,6 +94,7 @@ export function DiffView(props: { path: string; staged: boolean; checkpoint?: st
       diff.setModel({ original: base, modified: current })
       if (!watch.movedOn()) diff.getModifiedEditor().focus()
       watch.stop()
+      setModified(diff.getModifiedEditor())
 
       const atCursor = (run: (h: Hunk, baseText: string, text: string) => Promise<unknown>) => () => {
         const [baseText, text] = [base.getValue(LF), current.getValue(LF)]
@@ -100,7 +112,7 @@ export function DiffView(props: { path: string; staged: boolean; checkpoint?: st
           run: async () => void (await run())
         })
 
-      if (checkpoint || version) {
+      if (checkpoint || version || range) {
         // Hunks are staged and reverted against git's index, which this is not.
       } else if (staged) {
         add(
@@ -133,9 +145,8 @@ export function DiffView(props: { path: string; staged: boolean; checkpoint?: st
         )
       }
 
-
-      // Versions do not change.
-      if (version) return
+      // Versions and commits do not change.
+      if (version || range) return
       setRefresh(() => async () => {
         const [newBase, newCurrent] = await Promise.all([readBase(), staged ? git.show('INDEX', path) : null])
         if (base.isDisposed()) return
@@ -151,6 +162,14 @@ export function DiffView(props: { path: string; staged: boolean; checkpoint?: st
   }, [path, staged, checkpoint, version?.id])
 
   useEffect(() => void refresh?.(), [refresh, gitVersion])
+
+  const reveal = useStore((s) => s.revealDiff)
+  useEffect(() => {
+    if (!modified || !range || reveal?.path !== path) return
+    modified.setPosition({ lineNumber: reveal.line, column: 1 })
+    modified.revealLineInCenter(reveal.line)
+    useStore.setState({ revealDiff: null })
+  }, [modified, reveal])
 
   return (
     <div className="code-view">

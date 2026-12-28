@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { History } from 'lucide-react'
+import { History, ScanSearch } from 'lucide-react'
 import { Button } from '@/components/button'
 import { EmptyState } from '@/components/empty-state'
 import { type SourceChange, SourceControl } from '@/components/source-control'
@@ -8,6 +8,8 @@ import type { GitFileStatus, StatusCode } from '../../shared/api'
 import { baseName, open } from '../editor/actions'
 import { fileIcon, iconUrl } from '../explorer/icons'
 import { useExtensions } from '../extensions/state'
+import { ReviewList } from '../review/ReviewList'
+import { pickReview } from '../review/state'
 import { useStore } from '../store'
 import { Icon } from '../ui/Icon'
 import { attempt, cancel, isChanged, isConflict, isStaged, pickBranch, publish, report } from './git'
@@ -52,34 +54,44 @@ export function ScmView() {
   }
 
   return (
-    <SourceControl
-      size="sm"
-      className="h-full rounded-none border-0 bg-transparent"
-      changes={changes}
-      onStage={(paths, staged) => void stage(paths, staged)}
-      message={message}
-      onMessageChange={setMessage}
-      onCommit={commit}
-      busy={busy}
-      onCancel={CANCELLABLE.includes(busy ?? '') ? cancel : undefined}
-      onResolve={(path) => void resolve(path)}
-      onSelect={({ path, status, staged }) => open(status === 'conflict' ? { kind: 'file', path } : { kind: 'diff', path, staged: !!staged })}
-      branch={git.branch ?? 'detached'}
-      onBranch={() => void pickBranch()}
-      actions={
-        <Tooltip label="Commit history">
-          <Button variant="ghost" size="sm" className="w-8 px-0" aria-label="Commit history" onClick={() => open({ kind: 'history' })}>
-            <History />
+    <div className="column">
+      <SourceControl
+        size="sm"
+        className="min-h-0 flex-1 rounded-none border-0 bg-transparent"
+        changes={changes}
+        onStage={(paths, staged) => void stage(paths, staged)}
+        message={message}
+        onMessageChange={setMessage}
+        onCommit={commit}
+        busy={busy}
+        onCancel={CANCELLABLE.includes(busy ?? '') ? cancel : undefined}
+        onResolve={(path) => void resolve(path)}
+        onSelect={({ path, status, staged }) => open(status === 'conflict' ? { kind: 'file', path } : { kind: 'diff', path, staged: !!staged })}
+        branch={git.branch ?? 'detached'}
+        onBranch={() => void pickBranch()}
+        actions={
+          <>
+            <Tooltip label="Review with AI">
+              <Button variant="ghost" size="sm" className="w-8 px-0" aria-label="Review…" onClick={() => void pickReview()}>
+                <ScanSearch />
+              </Button>
+            </Tooltip>
+            <Tooltip label="Commit history">
+              <Button variant="ghost" size="sm" className="w-8 px-0" aria-label="Commit history" onClick={() => open({ kind: 'history' })}>
+                <History />
+              </Button>
+            </Tooltip>
+          </>
+        }
+      >
+        {needsPublish && (
+          <Button size="sm" className="w-full" disabled={!!busy} onClick={() => void publish()}>
+            Publish Branch
           </Button>
-        </Tooltip>
-      }
-    >
-      {needsPublish && (
-        <Button size="sm" className="w-full" disabled={!!busy} onClick={() => void publish()}>
-          Publish Branch
-        </Button>
-      )}
-    </SourceControl>
+        )}
+      </SourceControl>
+      <ReviewList />
+    </div>
   )
 }
 

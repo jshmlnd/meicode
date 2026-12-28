@@ -21,6 +21,8 @@ export interface State {
   cursor: { line: number; column: number } | null
   /** Where to put the cursor once this document is showing. */
   reveal: { doc: string; line: number; column: number } | null
+  /** The line to show once the diff of this file is open. */
+  revealDiff: { path: string; line: number } | null
   settings: Settings | null
   /** What the Settings page shows. */
   settingsSection: SettingsSection
@@ -65,6 +67,7 @@ export const useStore = create<State>()((set, get) => ({
   dirty: [],
   cursor: null,
   reveal: null,
+  revealDiff: null,
   settings: null,
   settingsSection: 'preferences',
   palette: null,

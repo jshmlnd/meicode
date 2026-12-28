@@ -30,7 +30,7 @@ function label(t: Tab): string {
   if (t.kind === 'untitled') return docName(untitledDoc(t.id))
   if (t.kind === 'workflow') return 'Workflow'
   if (t.kind === 'note') return docName(noteDoc(t.id))
-  return t.kind === 'file' ? baseName(t.path) : `${baseName(t.path)} (${t.version ? when(t.version.time) : t.checkpoint ? 'AI changes' : t.staged ? 'Index' : 'Working Tree'})`
+  return t.kind === 'file' ? baseName(t.path) : `${baseName(t.path)} (${t.version ? when(t.version.time) : t.range ? 'Review' : t.checkpoint ? 'AI changes' : t.staged ? 'Index' : 'Working Tree'})`
 }
 
 function icon(t: Tab) {
@@ -103,7 +103,7 @@ export function EditorGroup({ group }: { group: Group }) {
       >
         <div className="column [--card:var(--bg-raised)]">
           {(tab?.kind === 'file' || tab?.kind === 'diff') && <Crumbs path={tab.path} />}
-          {tab?.kind === 'diff' && <DiffView key={tabKey(tab)} path={tab.path} staged={tab.staged} checkpoint={tab.checkpoint} version={tab.version} />}
+          {tab?.kind === 'diff' && <DiffView key={tabKey(tab)} path={tab.path} staged={tab.staged} checkpoint={tab.checkpoint} version={tab.version} range={tab.range} />}
           {tab?.kind === 'workflow' && <WorkflowView path={tab.path} />}
           {tab?.kind === 'preferences' && <SettingsView />}
           {tab?.kind === 'help' && <HelpView key={tab.page} page={tab.page} />}

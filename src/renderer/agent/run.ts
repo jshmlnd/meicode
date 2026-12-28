@@ -175,7 +175,7 @@ const closeCalls = (m: AgentMessage): AgentMessage => ({
   )
 })
 
-function describe(e: unknown): string {
+export function describe(e: unknown): string {
   const cause = RetryError.isInstance(e) ? e.lastError : e
   if (APICallError.isInstance(cause) && cause.statusCode) return `${cause.message} (${cause.statusCode})`
   return cause instanceof Error ? errorText(cause) : String(cause)

@@ -12,6 +12,7 @@ import { edit, find } from './layout/menuFocus'
 import { startTour } from './layout/Tour'
 import { restartServers } from './lsp/manager'
 import { quickOpen, showCommands } from './palette/Palette'
+import { pickReview } from './review/state'
 import { pickBranch, popStash, publish, pull, push, stash } from './scm/git'
 import { showReplace, showSearch } from './search/SearchView'
 import { runActiveFile, runBuildTask, runSelection, runTask } from './panel/run'
@@ -86,6 +87,7 @@ export function registerDefaultCommands(): () => void {
     { id: 'agent.restore', title: 'AI: Restore Checkpoint…', run: () => void pickCheckpoint() },
     { id: 'agent.forget', title: 'AI: Forget Allowed Command…', run: () => void forgetCommand() },
     { id: 'agent.completions', title: 'AI: Toggle Inline Completions', run: toggleCompletions },
+    { id: 'review.start', title: 'AI: Review My Changes…', run: () => void pickReview() },
     { id: 'languages.restart', title: 'Languages: Restart Servers', run: () => void restartServers() },
     { id: 'explorer.reveal', title: 'File: Reveal Active File in Explorer', run: revealActive },
     { id: 'workspace.open', title: 'File: Open Folder…', keybinding: 'Ctrl+O', run: () => void window.meicode.workspace.openFolder() },
