@@ -1,5 +1,12 @@
 # Release Notes
 
+## 0.2.0 Beta 5
+
+- Right-click the tab of a terminal to rename or close it. A new terminal takes the first free number.
+- Closing a terminal asks first while a program or workflow steps still run in it.
+- A language that needs a program says so once. It said it again each time many files changed.
+- The installer shows the logo with its name on every page.
+
 ## 0.2.0 Beta 4
 
 - The lines of a workflow show where work goes, and stay clear of the branches and of each other.

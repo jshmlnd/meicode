@@ -1,7 +1,7 @@
 {
   "name": "meicode",
   "productName": "meicode",
-  "version": "0.2.0-beta.4",
+  "version": "0.2.0-beta.5",
   "private": true,
   "description": "Open-source code editor for Windows with a built-in AI agent whose edits you can review, revert and restore. Bring your own API key or use GitHub Copilot. Includes a visual branch workflow, Git and GitHub, debugging, local history, and notes and TODOs per repository.",
   "author": "jshmlnd",
