@@ -64,6 +64,8 @@ The button beside the branch asks the model of the AI panel to look for problems
 ## Terminal
 
 - **Split Terminal** puts a second one beside it. **New Terminal Window** opens a window of its own.
+- Right-click the tab of a terminal to **Rename** or **Close** it. A new terminal gets the first number that is free: once Terminal 1 has another name, the next one is Terminal 1 again.
+- **Close panel** (Ctrl+J) only hides the terminals; they keep running. Closing the tab of a terminal ends it. Meicode asks first when a program or workflow steps still run in it, and always in a dev container, where it cannot see that. It does not notice what the shell does itself, such as `Start-Sleep`, and does not ask when you close the whole window.
 - **Run Task** lists the scripts in `package.json` and the tasks in `.vscode/tasks.json`. **Run Build Task** starts the default build task, or the `build` script. Tasks that only depend on other tasks are not listed.
 - **Run Active File** saves the file and runs it with the program for its type, such as `node` or `python`, which has to be installed.
 - **Run Selected Text** sends the selection, or the line of the cursor, to the open terminal.

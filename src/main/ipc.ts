@@ -18,7 +18,7 @@ import { registerCopilotIpc } from './copilot'
 import { registerLspIpc } from './lsp'
 import { registerNotesIpc } from './notes'
 import { log } from './output'
-import { createPty, registerPtyEvents } from './pty'
+import { createPty, isBusy, registerPtyEvents } from './pty'
 import { registerReviewIpc } from './review'
 import { registerSkillsIpc } from './skills'
 import { canonicalRel, realPath, resolveInWorkspace, toRel } from './paths'
@@ -106,6 +106,7 @@ export function registerIpc(): void {
   handle('pty:create', (ctx, cols: number, rows: number) =>
     createPty(ctx, currentSettings()['terminal.shell'], cols, rows)
   )
+  handle('pty:busy', (ctx, id: number) => isBusy(ctx, id))
   registerPtyEvents()
 
   handle('git:status', (ctx) => gitOf(ctx).status())

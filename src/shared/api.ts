@@ -291,6 +291,7 @@ export interface MeicodeApi {
     reopenLocal(): Promise<void>
   }
   pty: { create(cols: number, rows: number): Promise<number>; write(id: number, data: string): void; resize(id: number, cols: number, rows: number): void; kill(id: number): void
+         busy(id: number): Promise<boolean> // closing it would stop something
          onData(cb: (id: number, data: string) => void): Unsubscribe; onExit(cb: (id: number, code: number) => void): Unsubscribe }
   output: { onAppend(cb: (channel: string, text: string) => void): Unsubscribe }
 }

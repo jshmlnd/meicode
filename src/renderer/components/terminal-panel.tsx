@@ -1,6 +1,6 @@
 // @ts-nocheck: MeiUI is written without noUncheckedIndexedAccess.
 // Changed for meicode: its owner puts the screens of real shells below the tabs, and they live on while another tab is
-// open. A tab can say what its close button does.
+// open. A tab can say what its close button does, have a menu on right-click, and show a field instead of its title.
 "use client";
 
 import { Eraser, Plus, SquareTerminal, X } from "lucide-react";
@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Tabs } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { ContextMenu, type ContextMenuItem } from "@/components/context-menu";
 import { card, focusRing, glass, iconButton, spring, still, thinScroll } from "@/components/app-look";
 import { Glide, litFill, litInk } from "@/components/glide";
 import { useReducedMotion } from "@/components/use-reduced-motion";
@@ -26,8 +27,10 @@ export type TerminalPanelTab = {
   id: string;
   title: string;
   icon?: React.ReactNode;
-  /** What its close button does, such as "Kill terminal 1". */
+  /** What its close button does, such as "Kill Terminal 1". */
   closeLabel?: string;
+  /** Shown instead of the title, such as a field to rename it. */
+  content?: React.ReactNode;
   /** What it printed so far. Colors in it (ANSI codes) are shown. Left out if the owner draws the screens. */
   lines?: TerminalPanelLine[];
   /** Something is still running: a dot pulses in the tab, and the prompt waits. */
@@ -48,6 +51,8 @@ export type TerminalPanelProps = {
   onAdd?: () => void;
   /** Shows a button that closes a tab. */
   onClose?: (id: string) => void;
+  /** What right-clicking a tab offers. */
+  menuOf?: (id: string) => ContextMenuItem[];
   /** Shows a button that empties the open tab. */
   onClear?: (id: string) => void;
   /** The screens, instead of the lines of the tabs. */
@@ -174,7 +179,7 @@ function Screen({ tab, prompt, maxLines, variant, onRun, onStop }: { tab: Termin
 }
 
 /** Terminals in tabs, with what they print and a prompt to type at. */
-export function TerminalPanel({ tabs, value, defaultValue, onValueChange, onRun, onStop, onAdd, onClose, onClear, children, prompt = "$", maxLines = 1000, label = "Terminals", variant = "default", size, color, className }: TerminalPanelProps) {
+export function TerminalPanel({ tabs, value, defaultValue, onValueChange, onRun, onStop, onAdd, onClose, menuOf, onClear, children, prompt = "$", maxLines = 1000, label = "Terminals", variant = "default", size, color, className }: TerminalPanelProps) {
   const reduce = useReducedMotion();
   const [own, setOwn] = useState(defaultValue ?? tabs[0]?.id);
   const current = tabs.find((tab) => tab.id === (value ?? own)) ?? tabs[0];
@@ -183,23 +188,26 @@ export function TerminalPanel({ tabs, value, defaultValue, onValueChange, onRun,
     setOwn(id);
     onValueChange?.(id);
   };
+  const withMenu = (tab: TerminalPanelTab, inside: React.ReactNode) => (menuOf ? <ContextMenu items={menuOf(tab.id)} className="flex h-full items-center">{inside}</ContextMenu> : inside);
   return (
     <Tabs.Root value={current?.id ?? ""} onValueChange={change} style={{ ...tint(color), ...sized(size) }} className={cn("relative flex w-full min-w-0 flex-col overflow-hidden rounded-2xl text-sm", variant === "glass" ? glass : card, className)}>
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border px-1.5">
         <Tabs.List aria-label={label} className="relative flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]">
-          <Glide on={current?.id} gooey={variant === "gooey" && !reduce} watch={tabs.map((tab) => tab.id).join()} className={cn("inset-y-0.5", variant === "gooey" ? "rounded-full" : "rounded-lg")} />
+          <Glide on={current?.id} gooey={variant === "gooey" && !reduce} watch={tabs.map((tab) => tab.id + tab.title).join()} className={cn("inset-y-0.5", variant === "gooey" ? "rounded-full" : "rounded-lg")} />
           <AnimatePresence initial={false} mode="popLayout">
             {tabs.map((tab) => (
               <motion.div key={tab.id} data-glide={tab.id} layout={reduce ? false : "position"} initial={{ opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.7 }} transition={reduce ? still : spring} className={cn("group/tab relative flex h-8 shrink-0 items-center rounded-lg transition-colors", tab === current ? [litInk, litFill, "in-data-glided:bg-transparent"] : "text-muted-foreground hover:text-foreground")}>
-                <Tabs.Trigger value={tab.id} className={cn("flex h-full cursor-pointer items-center gap-2 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap [&_svg]:size-3.5", onClose && "pr-1", focusRing, "focus-visible:ring-inset")}>
+                {withMenu(tab, <>
+                {tab.content ? <div className="flex h-full items-center gap-2 px-2.5 text-xs [&_svg]:size-3.5">{tab.icon ?? <SquareTerminal aria-hidden />}{tab.content}</div> : <Tabs.Trigger value={tab.id} className={cn("flex h-full cursor-pointer items-center gap-2 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap [&_svg]:size-3.5", onClose && "pr-1", focusRing, "focus-visible:ring-inset")}>
                   <span aria-hidden className="relative flex">
                     {tab.icon ?? <SquareTerminal />}
                     {tab.running && <motion.span animate={reduce ? undefined : { scale: [1, 1.5, 1], opacity: [1, 0.5, 1] }} transition={{ duration: 1.2, repeat: Infinity }} className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-emerald-500" />}
                   </span>
                   {tab.title}
                   {tab.running && <span className="sr-only">, running</span>}
-                </Tabs.Trigger>
+                </Tabs.Trigger>}
                 {onClose && <button type="button" title={tab.closeLabel} aria-label={tab.closeLabel ?? `Close ${tab.title}`} onClick={() => onClose(tab.id)} className={cn(iconButton, "mr-1 size-5 rounded-md text-inherit opacity-60 hover:bg-current/15 hover:text-inherit hover:opacity-100 [&_svg]:size-3")}><X /></button>}
+                </>)}
               </motion.div>
             ))}
           </AnimatePresence>

@@ -2,10 +2,12 @@ import '@xterm/xterm/css/xterm.css'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import { useEffect, useRef, useState } from 'react'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { TerminalPanel } from '@/components/terminal-panel'
 import { cssColor } from '../cssColor'
 import { errorText } from '../errors'
 import { useStore } from '../store'
+import { NameInput } from '../ui/NameInput'
 
 const FOCUS = 'meicode:focus-terminal'
 
@@ -41,22 +43,30 @@ function listen(): void {
 const WORKFLOW = 0
 let nextKey = WORKFLOW + 1
 /** Terminals of one group are shown side by side. */
-interface Item { key: number; group: number; name?: string; command?: string }
+interface Item { key: number; group: number; name: string; command?: string }
 /** The shell of a terminal, once it runs. */
 const shells = new Map<number, number>()
+/** Terminal 1, or the first number no terminal has. */
+function freeName(items: Item[]): string {
+  let n = 1
+  while (items.some((i) => i.name === `Terminal ${n}`)) n++
+  return `Terminal ${n}`
+}
 const enter = (text: string) => text.replace(/\r?\n/g, '\r').replace(/\r*$/, '\r')
 
 export function TerminalView({ visible }: { visible: boolean }) {
   const [items, setItems] = useState<Item[]>([])
   const [active, setActive] = useState<number>()
   const [run, setRun] = useState<number>()
+  const [asking, setAsking] = useState<number>()
+  const [renaming, setRenaming] = useState<number>()
   const wasVisible = useRef(false)
 
   const group = items.find((i) => i.key === active)?.group
   const add = (item: Partial<Item> = {}) => {
     const key = nextKey++
-    const added = { group: key, ...item, key }
     setItems((all) => {
+      const added = { group: key, ...item, name: item.name ?? freeName(all), key }
       const at = all.findLastIndex((i) => i.group === added.group)
       return all.toSpliced(at < 0 ? all.length : at + 1, 0, added)
     })
@@ -69,6 +79,22 @@ export function TerminalView({ visible }: { visible: boolean }) {
     setActive((a) => (a === key ? (left.findLast((i) => i.group === gone?.group) ?? left.at(-1))?.key : a))
     if (left.length === 0) useStore.getState().setPanelOpen(false)
   }
+  const latestRemove = useRef(remove)
+  latestRemove.current = remove
+  /** Asks first when closing would stop something, or when that cannot be told. */
+  const close = async (key: number) => {
+    const shell = key === WORKFLOW ? run : shells.get(key)
+    if (shell !== undefined && (await window.meicode.pty.busy(shell).catch(() => true))) setAsking(key)
+    else latestRemove.current(key)
+  }
+  const rename = (key: number, name: string) => {
+    // Enter and Escape leave the focus in the field, which is about to go; a click elsewhere has moved it.
+    if (document.activeElement instanceof HTMLInputElement) setTimeout(() => window.dispatchEvent(new Event(FOCUS)))
+    setRenaming(undefined)
+    if (name) setItems((all) => all.map((i) => (i.key === key ? { ...i, name } : i)))
+  }
+  // It may end by itself while the question is open.
+  const asked = items.find((i) => i.key === asking)
 
   useEffect(() => {
     const onRequest = (e: Event) => {
@@ -105,13 +131,20 @@ export function TerminalView({ visible }: { visible: boolean }) {
         size="sm"
         color="var(--bg-active)"
         className="h-full rounded-none border-0 bg-transparent"
-        tabs={items.map(({ key, name = `Terminal ${key}` }) => ({
-          id: String(key), title: name, closeLabel: key === WORKFLOW ? 'Kill Workflow terminal' : `Kill terminal ${key}`
+        tabs={items.map((item) => ({
+          id: String(item.key),
+          title: item.name,
+          closeLabel: `Kill ${item.name}`,
+          content: item.key === renaming && <div className="w-32"><NameInput initial={item.name} wholeName onDone={(name) => rename(item.key, name)} /></div>
         }))}
         value={String(active ?? '')}
         onValueChange={(id) => setActive(Number(id))}
         onAdd={() => add()}
-        onClose={(id) => remove(Number(id))}
+        onClose={(id) => void close(Number(id))}
+        menuOf={(id) => [
+          { label: 'Rename', onSelect: () => setRenaming(Number(id)) },
+          { label: 'Close', onSelect: () => void close(Number(id)) }
+        ]}
       >
         <div className="terminal-hosts">
           {items.map(({ key, command, ...item }) => (
@@ -128,6 +161,15 @@ export function TerminalView({ visible }: { visible: boolean }) {
           ))}
         </div>
       </TerminalPanel>
+      <ConfirmDialog
+        open={asked !== undefined}
+        title={`Close ${asked?.name ?? ''}?`}
+        description="This stops what is running in it."
+        confirmLabel="Close"
+        danger
+        onConfirm={() => asked && remove(asked.key)}
+        onOpenChange={() => setAsking(undefined)}
+      />
     </div>
   )
 }

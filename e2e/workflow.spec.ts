@@ -195,7 +195,10 @@ test('an optional failure warns and goes on; a formatter\'s changes are committe
 })
 
 for (const [how, stop] of Object.entries({
-  'closing its terminal': (page: Page) => page.getByRole('button', { name: 'Kill Workflow terminal' }).click(),
+  'closing its terminal': async (page: Page) => {
+    await page.getByRole('button', { name: 'Kill Workflow' }).click()
+    await page.getByRole('alertdialog', { name: 'Close Workflow?' }).getByRole('button', { name: 'Close' }).click()
+  },
   'Cancel in Source Control': (page: Page) => page.getByRole('button', { name: 'Cancel Commit' }).click(),
   'reloading the window': (page: Page) => page.reload()
 })) {
