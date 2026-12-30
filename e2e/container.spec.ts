@@ -57,6 +57,10 @@ test('a folder with a devcontainer.json offers to reopen; the container starts, 
   await expect(rows).toContainText('in-1-x', { timeout: 20_000 })
   // The shell was started by the CLI, in the container's folder.
   expect(calls().find((c) => c[0] === 'exec')).toEqual(expect.arrayContaining(['--', 'sh', '-c']))
+  // What runs inside the container cannot be seen from here, so closing always asks.
+  await page.getByRole('button', { name: 'Kill terminal 1' }).click()
+  await page.getByRole('alertdialog', { name: 'Close Terminal 1?' }).getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('tab', { name: 'Terminal 1' })).toHaveCount(0)
   await app.close()
 })
 

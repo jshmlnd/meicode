@@ -33,3 +33,30 @@ test('a fed terminal passes keys, size and closing on until it ends', async () =
   ipcMain.emit('pty:write', {}, id, 'late')
   expect(handle.write).not.toHaveBeenCalled()
 })
+
+test('a terminal is busy while a program runs in it, and only its own window can ask', async () => {
+  const { createPty, isBusy, registerPtyEvents } = await import('./pty')
+  // The tests before this one listen too, and would type the command again.
+  ipcMain.removeAllListeners()
+  registerPtyEvents()
+  const id = createPty(ctx as never, 'cmd.exe', 80, 24)
+  const busy = (is: boolean) => expect.poll(() => isBusy(ctx as never, id), { timeout: 8000 }).toBe(is)
+  try {
+    await new Promise((r) => setTimeout(r, 1000))
+    await busy(false)
+    ipcMain.emit('pty:write', {}, id, 'ping -n 4 127.0.0.1\r')
+    await busy(true)
+    expect(await isBusy({} as never, id)).toBe(false)
+    await busy(false)
+  } finally {
+    ipcMain.emit('pty:kill', {}, id)
+  }
+}, 30_000)
+
+test('a fed terminal is busy until it ends', async () => {
+  const { isBusy, openTerminal } = await import('./pty')
+  const { id, end } = openTerminal(ctx as never, { write: vi.fn(), resize: vi.fn(), kill: vi.fn() })
+  expect(await isBusy(ctx as never, id)).toBe(true)
+  end()
+  expect(await isBusy(ctx as never, id)).toBe(false)
+})

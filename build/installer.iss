@@ -6,7 +6,7 @@
   #error Use "npm run dist", which knows the version.
 #endif
 #define Repo "https://github.com/jshmlnd/meicode"
-#define Kit "..\resources\meicode-logo-kit\icons"
+#define Kit "..\resources\meicode-logo-kit"
 
 [Setup]
 ; Never change this: it is how a newer version finds the older one.
@@ -45,10 +45,10 @@ SolidCompression=yes
 WizardStyle=modern dark hidebevels includetitlebar
 WizardBackColor=#1B1220
 DisableWelcomePage=no
-SetupIconFile={#Kit}\app-icon.ico
+SetupIconFile={#Kit}\icons\app-icon.ico
 WizardImageFile=wizard.png
 WizardImageBackColor=none
-WizardSmallImageFile={#Kit}\app-icon-rounded-256.png
+WizardSmallImageFile={#Kit}\png\meicode-horizontal-color-on-dark.png
 WizardSmallImageBackColor=none
 
 [Messages]
@@ -77,6 +77,22 @@ Name: "{autodesktop}\Meicode"; Filename: "{app}\meicode.exe"; Tasks: desktopicon
 Filename: "{app}\meicode.exe"; Description: "Open Meicode"; Flags: nowait postinstall skipifsilent
 
 [Code]
+{ The logo with its name is wider than the square that a page has for a picture. }
+procedure InitializeWizard;
+var
+  Room: Integer;
+begin
+  with WizardForm.WizardSmallBitmapImage do begin
+    Left := Left + Width - ScaleX(170);
+    Width := ScaleX(156);
+    Height := ScaleY(31);
+    Top := (WizardForm.MainPanel.Height - Height) div 2;
+    Room := Left - ScaleX(8);
+  end;
+  with WizardForm.PageNameLabel do Width := Room - Left;
+  with WizardForm.PageDescriptionLabel do Width := Room - Left;
+end;
+
 { Windows does not let anyone write to a program that runs. }
 function IsOpen: Boolean;
 var

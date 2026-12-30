@@ -207,6 +207,7 @@ const api: MeicodeApi = {
     write: (id, data) => ipcRenderer.send('pty:write', id, data),
     resize: (id, cols, rows) => ipcRenderer.send('pty:resize', id, cols, rows),
     kill: (id) => ipcRenderer.send('pty:kill', id),
+    busy: call('pty:busy'),
     onData: on('pty:data'),
     onExit: on('pty:exit')
   },

@@ -129,13 +129,18 @@ function onExit(id: ServerId, code: number | null): void {
 
 const ensureAll = () => openDocs().forEach((d) => void ensure(d.doc))
 
-export async function restartServers(): Promise<void> {
-  deaths.clear()
-  localStorage.removeItem(TOLD)
+async function restart(): Promise<void> {
   const ids = [...clients.keys()]
   ids.forEach(drop)
   await Promise.all(ids.map((id) => window.meicode.lsp.stop(id)))
   ensureAll()
+}
+
+/** By hand: what keeps stopping gets another chance, and what is missing is told again. */
+export async function restartServers(): Promise<void> {
+  deaths.clear()
+  localStorage.removeItem(TOLD)
+  await restart()
 }
 
 /** The status bar's button. */
@@ -160,7 +165,7 @@ export function connectLanguages(): () => void {
       // Changes were missed, and servers would go on with what was there before.
       if (!events.some((e) => e.path === '')) return
       clearTimeout(missed)
-      missed = setTimeout(() => void restartServers(), SETTLE)
+      missed = setTimeout(() => void restart(), SETTLE)
     })
   ]
   return () => stops.forEach((stop) => stop())
