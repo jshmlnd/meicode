@@ -167,3 +167,25 @@ test('servers that missed changes start anew', async () => {
   await vi.advanceTimersByTimeAsync(5000)
   expect([stopped, started]).toEqual([['python'], ['python', 'python']])
 })
+
+test('starting anew after missed changes does not say again what is missing', async () => {
+  status = { python: 'missing' }
+  await open('a.py')
+  for (let i = 0; i < 3; i++) {
+    on['fs']!([{ type: 'change', path: '' }])
+    await vi.advanceTimersByTimeAsync(5000)
+  }
+  // It is looked for each time: it may be installed by now.
+  expect([started.length, toasts.length]).toEqual([4, 1])
+})
+
+test('missed changes give a server that keeps stopping no new chance', async () => {
+  await open('a.py')
+  for (let i = 0; i < 4; i++) {
+    on['exit']!('python', 1)
+    await vi.advanceTimersByTimeAsync(10)
+  }
+  on['fs']!([{ type: 'change', path: '' }])
+  await vi.advanceTimersByTimeAsync(5000)
+  expect([started.length, toasts]).toEqual([4, ['Python keeps stopping. See Output.']])
+})
